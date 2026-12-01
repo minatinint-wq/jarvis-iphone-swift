@@ -59,7 +59,7 @@ final class PhoneCommandTests: XCTestCase {
         panel.setRoomConsoleEnabled(false);XCTAssertTrue(view.scene.rootNode.childNodes.first?.isHidden==true)
         panel.setTracking(true);XCTAssertTrue(view.scene.rootNode.childNodes.first?.isHidden==true)
         panel.setRoomConsoleEnabled(true);XCTAssertFalse(view.scene.rootNode.childNodes.first?.isHidden==true)
-        let camera=SCNNode();camera.camera=SCNCamera();camera.camera!.usesOrthographicProjection=true;camera.camera!.orthographicScale=0.4;camera.camera!.categoryBitMask=4;camera.position=SCNVector3(0,0,1);view.scene.rootNode.addChildNode(camera)
+        let camera=SCNNode();camera.camera=SCNCamera();camera.camera!.usesOrthographicProjection=true;camera.camera!.orthographicScale=0.4;camera.camera!.categoryBitMask=4;camera.camera!.zNear=0.01;camera.camera!.zFar=10;camera.position=SCNVector3(0,0,1);view.scene.rootNode.addChildNode(camera)
         let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil);renderer.scene=view.scene;renderer.pointOfView=camera
         renderer.prepare(view.scene,shouldAbortBlock:nil)
         _=renderer.snapshot(atTime:0,with:CGSize(width:1100,height:850),antialiasingMode:.multisampling4X)
