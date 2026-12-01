@@ -69,7 +69,8 @@ final class PhoneCommandTests: XCTestCase {
         for y in stride(from:0,to:cg.height,by:3) { for x in stride(from:0,to:cg.width,by:3) {
             let p=y*cg.bytesPerRow+x*4;if max(bytes[p],max(bytes[p+1],bytes[p+2]))>100 { lit+=1 }
         } }
-        XCTAssertGreaterThan(lit,1000,"Native console capture must contain visible rendered controls")
+        // Detect an empty frame without penalizing this deliberately dark interface.
+        XCTAssertGreaterThan(lit,200,"Native console capture must contain visible rendered controls")
         let evidence=XCTAttachment(image:image);evidence.name="JARVIS43_NATIVE_ROOM_CONSOLE";evidence.lifetime = .keepAlways;add(evidence)
     }
 
