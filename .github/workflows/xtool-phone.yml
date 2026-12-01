@@ -106,7 +106,7 @@ jobs:
 
   gpu:
     if: ${{ inputs.gpu_probe && !inputs.video_probe }}
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4

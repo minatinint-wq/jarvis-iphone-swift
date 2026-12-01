@@ -81,6 +81,29 @@ body = r'''
    precondition(bytes[middle]>200 && bytes[middle+1]>200 && bytes[middle+2]>200,"3D cube missing")
    print("GPU_PASS: rotated=\(rotated); eye_mismatch_pixels=\(mismatch); all_camera_stripes=4; world_cube=present; gutter=black")
   }
+  // Inspect the actual stored depth rather than assuming SceneKit's Z convention.
+  func field(_ value:Float)->MTLTexture {
+   let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.r32Float,width:16,height:16,mipmapped:false);d.storageMode = .shared;d.usage = .shaderRead
+   let t=device.makeTexture(descriptor:d)!,data=[Float](repeating:value,count:256)
+   data.withUnsafeBytes { t.replace(region:MTLRegionMake2D(0,0,16,16),mipmapLevel:0,withBytes:$0.baseAddress!,bytesPerRow:64) };return t
+  }
+  for reversed in [true,false] {
+   compositor.renderer.usesReverseZ=reversed
+   let command=compositor.queue.makeCommandBuffer()!
+   let world=compositor.renderWorld(scene:scene,transform:matrix_identity_float4x4,projection:projection,size:CGSize(width:256,height:192),time:0,command:command)!
+   let z=compositor.worldDepth!
+   let filtered=compositor.occlude(world:world,virtualDepth:z,matte:field(1),personDepth:field(0.5),displayToCamera:.identity,projection:projection,command:command)!
+   let depthRead=device.makeBuffer(length:256*192*4,options:.storageModeShared)!
+   let outSpec=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:256,height:192,mipmapped:false);outSpec.storageMode = .shared
+   let out=device.makeTexture(descriptor:outSpec)!,blit=command.makeBlitCommandEncoder()!
+   blit.copy(from:z,sourceSlice:0,sourceLevel:0,sourceOrigin:MTLOrigin(x:0,y:0,z:0),sourceSize:MTLSize(width:256,height:192,depth:1),to:depthRead,destinationOffset:0,destinationBytesPerRow:1024,destinationBytesPerImage:1024*192)
+   blit.copy(from:filtered,sourceSlice:0,sourceLevel:0,sourceOrigin:MTLOrigin(x:0,y:0,z:0),sourceSize:MTLSize(width:256,height:192,depth:1),to:out,destinationSlice:0,destinationLevel:0,destinationOrigin:MTLOrigin(x:0,y:0,z:0));blit.endEncoding()
+   let done=DispatchSemaphore(value:0);command.addCompletedHandler{_ in done.signal()};command.commit();precondition(done.wait(timeout:.now()+20) == .success);precondition(command.status == .completed)
+   let stored=depthRead.contents().assumingMemoryBound(to:Float.self)[96*256+128]
+   let p=simd_inverse(projection)*SIMD4<Float>(0,0,stored,1),q=simd_inverse(projection)*SIMD4<Float>(0,0,stored*2-1,1)
+   var pixel=[UInt8](repeating:0,count:4);pixel.withUnsafeMutableBytes { out.getBytes($0.baseAddress!,bytesPerRow:4,from:MTLRegionMake2D(128,96,1,1),mipmapLevel:0) }
+   print("DEPTH_TRACE reverseZ=\(reversed) stored=\(stored) direct_meters=\(-p.z/p.w) remapped_meters=\(-q.z/q.w) expected_front=0.92 filtered_alpha=\(pixel[3]) material_writes=\(cube.geometry!.firstMaterial!.writesToDepthBuffer)")
+  }
  }
 }
 '''
