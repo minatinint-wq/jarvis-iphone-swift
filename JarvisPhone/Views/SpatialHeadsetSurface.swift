@@ -40,9 +40,6 @@ final class SpatialEyeCompositor {
         spec.fragmentFunction=library.makeFunction(name:"eyePeople")
         peoplePipeline=try device.makeRenderPipelineState(descriptor:spec)
         renderer=SCNRenderer(device:device,options:nil);renderer.isPlaying=true
-        // Our occlusion pass reconstructs meters from forward depth. SceneKit
-        // otherwise silently reverses Z on Metal, turning far content into near.
-        renderer.usesReverseZ=false
         camera.camera=SCNCamera();camera.camera?.zNear=0.01;camera.camera?.zFar=20
         guard CVMetalTextureCacheCreate(nil,nil,device,nil,&cache)==kCVReturnSuccess else { throw CocoaError(.coderInvalidValue) }
     }
@@ -87,10 +84,12 @@ final class SpatialEyeCompositor {
             let q=p.applying(displayToCamera);return SIMD2(Float(q.x),Float(q.y))
         }
         var inverse=simd_inverse(projection)
+        var reverseZ:UInt32=renderer.usesReverseZ ? 1 : 0
         encoder.setRenderPipelineState(peoplePipeline)
         encoder.setViewport(MTLViewport(originX:0,originY:0,width:Double(world.width),height:Double(world.height),znear:0,zfar:1))
         coords.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!,length:$0.count,index:0) }
         encoder.setFragmentBytes(&inverse,length:MemoryLayout<simd_float4x4>.size,index:0)
+        encoder.setFragmentBytes(&reverseZ,length:MemoryLayout<UInt32>.size,index:1)
         encoder.setFragmentTexture(world,index:0);encoder.setFragmentTexture(virtualDepth,index:1);encoder.setFragmentTexture(matte,index:2);encoder.setFragmentTexture(personDepth,index:3)
         encoder.drawPrimitives(type:.triangleStrip,vertexStart:0,vertexCount:4);encoder.endEncoding()
         command.addCompletedHandler { [world,virtualDepth,matte,personDepth] _ in withExtendedLifetime((world,virtualDepth,matte,personDepth)) {} }
@@ -141,15 +140,16 @@ final class SpatialEyeCompositor {
         float4 ar=world.sample(s,in.uv);
         return float4(ar.rgb+clamp(rgb,0.0,1.0)*(1-ar.a),1);
     }
-    fragment float4 eyePeople(EyeVertex in [[stage_in]],texture2d<float> world [[texture(0)]],depth2d<float> virtualDepth [[texture(1)]],texture2d<float> matte [[texture(2)]],texture2d<float> personDepth [[texture(3)]],constant float4x4 &inverseProjection [[buffer(0)]]) {
+    fragment float4 eyePeople(EyeVertex in [[stage_in]],texture2d<float> world [[texture(0)]],depth2d<float> virtualDepth [[texture(1)]],texture2d<float> matte [[texture(2)]],texture2d<float> personDepth [[texture(3)]],constant float4x4 &inverseProjection [[buffer(0)]],constant uint &reverseZ [[buffer(1)]]) {
         constexpr sampler linearSampler(coord::normalized,address::clamp_to_edge,filter::linear);
         constexpr sampler nearestSampler(coord::normalized,address::clamp_to_edge,filter::nearest);
         float4 color=world.sample(linearSampler,in.uv);
         float human=personDepth.sample(nearestSampler,in.cameraUV).r;
         float mask=clamp(matte.sample(linearSampler,in.cameraUV).r,0.0,1.0);
-        float z=virtualDepth.sample(nearestSampler,in.uv);
-        // Invert the exact projection used by SCNRenderer. Its stored depth is
-        // already in this projection's domain; remapping it again halves distance.
+        float stored=virtualDepth.sample(nearestSampler,in.uv);
+        // Respect the renderer's own convention without changing its rendering
+        // state. Reverse-Z values must be un-reversed before metric unprojection.
+        float z=reverseZ!=0 ? 1-stored : stored;
         float4 p=inverseProjection*float4(in.uv.x*2-1,1-in.uv.y*2,z,1);
         float meters=-p.z/p.w;
         if (!isfinite(human) || human<=0.05 || !isfinite(meters) || meters<=0 || !isfinite(mask)) return color;

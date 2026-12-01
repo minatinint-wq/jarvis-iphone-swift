@@ -25,7 +25,6 @@ final class PhoneCommandTests: XCTestCase {
     @MainActor func testNativePeopleDepthOccludesOnlyNearerBodyWithSoftEdges() throws {
         guard let device=MTLCreateSystemDefaultDevice() else { throw XCTSkip("Metal unavailable") }
         let compositor=try SpatialEyeCompositor(device:device),scene=SCNScene()
-        XCTAssertFalse(compositor.renderer.usesReverseZ,"Body occlusion and SceneKit must use the same depth convention")
         let plane=SCNNode(geometry:SCNPlane(width:1.2,height:1.2));plane.position.z = -1
         let material=SCNMaterial();material.lightingModel = .constant;material.diffuse.contents=UIColor.white
         plane.geometry?.materials=[material];scene.rootNode.addChildNode(plane)
