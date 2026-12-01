@@ -2,6 +2,12 @@ from pathlib import Path
 
 source = Path('JarvisPhone/Views/SpatialHeadsetSurface.swift').read_text(encoding='utf-8')
 core = source[source.index('enum SpatialEyeLayout'):source.index('@MainActor final class SpatialHeadsetSurface')]
+# macOS has no ARFrame/ARMatteGenerator. Keep the production GPU compositor and
+# shader untouched, omitting only the iOS frame-to-matte acquisition adapter.
+core = core.replace('    private lazy var matteGenerator=ARMatteGenerator(device:device,matteResolution:.half)\n', '')
+start = core.index('    func peopleOccludedWorld(')
+end = core.index('    func occlude(', start)
+core = core[:start] + core[end:]
 
 header = '''import Foundation
 import AppKit

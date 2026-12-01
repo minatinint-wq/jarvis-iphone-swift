@@ -145,8 +145,9 @@ final class SpatialEyeCompositor {
         float human=personDepth.sample(nearestSampler,in.cameraUV).r;
         float mask=clamp(matte.sample(linearSampler,in.cameraUV).r,0.0,1.0);
         float z=virtualDepth.sample(nearestSampler,in.uv);
-        // SceneKit converts its OpenGL projection to Metal's [0,1] depth range.
-        float4 p=inverseProjection*float4(in.uv.x*2-1,1-in.uv.y*2,z*2-1,1);
+        // Invert the exact projection used by SCNRenderer. Its stored depth is
+        // already in this projection's domain; remapping it again halves distance.
+        float4 p=inverseProjection*float4(in.uv.x*2-1,1-in.uv.y*2,z,1);
         float meters=-p.z/p.w;
         if (!isfinite(human) || human<=0.05 || !isfinite(meters) || meters<=0 || !isfinite(mask)) return color;
         float covered=mask*smoothstep(0.02,0.06,meters-human);
