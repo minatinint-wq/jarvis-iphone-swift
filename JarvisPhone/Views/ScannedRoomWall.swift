@@ -26,6 +26,15 @@ struct ScannedRoomManifest:Decodable {
     private var base:SCNGeometry?
     @Published private(set) var forestActive=false
     private var forestModel:SCNNode?
+    private(set) var cyberpunkSelected=UserDefaults.standard.bool(forKey:"jarvis.room.cyberpunk.v43")
+    private var cyberScene:RoomCyberpunkScene?
+    func selectCyberpunk(_ value:Bool) {
+        guard value != cyberpunkSelected else { return }
+        _ = setForest(false);cyberpunkSelected=value;UserDefaults.standard.set(value,forKey:"jarvis.room.cyberpunk.v43");forestModel=nil
+    }
+    var cyberConsolePose:simd_float4x4? { guard cyberpunkSelected,let pose,let local=cyberScene?.captureConsole else { return nil };return pose*local }
+    var cyberDoorway:RoomDoorwayOpening? { guard cyberpunkSelected,let pose,let door=cyberScene?.captureDoor else { return nil };return RoomDoorwayOpening(pose:pose*door.pose,width:door.width,height:door.height) }
+    func frameCyberpunk(_ frame:ARFrame) { if tracking,cyberpunkSelected,let pose { cyberScene?.frame(frame,roomPose:pose) } }
     private var forestNode:SCNNode?
     private var captureCache:RoomForestRegistration.Capture?
     private var doorway:RoomDoorwayOpening?
@@ -48,6 +57,12 @@ struct ScannedRoomManifest:Decodable {
         return (base,manifest,faces)
     }
     private func buildForest()->SCNNode? {
+        if cyberpunkSelected {
+            do {
+                if cyberScene==nil { guard let manifest else { return nil };cyberScene=try RoomCyberpunkScene(device:view.device,sourceSHA256:manifest.sourceSHA256) }
+                return cyberScene?.node
+            } catch { status="O pacote privado do quarto cyberpunk não passou na verificação.";return nil }
+        }
         guard let capture=forestCapture() else { return nil }
         return RoomForestScene.make(base:capture.base,manifest:capture.manifest,assignments:capture.faces,opening:doorway)
     }
@@ -156,7 +171,9 @@ struct ScannedRoomManifest:Decodable {
         // The raw scan remains a hit-test collider, but must not punch noisy
         // depth holes through its reconstructed visible replacement.
         updateCollision(forest:value)
-        if value,let environment=Bundle.main.url(forResource:"Portal_forest_slope_2k",withExtension:"hdr") {
+        if value,cyberpunkSelected,let name=cyberScene?.manifest.sky,let image=SpatialAssets.image(name) {
+            view.scene.lightingEnvironment.contents=image;view.scene.lightingEnvironment.intensity=0.45
+        } else if value,let environment=Bundle.main.url(forResource:"Portal_forest_slope_2k",withExtension:"hdr") {
             view.scene.lightingEnvironment.contents=environment;view.scene.lightingEnvironment.intensity=0.65
         } else { view.scene.lightingEnvironment.contents=nil }
         forestActive=value;onChange?();return true

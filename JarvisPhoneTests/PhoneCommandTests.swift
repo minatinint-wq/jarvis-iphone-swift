@@ -10,6 +10,61 @@ import ARKit
 
 final class PhoneCommandTests: XCTestCase {
 
+    func testCyberpunkVoiceIsLocalAndNegatedCommandsRemainIgnored() {
+        XCTAssertEqual(WallARCommand.parse("ativar quarto cyberpunk",inStudio:true),.roomCyberpunk(true))
+        XCTAssertEqual(WallARCommand.parse("modo sci fi",inStudio:false),.roomCyberpunk(true))
+        XCTAssertEqual(WallARCommand.parse("desativar modo cyberpunk",inStudio:true),.roomCyberpunk(false))
+        XCTAssertNil(WallARCommand.parse("não ativar quarto cyberpunk",inStudio:true))
+    }
+    @MainActor
+    func testPrivateRoomGraphPreservesRigidTransformsAndCachesGeometry() throws {
+        let doc:[String:Any] = ["roots":[0],"parts":[["mesh":"fixture"]],"nodes":[
+            ["name":"room","translation":[1.0,0,2.0],"parts":[],"children":[1,2]],
+            ["name":"wall","translation":[0.0,1.0,0.0],"parts":[0],"children":[]],
+            ["name":"second","translation":[2.0,1.0,0.0],"parts":[0],"children":[]]]]
+        var loads=0
+        let root=try RoomCyberpunkScene.build(doc,partLoader:{ _ in loads+=1;return SCNNode(geometry:SCNBox(width:1,height:2,length:0.1,chamferRadius:0)) })
+        XCTAssertEqual(loads,1)
+        let wall=try XCTUnwrap(root.childNode(withName:"wall",recursively:true));XCTAssertEqual(wall.worldPosition.x,1,accuracy:0.001);XCTAssertEqual(wall.worldPosition.y,1,accuracy:0.001);XCTAssertEqual(wall.worldPosition.z,2,accuracy:0.001)
+        XCTAssertTrue(wall.childNodes[0].geometry === root.childNode(withName:"second",recursively:true)?.childNodes[0].geometry)
+    }
+    @MainActor
+    func testPrivateRoomGraphRejectsCyclesAndInvalidPartReferences() {
+        let cyclic:[String:Any]=["roots":[0],"parts":[],"nodes":[["children":[1],"parts":[]],["children":[0],"parts":[]]]]
+        XCTAssertThrowsError(try RoomCyberpunkScene.build(cyclic))
+        let invalid:[String:Any]=["roots":[0],"parts":[],"nodes":[["children":[],"parts":[9]]]]
+        XCTAssertThrowsError(try RoomCyberpunkScene.build(invalid))
+        XCTAssertFalse(RoomCyberpunkScene.safeFile("../CyberRoom_private.mesh"));XCTAssertTrue(RoomCyberpunkScene.safeFile("CyberRoom_mesh.mesh"))
+    }
+    @MainActor
+    func testReadyCityRigidKeyframesAreNativeAnimations() throws {
+        let doc:[String:Any]=["roots":[0],"parts":[],"nodes":[["name":"train","children":[],"parts":[]]],"animations":[["node":0,"path":"translation","times":[0.0,2.0],"values":[[0.0,0.0,0.0],[1.0,0.0,0.0]],"interpolation":"LINEAR"]]]
+        let root=try RoomCyberpunkScene.build(doc),train=try XCTUnwrap(root.childNode(withName:"train",recursively:true))
+        XCTAssertEqual(train.animationKeys.count,1)
+    }
+    func testDoorDoesNotToggleWhenCrossingOutsideApertureOrAfterTrackingLoss() {
+        var gate=SpatialDoorPassage()
+        for i in 0...12 { XCTAssertNil(gate.update(position:SIMD3(1,0,0.6-Float(i)*0.1),time:Double(i)*0.05,width:0.8,height:2,stable:true)) }
+        gate.reset();XCTAssertNil(gate.update(position:SIMD3(0,0,0.4),time:0,width:0.8,height:2,stable:true))
+        XCTAssertNil(gate.update(position:SIMD3(0,0,-0.4),time:0.1,width:0.8,height:2,stable:false))
+        XCTAssertNil(gate.update(position:SIMD3(0,0,-0.5),time:0.2,width:0.8,height:2,stable:true))
+        for i in 0...12 { XCTAssertNil(gate.update(position:SIMD3(0,0,Float(i%2==0 ? 0.04 : -0.04)),time:1+Double(i)*0.05,width:0.8,height:2,stable:true)) }
+    }
+    @MainActor
+    func testNativeRoomConsoleHasFourRealModuleTabsAndHidesOutside() throws {
+        let view=ARSCNView(frame:CGRect(x:0,y:0,width:1100,height:850));view.scene=SCNScene()
+        let panel=SpatialPanel(view:view);panel.previewRoomConsole();panel.setTracking(true)
+        let actions=view.scene.rootNode.childNodes.flatMap{$0.childNodes}.compactMap{$0.name}
+        for label in ["Spotify","PC","Web","Jarvis"] { XCTAssertTrue(actions.contains{$0.hasPrefix("action:"+label+"|")},label) }
+        panel.setRoomConsoleEnabled(false);XCTAssertTrue(view.scene.rootNode.childNodes.first?.isHidden==true)
+        panel.setTracking(true);XCTAssertTrue(view.scene.rootNode.childNodes.first?.isHidden==true)
+        panel.setRoomConsoleEnabled(true);XCTAssertFalse(view.scene.rootNode.childNodes.first?.isHidden==true)
+        let camera=SCNNode();camera.camera=SCNCamera();camera.camera!.usesOrthographicProjection=true;camera.camera!.orthographicScale=0.4;camera.position=SCNVector3(0,0,1);view.scene.rootNode.addChildNode(camera)
+        let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil);renderer.scene=view.scene;renderer.pointOfView=camera
+        let image=renderer.snapshot(atTime:0,with:CGSize(width:1100,height:850),antialiasingMode:.multisampling4X)
+        let evidence=XCTAttachment(image:image);evidence.name="JARVIS43_NATIVE_ROOM_CONSOLE";evidence.lifetime = .keepAlways;add(evidence)
+    }
+
     func testPalmMenuRequiresUpturnedOpenThenCurlAndDoesNotRepeat() {
         var g=SpatialPalmMenuGesture()
         for t in [0.0,0.10,0.20] { XCTAssertFalse(g.update(palmUp:true,open:true,curled:false,time:t)) }

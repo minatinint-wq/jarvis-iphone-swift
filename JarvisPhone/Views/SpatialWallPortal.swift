@@ -19,14 +19,15 @@ import UIKit
     private var busy=false
     private var lastTime = -Double.infinity
     private var generation=UUID()
-    let size=CGSize(width:576,height:768)
-    init?(device:MTLDevice?) {
+    let size:CGSize
+    init?(device:MTLDevice?,size:CGSize=CGSize(width:576,height:768)) {
+        guard size.width>=128,size.width<=2048,size.height>=128,size.height<=2048 else { return nil };self.size=size
         guard let device,let queue=device.makeCommandQueue() else { return nil }
         self.queue=queue;renderer=SCNRenderer(device:device,options:nil)
-        let descriptor=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:576,height:768,mipmapped:false)
+        let descriptor=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:Int(size.width),height:Int(size.height),mipmapped:false)
         descriptor.usage=[.renderTarget,.shaderRead];descriptor.storageMode = .private
         for _ in 0..<3 { guard let texture=device.makeTexture(descriptor:descriptor) else { return nil };textures.append(texture) }
-        let z=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.depth32Float,width:576,height:768,mipmapped:false)
+        let z=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.depth32Float,width:Int(size.width),height:Int(size.height),mipmapped:false)
         z.usage = .renderTarget;z.storageMode = .private
         guard let depth=device.makeTexture(descriptor:z) else { return nil };self.depth=depth
         camera.camera=SCNCamera();camera.camera?.zNear=0.04;camera.camera?.zFar=40
@@ -174,7 +175,7 @@ import UIKit
         self.anchor=anchor;self.renderer=renderer
         var saved=SpatialPortalRecord(anchor:anchor.identifier,width:opening.width,height:opening.height);saved.doorway=true;record=saved
         build(pose:opening.pose,animate:true);view.session.add(anchor:anchor);configureRoom();onChange?()
-        onFeedback?("Portal na porta. Saia por ela e volte para entrar no seu quarto florestado.")
+        onFeedback?("Portal na porta. Ao sair para a cozinha, o ambiente desliga; ao voltar pela porta, ele retorna.")
         return true
     }
     func rebindRoom() { roomInstalled=false;passage.reset();configureRoom() }
@@ -266,8 +267,7 @@ import UIKit
                 if !entered { self.record?.hasExited=true;onChange?() }
                 onCross?(entered)
             }
-            if stable,record.hasExited==true,eye.z>0.25,forestVisible?() != true { onCross?(true) }
-            if stable,eye.z < -0.25,forestVisible?()==true { onCross?(false) }
+            // Crossing the real aperture is required. A half-space or a map jump is not a doorway crossing.
         }
         root.isHidden = !stable || (record.doorway == true ? abs(eye.z)<=0.06 : eye.z<=0.08)
         let inside=forestVisible?()==true

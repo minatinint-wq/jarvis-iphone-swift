@@ -41,6 +41,12 @@ enum SpatialTheme: String, CaseIterable {
     }
     static func file(_ name:String)->URL? { Bundle.main.url(forResource:name,withExtension:nil) ?? SpatialCloudLibrary.shared.file(name) }
     private static var cache: [String:SCNNode]=[:]
+    private static var imageCache:[String:UIImage]=[:]
+    static func image(_ name:String)->UIImage? {
+        if let image=imageCache[name] { return image }
+        guard let url=file(name),let bytes=try? Data(contentsOf:url),let image=UIImage(data:bytes) else { return nil }
+        if imageCache.count<96 { imageCache[name]=image };return image
+    }
     static func load(_ id: String) throws -> SCNNode {
         if let node=cache[id] { return node.clone() }
         guard let spec=specifications.first(where:{$0["id"] as? String == id}) else { throw CocoaError(.fileNoSuchFile) }
@@ -76,12 +82,12 @@ enum SpatialTheme: String, CaseIterable {
         mat.metalness.contents=spec["metalness"] as? Double ?? 0
         mat.roughness.contents=spec["roughness"] as? Double ?? 1
         for (property,key) in [(mat.diffuse,"Color"),(mat.normal,"NormalGL"),(mat.roughness,"Roughness"),(mat.emission,"Emission")] {
-            if let file=spec[key] as? String, let path=Self.file(file), let bytes=try? Data(contentsOf:path), let image=UIImage(data:bytes) {
+            if let file=spec[key] as? String, let image=Self.image(file) {
                 property.contents=image; property.mipFilter = .linear; property.minificationFilter = .linear; property.magnificationFilter = .linear; property.maxAnisotropy=4
             }
         }
         if (spec["metalness"] as? Double ?? 0)>0, let file=spec["Metalness"] as? String,
-           let path=Self.file(file) { mat.metalness.contents=UIImage(contentsOfFile:path.path) }
+           let image=Self.image(file) { mat.metalness.contents=image }
         if spec["alphaMode"] as? String == "MASK" {
             mat.shaderModifiers=[.surface:"if (_surface.diffuse.a < 0.5) { discard_fragment(); }"]
             mat.transparencyMode = .aOne
@@ -96,7 +102,7 @@ enum SpatialTheme: String, CaseIterable {
         mat.normal.intensity=0.7; geometry.materials=[mat]
         return SCNNode(geometry:geometry)
     }
-    static func clear() { cache.removeAll();SpatialRig.clear() }
+    static func clear() { cache.removeAll();imageCache.removeAll();SpatialRig.clear() }
     static func composition(_ theme: SpatialTheme) throws -> SCNNode {
         let root=SCNNode()
         func add(_ id: String, size: Float, x: Float, z: Float) throws -> SCNNode {

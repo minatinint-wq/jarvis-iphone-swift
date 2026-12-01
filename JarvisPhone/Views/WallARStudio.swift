@@ -151,7 +151,9 @@ enum WallMeasureMode { case none, outline, opening }
         if value,!roomWall.aligned { beginForestRegistration();return }
         guard roomWall.forestActive != value else { return }
         if roomWall.setForest(value) {
-            if announce { feedback(value ? "Seu quarto está tomado pela floresta. Piso, paredes e móveis continuam nas posições capturadas." : "De volta ao quarto real.") }
+            panel.setRoomConsoleEnabled(value)
+            if value,roomWall.cyberpunkSelected,!panel.visible,let pose=roomWall.cyberConsolePose { panel.openRoomConsole(at:pose,tracking:interactionReady) }
+            if announce { feedback(value ? (roomWall.cyberpunkSelected ? "Quarto cyberpunk ativado. Ao sair pela porta, o ambiente se desliga; ao voltar, ele retorna." : "Seu quarto está tomado pela floresta. Piso, paredes e móveis continuam nas posições capturadas.") : "De volta ao ambiente real.") }
             spatial.markDirty();spatial.saveMap(force:true)
         }
     }
@@ -167,6 +169,7 @@ enum WallMeasureMode { case none, outline, opening }
     private func armDoorPortal() {
         spatial.placing=false;portalGunArmed=true;portalTrigger.reset();forestGame.pause(true);endManualWallInput();panel.close();registrationRestarted=false
         if !roomWall.aligned { beginForestRegistration();return }
+        if roomWall.cyberpunkSelected,let door=roomWall.cyberDoorway { _=portal.placeDoorway(door);portalGunArmed=false;return }
         if !scanning { toggleScan() } else { run() }
         feedback("Mostre a porta. Faça uma arma com indicador estendido e os outros três dedos dobrados. Segure o polegar levantado e abaixe para disparar.")
     }
@@ -226,7 +229,7 @@ enum WallMeasureMode { case none, outline, opening }
             guard let self else { return }
             self.scanTask?.cancel();self.scanTask=nil;self.scanning=false;self.run()
             self.portal.rebindRoom()
-            if self.forestWanted { self.setRoomForest(true);if self.gameRequested { self.forestGame.start(room:self.roomWall);self.run() } }
+            if self.forestWanted { self.setRoomForest(true);if self.roomWall.cyberpunkSelected,let door=self.roomWall.cyberDoorway { _=self.portal.placeDoorway(door) };if self.gameRequested { self.forestGame.start(room:self.roomWall);self.run() } }
             else if self.portalGunArmed { self.notice="Quarto reconhecido. Mire na porta, levante e abaixe o polegar para disparar.";self.run();self.feedback(self.notice) }
             else { self.notice="Captura da casa reconhecida. Escolha um objeto ou efeito." }
         }
@@ -788,14 +791,17 @@ enum WallMeasureMode { case none, outline, opening }
         switch command {
         case .forestGame(let action):
             switch action {
-            case "start": panel.close();spatial.placing=false;gameRequested=true;portalGunArmed=false;setRoomForest(true);if roomWall.aligned { forestGame.start(room:roomWall);run() }
+            case "start": roomWall.selectCyberpunk(false);panel.close();spatial.placing=false;gameRequested=true;portalGunArmed=false;setRoomForest(true);if roomWall.aligned { forestGame.start(room:roomWall);run() }
             case "pause": forestGame.pause(true);feedback("Jogo pausado.")
             case "resume": portalGunArmed=false;portalTrigger.reset();forestGame.pause(false);feedback("Jogo retomado.")
             case "score": forestGame.showScore()
             default: gameRequested=false;forestGame.stop();run();feedback("Jogo encerrado.")
             }
         case .doorPortal: armDoorPortal()
-        case .roomForest(let value): setRoomForest(value)
+        case .roomCyberpunk(let value):
+            if value { panel.close(recordChange:false);roomWall.selectCyberpunk(true);setRoomForest(true);if roomWall.aligned,let door=roomWall.cyberDoorway { _=portal.placeDoorway(door) } }
+            else { setRoomForest(false) }
+        case .roomForest(let value): if value { roomWall.selectCyberpunk(false) };setRoomForest(value)
         case .registerForest: registrationRestarted=false;beginForestRegistration(force:true)
         case .portal: beginPortal()
         case .closePortal: portalGunArmed=false;portalTrigger.reset();cancelLiveWallCapture();portal.clear();setRoomForest(false,announce:false);run();feedback("Portal fechado.")
@@ -928,7 +934,7 @@ enum WallMeasureMode { case none, outline, opening }
             if scanning { spatial.validateSupports(frame) }
             else { spatial.reuseLocalizedSupports() }
         }
-        if good && !comparing { spatial.stepSimulation(frame.timestamp) }
+        if good && !comparing { spatial.stepSimulation(frame.timestamp);roomWall.frameCyberpunk(frame) }
         panel.setTracking(panel.wristMenu ? interactionReady : readiness.panelReady)
         desktop.setTracking(readiness.desktopReady)
         roomWall.setTracking(good)

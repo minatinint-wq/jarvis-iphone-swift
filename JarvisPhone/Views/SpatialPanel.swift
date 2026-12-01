@@ -68,6 +68,15 @@ enum SpatialPanelGeometry {
     @Published private(set) var immersive=false
     private var compact=false
     private(set) var wristMenu=false
+    private(set) var roomConsole=false
+    private var roomConsoleEnabled=true
+    func setRoomConsoleEnabled(_ value:Bool) { roomConsoleEnabled=value;if roomConsole { root?.isHidden = !value || !trackingGood || !visible } }
+    func openRoomConsole(at pose:simd_float4x4,tracking:Bool) {
+        guard tracking else { return };close(recordChange:false)
+        let node=SCNNode(),a=ARAnchor(name:"JarvisRoomConsole",transform:pose);node.simdTransform=pose;node.simdScale=SIMD3(repeating:1.35)
+        root=node;anchor=a;view.scene.rootNode.addChildNode(node);view.session.add(anchor:a);roomConsoleEnabled=true
+        open(.spotify,tracking:true,console:true)
+    }
     private var radialExpanded=false
     private var radialIndex=0
     private var effectsCatalog=false
@@ -144,13 +153,13 @@ enum SpatialPanelGeometry {
     var onSpotify: (([String:Any])->Void)?
     init(view: ARSCNView) { self.view=view }
 
-    func open(_ destination: SpatialModule, tracking: Bool, page: Int = 0) {
+    func open(_ destination: SpatialModule, tracking: Bool, page: Int = 0,console:Bool=false) {
         let destination=destination.canonical
         if destination == .youtube || destination == .browser { close(); onWeb?(destination); return }
         contextRevision += 1
         trackingGood=tracking
         guard tracking else { status="Aguarde o mapeamento estabilizar e abra o painel novamente.";return }
-        module=destination;compact=false;radialExpanded=false;effectsCatalog=false;wristMenu=false
+        module=destination;compact=false;radialExpanded=false;effectsCatalog=false;wristMenu=false;roomConsole=console
         cardPage=max(0,page)
         if root == nil { reposition() }
         guard root != nil else { return }
@@ -211,7 +220,7 @@ enum SpatialPanelGeometry {
         }
     }
     func snapshot() -> SpatialPanelRecord? {
-        guard visible,!dragging,!wristMenu,let anchor,let root else { return nil }
+        guard visible,!dragging,!wristMenu,!roomConsole,let anchor,let root else { return nil }
         return SpatialPanelRecord(anchor:anchor.identifier,module:module.rawValue,scale:root.simdScale.x)
     }
     func restore(_ saved: SpatialPanelRecord, anchor: ARAnchor) {
@@ -224,13 +233,13 @@ enum SpatialPanelGeometry {
     func setTracking(_ good: Bool) {
         trackingGood=good
         if !good { swipe=SpatialPageSwipe(); if dragging { finishDrag() };handGesture.reset() }
-        root?.isHidden = !good || !visible
+        root?.isHidden = !good || !visible || (roomConsole && !roomConsoleEnabled)
     }
     func close(recordChange: Bool = true,preserveAnchor:Bool = false) {
         if recordChange,root != nil { onChange?() }
         contextRevision += 1;navigationContext=nil
         handGesture.reset();swipe=SpatialPageSwipe();dragging=false;hovered=nil
-        timeout?.cancel();pending=nil;visible=false;immersive=false;compact=false;radialExpanded=false;wristMenu=false
+        timeout?.cancel();pending=nil;visible=false;immersive=false;compact=false;radialExpanded=false;wristMenu=false;roomConsole=false;roomConsoleEnabled=true
         if !preserveAnchor,let anchor { view.session.remove(anchor:anchor) };anchor=nil
         root?.removeFromParentNode();root=nil;actions.removeAll()
     }
@@ -343,7 +352,7 @@ enum SpatialPanelGeometry {
             render()
         case .dragHandle: break
         case .cardsPage(let delta):cardPage=max(0,min(max(0,(items().count-1)/4),cardPage+delta));render()
-        case .module(let target): open(target,tracking:true)
+        case .module(let target): open(target,tracking:true,console:roomConsole)
         case .close: close()
         case .reposition: reposition()
         case .playlist(let id,let name):
@@ -443,6 +452,7 @@ enum SpatialPanelGeometry {
         close();cardPage=0;module=destination;visible=true
         let node=SCNNode();root=node;view.scene.rootNode.addChildNode(node);render()
     }
+    func previewRoomConsole() { preview(.spotify);roomConsole=true;roomConsoleEnabled=true;render() }
     func previewWristMenu() {
         preview(.dashboard);wristMenu=true;compact=true;immersive=true;radialExpanded=false;render()
     }
@@ -501,7 +511,7 @@ enum SpatialPanelGeometry {
         case .creation:
             return [("Desenhar","pencil.tip",.studio("sketch")),("Gerar imagem por voz","photo",.command("gere uma imagem")),("Objetos e cenários","cube",.module(.scenes))]
         case .scenes,.walls:
-            return [("Caçada da Floresta","scope",.wall(.forestGame("start"))),("Pausar jogo","pause",.wall(.forestGame("pause"))),("Continuar jogo","play",.wall(.forestGame("resume"))),("Sair do jogo","xmark",.wall(.forestGame("stop"))),("Floresta do meu quarto","leaf.fill",.wall(.roomForest(true))),("Voltar ao quarto real","house",.wall(.roomForest(false))),("Arma de portal na porta","hand.point.up.left",.wall(.doorPortal)),("Calibrar floresta","viewfinder",.wall(.registerForest)),("Portal na parede","door.left.hand.open",.wall(.portal)),("Fechar portal","xmark",.wall(.closePortal)),
+            return [("Meu quarto cyberpunk","sparkles",.wall(.roomCyberpunk(true))),("Caçada da Floresta","scope",.wall(.forestGame("start"))),("Pausar jogo","pause",.wall(.forestGame("pause"))),("Continuar jogo","play",.wall(.forestGame("resume"))),("Sair do jogo","xmark",.wall(.forestGame("stop"))),("Floresta do meu quarto","leaf.fill",.wall(.roomForest(true))),("Voltar ao quarto real","house",.wall(.roomForest(false))),("Arma de portal na porta","hand.point.up.left",.wall(.doorPortal)),("Calibrar floresta","viewfinder",.wall(.registerForest)),("Portal na parede","door.left.hand.open",.wall(.portal)),("Fechar portal","xmark",.wall(.closePortal)),
                     ("Parede branca","paintbrush",.wall(.roomWall("white"))),("Tijolos","square.grid.3x3",.wall(.roomWall("brick"))),
                     ("Marcar parede","ruler",.wall(.measure)),("Adicionar ponto","plus.circle",.wall(.point)),
                     ("Excluir porta ou móvel","rectangle.dashed",.wall(.opening)),("Aplicar recorte","checkmark",.wall(.approve)),
@@ -536,7 +546,7 @@ enum SpatialPanelGeometry {
     }
     private var radialItems:[(String,String,SpatialPanelAction)] {
         if effectsCatalog {
-            return [("Caçada da Floresta","scope",.wall(.forestGame("start"))),("Guardião","pawprint.fill",.model("animated_treant")),("Portal na porta","door.left.hand.open",.wall(.doorPortal)),("Quarto floresta","leaf.fill",.wall(.roomForest(true))),("Quarto real","house",.wall(.roomForest(false))), ("Portal na parede","door.left.hand.open",.wall(.portal)),("Fechar portal","xmark",.wall(.closePortal)),("Branco","paintbrush.fill",.wall(.roomWall("white"))),
+            return [("Quarto cyberpunk","sparkles",.wall(.roomCyberpunk(true))),("Caçada da Floresta","scope",.wall(.forestGame("start"))),("Guardião","pawprint.fill",.model("animated_treant")),("Portal na porta","door.left.hand.open",.wall(.doorPortal)),("Quarto floresta","leaf.fill",.wall(.roomForest(true))),("Quarto real","house",.wall(.roomForest(false))), ("Portal na parede","door.left.hand.open",.wall(.portal)),("Fechar portal","xmark",.wall(.closePortal)),("Branco","paintbrush.fill",.wall(.roomWall("white"))),
                     ("Tijolos","square.grid.3x3.fill",.wall(.roomWall("brick"))),
                     ("Robô","figure.wave",.model("animated_robot")),
                     ("Raposa","pawprint.fill",.model("animated_fox")),
@@ -662,9 +672,14 @@ enum SpatialPanelGeometry {
         back.geometry?.firstMaterial?.readsFromDepthBuffer=false;back.geometry?.firstMaterial?.writesToDepthBuffer=false;back.renderingOrder=100
         root.addChildNode(back)
         let color=UIColor(red:0.045,green:0.12,blue:0.16,alpha:1)
-        plate(module.title,"hand.draw",width:0.43,height:0.075,x:-0.095,y:0.24,color:.clear,action:.dragHandle)
-        plate("","eye.slash",width:0.07,height:0.075,x:0.175,y:0.24,color:.clear,action:.hideInterface)
-        plate("","xmark",width:0.07,height:0.075,x:0.275,y:0.24,color:.clear,action:.close)
+        if roomConsole {
+            let tabs:[(String,String,SpatialPanelAction)]=[("Spotify","music.note",.module(.spotify)),("PC","desktopcomputer",.wall(.desktop)),("Web","safari",.module(.browser)),("Jarvis","slider.horizontal.3",.module(.phone))]
+            for (i,t) in tabs.enumerated() { plate(t.0,t.1,width:0.14,height:0.06,x:-0.235+Float(i)*0.155,y:0.245,color:color,action:t.2) }
+        } else { plate(module.title,"hand.draw",width:0.43,height:0.075,x:-0.095,y:0.24,color:.clear,action:.dragHandle) }
+        if !roomConsole {
+            plate("","eye.slash",width:0.07,height:0.075,x:0.175,y:0.24,color:.clear,action:.hideInterface)
+            plate("","xmark",width:0.07,height:0.075,x:0.275,y:0.24,color:.clear,action:.close)
+        }
         for (i,row) in rows.enumerated() {
             plate(row.0,row.1,width:0.30,height:0.115,x:i%2==0 ? -0.16 : 0.16,y:0.135-Float(i/2)*0.13,color:color,action:row.2)
         }

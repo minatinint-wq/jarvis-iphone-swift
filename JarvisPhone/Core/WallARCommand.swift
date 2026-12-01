@@ -40,7 +40,7 @@ enum WallARCommand: Equatable {
     case model(String), resizeObject(Float), moveObject(Float,Float), saveMap, room(String), desktop
     case character(String), headset(Bool), recover, keyboard(Bool),wristMenu
     case roomSetup,roomWall(String),roomClear,effects,calibrate,portal,closePortal
-    case roomForest(Bool),doorPortal,registerForest,forestGame(String)
+    case roomForest(Bool),roomCyberpunk(Bool),doorPortal,registerForest,forestGame(String)
 
     /// Only navigation-like speech enters the spatial interpreter; ordinary tools stay available.
     static func needsInterpretation(_ input: String) -> Bool {
@@ -52,6 +52,8 @@ enum WallARCommand: Equatable {
     static func parse(_ input: String, inStudio: Bool) -> Self? {
         let s = PhoneIntentPhrases.normalized(input)
         guard !s.isEmpty, s.range(of: #"\b(nao|nunca|nem|talvez|disse|dizer|dissesse|se)\b"#, options: .regularExpression) == nil else { return nil }
+        if s.contains("cyberpunk"),(s.contains("quarto") || s.contains("modo") || s.contains("ambiente") || s == "cyberpunk") { return .roomCyberpunk(!s.hasPrefix("sair") && !s.hasPrefix("desativar")) }
+        if ["meu quarto sci fi","modo sci fi","quarto futurista","ativar quarto futurista"].contains(s) { return .roomCyberpunk(true) }
         if ["menu da mao","abrir menu da mao","menu de pulso","abrir menu de pulso"].contains(s) { return .wristMenu }
         if inStudio,let action=SpatialCreatureVoice.command(s) { return .character(action) }
         if inStudio,s.contains("portal"),s.range(of:#"^(?:fecha|feche|fechar|apaga|apague|remova|remover)\b"#,options:.regularExpression) != nil { return .closePortal }
