@@ -35,6 +35,22 @@ final class PhoneCommandTests: XCTestCase {
             let t=device.makeTexture(descriptor:d)!;let data=[Float](repeating:value,count:256)
             data.withUnsafeBytes { t.replace(region:MTLRegionMake2D(0,0,16,16),mipmapLevel:0,withBytes:$0.baseAddress!,bytesPerRow:64) };return t
         }
+        // SceneKit may finish preparing a primitive after its first offscreen
+        // frame. Require a real visible surface before testing its occlusion.
+        var surfaceReady=false
+        for step in 0..<8 {
+            let command=try XCTUnwrap(compositor.queue.makeCommandBuffer())
+            let world=try XCTUnwrap(compositor.renderWorld(scene:scene,transform:matrix_identity_float4x4,projection:projection,size:CGSize(width:256,height:192),time:Double(step)*0.03,command:command))
+            let spec=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:1,height:1,mipmapped:false);spec.storageMode = .shared
+            let read=try XCTUnwrap(device.makeTexture(descriptor:spec)),blit=try XCTUnwrap(command.makeBlitCommandEncoder())
+            blit.copy(from:world,sourceSlice:0,sourceLevel:0,sourceOrigin:MTLOrigin(x:128,y:96,z:0),sourceSize:MTLSize(width:1,height:1,depth:1),to:read,destinationSlice:0,destinationLevel:0,destinationOrigin:MTLOrigin(x:0,y:0,z:0));blit.endEncoding()
+            command.commit();command.waitUntilCompleted();XCTAssertEqual(command.status,.completed)
+            var pixel=[UInt8](repeating:0,count:4);pixel.withUnsafeMutableBytes { read.getBytes($0.baseAddress!,bytesPerRow:4,from:MTLRegionMake2D(0,0,1,1),mipmapLevel:0) }
+            if pixel[0]>240 && pixel[3]>240 { surfaceReady=true;break }
+            RunLoop.current.run(until:Date().addingTimeInterval(0.02))
+        }
+        XCTAssertTrue(surfaceReady,"Positive control: a visible virtual surface must exist before testing body occlusion")
+        guard surfaceReady else { return }
         let cases:[(Float,Float,UInt8)]=[(1,0.5,0),(1,1.5,255),(1,1,255),(0,0.5,255),(1,.nan,255),(0.5,0.5,128)]
         for (mask,human,alpha) in cases {
             let command=try XCTUnwrap(compositor.queue.makeCommandBuffer())
@@ -83,10 +99,7 @@ final class PhoneCommandTests: XCTestCase {
         XCTAssertGreaterThan(coords.vectorCount,0)
         let camera=SCNNode();camera.camera=SCNCamera();camera.camera!.zNear=0.01;camera.camera!.usesOrthographicProjection=true;camera.camera!.orthographicScale=0.6;scene.rootNode.addChildNode(camera)
         let renderer=SCNRenderer(device:device,options:nil);renderer.scene=scene;renderer.pointOfView=camera;renderer.prepare(scene,shouldAbortBlock:nil)
-        _=renderer.snapshot(atTime:0,with:CGSize(width:256,height:256),antialiasingMode:.multisampling4X)
-        let shot=renderer.snapshot(atTime:0.1,with:CGSize(width:256,height:256),antialiasingMode:.multisampling4X)
-        let cg=try XCTUnwrap(shot.cgImage)
-        func pixel(_ x:Int,_ y:Int)throws->[UInt8] {
+        func pixel(_ cg:CGImage,_ x:Int,_ y:Int)throws->[UInt8] {
             let cropped=try XCTUnwrap(cg.cropping(to:CGRect(x:x,y:y,width:1,height:1)))
             var rgba=[UInt8](repeating:0,count:4)
             try rgba.withUnsafeMutableBytes { b in
@@ -96,10 +109,16 @@ final class PhoneCommandTests: XCTestCase {
             }
             return rgba
         }
-        let top=try pixel(180,64),bottom=try pixel(180,192)
+        var shot:UIImage?,top=[UInt8](repeating:0,count:4),bottom=top
+        for step in 0..<8 {
+            let current=renderer.snapshot(atTime:Double(step)*0.03,with:CGSize(width:256,height:256),antialiasingMode:.multisampling4X)
+            let cg=try XCTUnwrap(current.cgImage);shot=current;top=try pixel(cg,180,64);bottom=try pixel(cg,180,192)
+            if top[0]>220 && bottom[2]>220 { break }
+            RunLoop.current.run(until:Date().addingTimeInterval(0.02))
+        }
         XCTAssertGreaterThan(top[0],220);XCTAssertLessThan(top[2],40)
         XCTAssertGreaterThan(bottom[2],220);XCTAssertLessThan(bottom[0],40)
-        let evidence=XCTAttachment(image:shot);evidence.name="JARVIS44_MONITOR_UPRIGHT";evidence.lifetime = .keepAlways;add(evidence)
+        let evidence=XCTAttachment(image:try XCTUnwrap(shot));evidence.name="JARVIS44_MONITOR_UPRIGHT";evidence.lifetime = .keepAlways;add(evidence)
     }
 
     func testCyberpunkVoiceIsLocalAndNegatedCommandsRemainIgnored() {
