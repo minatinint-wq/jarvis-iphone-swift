@@ -59,9 +59,17 @@ final class PhoneCommandTests: XCTestCase {
         panel.setRoomConsoleEnabled(false);XCTAssertTrue(view.scene.rootNode.childNodes.first?.isHidden==true)
         panel.setTracking(true);XCTAssertTrue(view.scene.rootNode.childNodes.first?.isHidden==true)
         panel.setRoomConsoleEnabled(true);XCTAssertFalse(view.scene.rootNode.childNodes.first?.isHidden==true)
-        let camera=SCNNode();camera.camera=SCNCamera();camera.camera!.usesOrthographicProjection=true;camera.camera!.orthographicScale=0.4;camera.position=SCNVector3(0,0,1);view.scene.rootNode.addChildNode(camera)
+        let camera=SCNNode();camera.camera=SCNCamera();camera.camera!.usesOrthographicProjection=true;camera.camera!.orthographicScale=0.4;camera.camera!.categoryBitMask=4;camera.position=SCNVector3(0,0,1);view.scene.rootNode.addChildNode(camera)
         let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil);renderer.scene=view.scene;renderer.pointOfView=camera
-        let image=renderer.snapshot(atTime:0,with:CGSize(width:1100,height:850),antialiasingMode:.multisampling4X)
+        renderer.prepare(view.scene,shouldAbortBlock:nil)
+        _=renderer.snapshot(atTime:0,with:CGSize(width:1100,height:850),antialiasingMode:.multisampling4X)
+        let image=renderer.snapshot(atTime:0.1,with:CGSize(width:1100,height:850),antialiasingMode:.multisampling4X)
+        let cg=try XCTUnwrap(image.cgImage),data=try XCTUnwrap(cg.dataProvider?.data),bytes=CFDataGetBytePtr(data)!
+        var lit=0
+        for y in stride(from:0,to:cg.height,by:3) { for x in stride(from:0,to:cg.width,by:3) {
+            let p=y*cg.bytesPerRow+x*4;if max(bytes[p],max(bytes[p+1],bytes[p+2]))>100 { lit+=1 }
+        } }
+        XCTAssertGreaterThan(lit,1000,"Native console capture must contain visible rendered controls")
         let evidence=XCTAttachment(image:image);evidence.name="JARVIS43_NATIVE_ROOM_CONSOLE";evidence.lifetime = .keepAlways;add(evidence)
     }
 
