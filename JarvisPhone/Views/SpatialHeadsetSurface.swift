@@ -40,6 +40,9 @@ final class SpatialEyeCompositor {
         spec.fragmentFunction=library.makeFunction(name:"eyePeople")
         peoplePipeline=try device.makeRenderPipelineState(descriptor:spec)
         renderer=SCNRenderer(device:device,options:nil);renderer.isPlaying=true
+        // Our occlusion pass reconstructs meters from forward depth. SceneKit
+        // otherwise silently reverses Z on Metal, turning far content into near.
+        renderer.usesReverseZ=false
         camera.camera=SCNCamera();camera.camera?.zNear=0.01;camera.camera?.zFar=20
         guard CVMetalTextureCacheCreate(nil,nil,device,nil,&cache)==kCVReturnSuccess else { throw CocoaError(.coderInvalidValue) }
     }

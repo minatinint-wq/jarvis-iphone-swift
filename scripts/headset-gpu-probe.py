@@ -24,6 +24,7 @@ body = r'''
  @MainActor static func main() throws {
   guard let device=MTLCreateSystemDefaultDevice() else { fatalError("Metal unavailable") }
   let compositor=try SpatialEyeCompositor(device:device)
+  precondition(!compositor.renderer.usesReverseZ,"Production people occlusion requires forward depth")
   var buffer:CVPixelBuffer?
   let attrs:[String:Any]=[kCVPixelBufferMetalCompatibilityKey as String:true,kCVPixelBufferIOSurfacePropertiesKey as String:[:]]
   precondition(CVPixelBufferCreate(nil,32,32,kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,attrs as CFDictionary,&buffer)==kCVReturnSuccess)
@@ -103,6 +104,7 @@ body = r'''
    let p=simd_inverse(projection)*SIMD4<Float>(0,0,stored,1),q=simd_inverse(projection)*SIMD4<Float>(0,0,stored*2-1,1)
    var pixel=[UInt8](repeating:0,count:4);pixel.withUnsafeMutableBytes { out.getBytes($0.baseAddress!,bytesPerRow:4,from:MTLRegionMake2D(128,96,1,1),mipmapLevel:0) }
    print("DEPTH_TRACE reverseZ=\(reversed) stored=\(stored) direct_meters=\(-p.z/p.w) remapped_meters=\(-q.z/q.w) expected_front=0.92 filtered_alpha=\(pixel[3]) material_writes=\(cube.geometry!.firstMaterial!.writesToDepthBuffer)")
+   if !reversed { precondition(abs(-p.z/p.w-0.92)<0.005 && pixel[3]==0,"Nearer person did not occlude the measured virtual surface");print("PEOPLE_OCCLUSION_PASS virtual=0.92m body=0.5m alpha=0") }
   }
  }
 }
