@@ -614,7 +614,7 @@ enum SpatialPanelGeometry {
             }
             let geometry=SCNPlane(width:width,height:height);geometry.cornerRadius=0.008
             let material=SCNMaterial();material.diffuse.contents=image;material.lightingModel = .constant;material.isDoubleSided=false
-            material.readsFromDepthBuffer=false;material.writesToDepthBuffer=false
+            material.readsFromDepthBuffer=true;material.writesToDepthBuffer=true
             material.diffuse.mipFilter = .linear;material.diffuse.maxAnisotropy=8
             geometry.materials=[material]
             let node=SCNNode(geometry:geometry);node.categoryBitMask=4;node.position=SCNVector3(x,y,0.008)
@@ -631,7 +631,7 @@ enum SpatialPanelGeometry {
             // One composited surface keeps translucent tiles and glyphs in the same draw call.
             let geometry=SCNPlane(width:0.35,height:0.205);geometry.cornerRadius=0.022
             let material=SCNMaterial();material.diffuse.contents=wristMenuImage();material.lightingModel = .constant
-            material.isDoubleSided=true;material.readsFromDepthBuffer=false;material.writesToDepthBuffer=false
+            material.isDoubleSided=true;material.readsFromDepthBuffer=true;material.writesToDepthBuffer=true
             let surface=SCNNode(geometry:geometry);geometry.materials=[material];surface.categoryBitMask=4;surface.renderingOrder=100
             root.addChildNode(surface)
             for (i,b) in wristItems.enumerated() {
@@ -658,7 +658,7 @@ enum SpatialPanelGeometry {
                     let sector=SCNNode(geometry:SCNShape(path:path,extrusionDepth:0.001))
                     sector.name="radial-sector:\(i)";sector.categoryBitMask=4;sector.position.z=0.006;sector.renderingOrder=100
                     let material=SCNMaterial();material.diffuse.contents=color;material.emission.contents=UIColor(red:0,green:0.03,blue:0.04,alpha:1)
-                    material.lightingModel = .constant;material.isDoubleSided=false;material.readsFromDepthBuffer=false;material.writesToDepthBuffer=false
+                    material.lightingModel = .constant;material.isDoubleSided=false;material.readsFromDepthBuffer=true;material.writesToDepthBuffer=true
                     sector.geometry?.materials=[material];root.addChildNode(sector);actions[sector.name!]=row.2
                     plate(row.0,row.1,width:0.145,height:0.078,x:cos(angle)*0.20,y:sin(angle)*0.20,color:.clear)
                 }
@@ -669,7 +669,7 @@ enum SpatialPanelGeometry {
         }
         let back=SCNNode(geometry:SCNBox(width:width+0.015,height:height+0.015,length:0.012,chamferRadius:0.012));back.categoryBitMask=4
         back.geometry?.firstMaterial?.diffuse.contents=UIColor(red:0.018,green:0.04,blue:0.06,alpha:1);back.geometry?.firstMaterial?.lightingModel = .constant
-        back.geometry?.firstMaterial?.readsFromDepthBuffer=false;back.geometry?.firstMaterial?.writesToDepthBuffer=false;back.renderingOrder=100
+        back.geometry?.firstMaterial?.readsFromDepthBuffer=true;back.geometry?.firstMaterial?.writesToDepthBuffer=true;back.renderingOrder=100
         root.addChildNode(back)
         let color=UIColor(red:0.045,green:0.12,blue:0.16,alpha:1)
         if roomConsole {

@@ -92,7 +92,7 @@ struct SpatialDesktopRecord: Codable {
         let plane=SCNPlane(width:0.64,height:0.36)
         let material=SCNMaterial();material.lightingModel = .constant
         material.diffuse.contents=UIColor(white:0.06,alpha:1)
-        material.readsFromDepthBuffer=false;material.writesToDepthBuffer=false
+        material.readsFromDepthBuffer=true;material.writesToDepthBuffer=true
         material.diffuse.mipFilter = .linear;material.diffuse.maxAnisotropy=8
         plane.materials=[material]
         let node=SCNNode(geometry:plane);node.categoryBitMask=8;node.renderingOrder=110
@@ -241,7 +241,7 @@ struct SpatialDesktopRecord: Codable {
                 (title as NSString).draw(at:CGPoint(x:max(3,(size.width-measured.width)/2),y:(size.height-measured.height)/2),withAttributes:attrs)
             }
             let plane=SCNPlane(width:w,height:h);plane.cornerRadius=0.005
-            let material=SCNMaterial();material.diffuse.contents=image;material.lightingModel = .constant;material.readsFromDepthBuffer=false;material.writesToDepthBuffer=false;plane.materials=[material]
+            let material=SCNMaterial();material.diffuse.contents=image;material.lightingModel = .constant;material.readsFromDepthBuffer=true;material.writesToDepthBuffer=true;plane.materials=[material]
             let node=SCNNode(geometry:plane);node.name="desktop-ui:"+id;node.categoryBitMask=8;node.renderingOrder=112;node.position=SCNVector3(x,y,0.006);root.addChildNode(node)
             if let action { projectedKeys[node.name!]=action }
         }

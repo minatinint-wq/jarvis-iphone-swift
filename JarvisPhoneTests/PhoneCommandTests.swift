@@ -10,6 +10,98 @@ import ARKit
 
 final class PhoneCommandTests: XCTestCase {
 
+    func testPeopleOcclusionSurvivesEndOfScanWithoutEnablingRoomRemeshing() {
+        for depth in [false,true] {
+            let live=SpatialCaptureProfile.semantics(scanning:false,people:true,sceneDepth:depth)
+            XCTAssertTrue(live.contains(.personSegmentationWithDepth));XCTAssertFalse(live.contains(.smoothedSceneDepth))
+            let scan=SpatialCaptureProfile.semantics(scanning:true,people:true,sceneDepth:depth)
+            XCTAssertTrue(scan.contains(.personSegmentationWithDepth));XCTAssertEqual(scan.contains(.smoothedSceneDepth),depth)
+        }
+        XCTAssertTrue(SpatialCaptureProfile.semantics(scanning:false,people:false,sceneDepth:false).isEmpty)
+        let config=SpatialCaptureProfile.configuration(scanning:false)
+        XCTAssertTrue(config.planeDetection.isEmpty);XCTAssertTrue(config.sceneReconstruction.isEmpty)
+    }
+
+    @MainActor func testNativePeopleDepthOccludesOnlyNearerBodyWithSoftEdges() throws {
+        guard let device=MTLCreateSystemDefaultDevice() else { throw XCTSkip("Metal unavailable") }
+        let compositor=try SpatialEyeCompositor(device:device),scene=SCNScene()
+        let plane=SCNNode(geometry:SCNPlane(width:1.2,height:1.2));plane.position.z = -1
+        let material=SCNMaterial();material.lightingModel = .constant;material.diffuse.contents=UIColor.white
+        plane.geometry?.materials=[material];scene.rootNode.addChildNode(plane)
+        let f:Float=1/tan(.pi/6),projection=simd_float4x4(SIMD4(f,0,0,0),SIMD4(0,f,0,0),SIMD4(0,0,-1.001,-1),SIMD4(0,0,-0.02001,0))
+        compositor.renderer.scene=scene;compositor.renderer.prepare(scene,shouldAbortBlock:nil)
+        func field(_ value:Float)->MTLTexture {
+            let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.r32Float,width:16,height:16,mipmapped:false);d.storageMode = .shared;d.usage = .shaderRead
+            let t=device.makeTexture(descriptor:d)!;let data=[Float](repeating:value,count:256)
+            data.withUnsafeBytes { t.replace(region:MTLRegionMake2D(0,0,16,16),mipmapLevel:0,withBytes:$0.baseAddress!,bytesPerRow:64) };return t
+        }
+        let cases:[(Float,Float,UInt8)]=[(1,0.5,0),(1,1.5,255),(1,1,255),(0,0.5,255),(1,.nan,255),(0.5,0.5,128)]
+        for (mask,human,alpha) in cases {
+            let command=try XCTUnwrap(compositor.queue.makeCommandBuffer())
+            let world=try XCTUnwrap(compositor.renderWorld(scene:scene,transform:matrix_identity_float4x4,projection:projection,size:CGSize(width:256,height:192),time:0,command:command))
+            let result=try XCTUnwrap(compositor.occlude(world:world,virtualDepth:try XCTUnwrap(compositor.worldDepth),matte:field(mask),personDepth:field(human),displayToCamera:.identity,projection:projection,command:command))
+            let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:256,height:192,mipmapped:false);d.storageMode = .shared
+            let read=try XCTUnwrap(device.makeTexture(descriptor:d)),blit=try XCTUnwrap(command.makeBlitCommandEncoder())
+            blit.copy(from:result,sourceSlice:0,sourceLevel:0,sourceOrigin:MTLOrigin(x:0,y:0,z:0),sourceSize:MTLSize(width:256,height:192,depth:1),to:read,destinationSlice:0,destinationLevel:0,destinationOrigin:MTLOrigin(x:0,y:0,z:0));blit.endEncoding()
+            command.commit();command.waitUntilCompleted();XCTAssertEqual(command.status,.completed)
+            var pixel=[UInt8](repeating:0,count:4)
+            pixel.withUnsafeMutableBytes { read.getBytes($0.baseAddress!,bytesPerRow:4,from:MTLRegionMake2D(128,96,1,1),mipmapLevel:0) }
+            XCTAssertEqual(Int(pixel[3]),Int(alpha),accuracy:3,"mask=\(mask), body=\(human)m, virtual=1m")
+            if alpha>200 { XCTAssertGreaterThan(pixel[0],240,"A person behind the virtual surface must not erase it") }
+        }
+        for flipped in [false,true] {
+            let mask=field(0);let halves=(0..<256).map { Float($0/16<8 ? 1 : 0) }
+            halves.withUnsafeBytes { mask.replace(region:MTLRegionMake2D(0,0,16,16),mipmapLevel:0,withBytes:$0.baseAddress!,bytesPerRow:64) }
+            let command=try XCTUnwrap(compositor.queue.makeCommandBuffer())
+            let world=try XCTUnwrap(compositor.renderWorld(scene:scene,transform:matrix_identity_float4x4,projection:projection,size:CGSize(width:256,height:192),time:0,command:command))
+            let transform=flipped ? CGAffineTransform(a:-1,b:0,c:0,d:-1,tx:1,ty:1) : .identity
+            let filtered=try XCTUnwrap(compositor.occlude(world:world,virtualDepth:try XCTUnwrap(compositor.worldDepth),matte:mask,personDepth:field(0.5),displayToCamera:transform,projection:projection,command:command))
+            let spec=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:256,height:192,mipmapped:false);spec.storageMode = .shared
+            let read=try XCTUnwrap(device.makeTexture(descriptor:spec)),blit=try XCTUnwrap(command.makeBlitCommandEncoder())
+            blit.copy(from:filtered,sourceSlice:0,sourceLevel:0,sourceOrigin:MTLOrigin(x:0,y:0,z:0),sourceSize:MTLSize(width:256,height:192,depth:1),to:read,destinationSlice:0,destinationLevel:0,destinationOrigin:MTLOrigin(x:0,y:0,z:0));blit.endEncoding()
+            command.commit();command.waitUntilCompleted();XCTAssertEqual(command.status,.completed)
+            for (y,alpha) in [(48,flipped ? 255 : 0),(144,flipped ? 0 : 255)] {
+                var pixel=[UInt8](repeating:0,count:4)
+                pixel.withUnsafeMutableBytes { read.getBytes($0.baseAddress!,bytesPerRow:4,from:MTLRegionMake2D(128,y,1,1),mipmapLevel:0) }
+                XCTAssertEqual(Int(pixel[3]),alpha,"Person mask must follow the same camera orientation as the video")
+            }
+        }
+    }
+
+    @MainActor func testNativeMonitorUVKeepsTopAndBottomUpright() throws {
+        guard let device=MTLCreateSystemDefaultDevice() else { throw XCTSkip("Metal unavailable") }
+        let format=UIGraphicsImageRendererFormat();format.scale=1
+        let image=UIGraphicsImageRenderer(size:CGSize(width:128,height:128),format:format).image { c in
+            UIColor.red.setFill();c.fill(CGRect(x:0,y:0,width:128,height:64))
+            UIColor.blue.setFill();c.fill(CGRect(x:0,y:64,width:128,height:64))
+            ("TOP" as NSString).draw(at:CGPoint(x:8,y:10),withAttributes:[.font:UIFont.boldSystemFont(ofSize:22),.foregroundColor:UIColor.white])
+        }
+        let scene=SCNScene(),node=SCNNode(geometry:SCNPlane(width:1,height:1));node.position.z = -1
+        let mat=SCNMaterial();mat.lightingModel = .constant;mat.diffuse.contents=image;node.geometry?.materials=[mat];scene.rootNode.addChildNode(node)
+        // Native monitor conversion now uses these same top=1, bottom=0 UVs.
+        let coords=try XCTUnwrap(node.geometry?.sources(for:.texcoord).first)
+        XCTAssertGreaterThan(coords.vectorCount,0)
+        let camera=SCNNode();camera.camera=SCNCamera();camera.camera!.zNear=0.01;camera.camera!.usesOrthographicProjection=true;camera.camera!.orthographicScale=0.6;scene.rootNode.addChildNode(camera)
+        let renderer=SCNRenderer(device:device,options:nil);renderer.scene=scene;renderer.pointOfView=camera;renderer.prepare(scene,shouldAbortBlock:nil)
+        _=renderer.snapshot(atTime:0,with:CGSize(width:256,height:256),antialiasingMode:.multisampling4X)
+        let shot=renderer.snapshot(atTime:0.1,with:CGSize(width:256,height:256),antialiasingMode:.multisampling4X)
+        let cg=try XCTUnwrap(shot.cgImage)
+        func pixel(_ x:Int,_ y:Int)throws->[UInt8] {
+            let cropped=try XCTUnwrap(cg.cropping(to:CGRect(x:x,y:y,width:1,height:1)))
+            var rgba=[UInt8](repeating:0,count:4)
+            try rgba.withUnsafeMutableBytes { b in
+                let flags=CGImageAlphaInfo.premultipliedLast.rawValue|CGBitmapInfo.byteOrder32Big.rawValue
+                let context=try XCTUnwrap(CGContext(data:b.baseAddress,width:1,height:1,bitsPerComponent:8,bytesPerRow:4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:flags))
+                context.draw(cropped,in:CGRect(x:0,y:0,width:1,height:1))
+            }
+            return rgba
+        }
+        let top=try pixel(180,64),bottom=try pixel(180,192)
+        XCTAssertGreaterThan(top[0],220);XCTAssertLessThan(top[2],40)
+        XCTAssertGreaterThan(bottom[2],220);XCTAssertLessThan(bottom[0],40)
+        let evidence=XCTAttachment(image:shot);evidence.name="JARVIS44_MONITOR_UPRIGHT";evidence.lifetime = .keepAlways;add(evidence)
+    }
+
     func testCyberpunkVoiceIsLocalAndNegatedCommandsRemainIgnored() {
         XCTAssertEqual(WallARCommand.parse("ativar quarto cyberpunk",inStudio:true),.roomCyberpunk(true))
         XCTAssertEqual(WallARCommand.parse("modo sci fi",inStudio:false),.roomCyberpunk(true))

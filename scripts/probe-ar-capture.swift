@@ -7,7 +7,8 @@ import ARKit
             precondition(normal.planeDetection.isEmpty)
             precondition(normal.sceneReconstruction.isEmpty)
             precondition(normal.environmentTexturing == .none)
-            precondition(normal.frameSemantics.isEmpty)
+            precondition(normal.frameSemantics.contains(.personSegmentationWithDepth) == ARWorldTrackingConfiguration.supportsFrameSemantics(.personSegmentationWithDepth))
+            precondition(!normal.frameSemantics.contains(.smoothedSceneDepth))
             precondition(!normal.isLightEstimationEnabled)
         }
         let manual=SpatialCaptureProfile.configuration(scanning:true)
@@ -15,10 +16,10 @@ import ARKit
         precondition(manual.planeDetection.contains(.vertical))
         precondition(manual.sceneReconstruction.isEmpty)
         precondition(manual.environmentTexturing == .none)
-        precondition(!manual.frameSemantics.contains(.personSegmentationWithDepth))
+        precondition(manual.frameSemantics.contains(.personSegmentationWithDepth) == ARWorldTrackingConfiguration.supportsFrameSemantics(.personSegmentationWithDepth))
         precondition(manual.frameSemantics.contains(.smoothedSceneDepth) == ARWorldTrackingConfiguration.supportsFrameSemantics(.smoothedSceneDepth))
         precondition(SpatialCaptureProfile.scanSeconds == 8)
-        print("AR_CAPTURE_LIGHT_OK planes=off mesh=off depth=off people=off environment=off")
+        print("AR_CAPTURE_LIGHT_OK planes=off mesh=off sceneDepth=off people=when-supported environment=off")
         print("AR_CAPTURE_MANUAL_OK explicit surface/depth scan; duration=8 seconds")
     }
 }

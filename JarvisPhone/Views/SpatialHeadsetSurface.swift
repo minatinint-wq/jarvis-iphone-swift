@@ -23,9 +23,13 @@ final class SpatialEyeCompositor {
     let renderer:SCNRenderer
     let camera=SCNNode()
     private let pipeline:MTLRenderPipelineState
+    private let peoplePipeline:MTLRenderPipelineState
+    private lazy var matteGenerator=ARMatteGenerator(device:device,matteResolution:.half)
     private var cache:CVMetalTextureCache?
     private var world:MTLTexture?
     private var depth:MTLTexture?
+    private var occluded:MTLTexture?
+    var worldDepth:MTLTexture? { depth }
     init(device:MTLDevice) throws {
         self.device=device
         guard let queue=device.makeCommandQueue() else { throw CocoaError(.coderInvalidValue) };self.queue=queue
@@ -33,6 +37,8 @@ final class SpatialEyeCompositor {
         let spec=MTLRenderPipelineDescriptor();spec.vertexFunction=library.makeFunction(name:"eyeVertex");spec.fragmentFunction=library.makeFunction(name:"eyeCamera")
         spec.colorAttachments[0].pixelFormat = .bgra8Unorm
         pipeline=try device.makeRenderPipelineState(descriptor:spec)
+        spec.fragmentFunction=library.makeFunction(name:"eyePeople")
+        peoplePipeline=try device.makeRenderPipelineState(descriptor:spec)
         renderer=SCNRenderer(device:device,options:nil);renderer.isPlaying=true
         camera.camera=SCNCamera();camera.camera?.zNear=0.01;camera.camera?.zFar=20
         guard CVMetalTextureCacheCreate(nil,nil,device,nil,&cache)==kCVReturnSuccess else { throw CocoaError(.coderInvalidValue) }
@@ -43,7 +49,7 @@ final class SpatialEyeCompositor {
             let descriptor=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:w,height:h,mipmapped:false)
             descriptor.usage=[.renderTarget,.shaderRead];descriptor.storageMode = .private
             world=device.makeTexture(descriptor:descriptor)
-            descriptor.pixelFormat = .depth32Float;descriptor.usage = .renderTarget
+            descriptor.pixelFormat = .depth32Float;descriptor.usage = [.renderTarget,.shaderRead]
             depth=device.makeTexture(descriptor:descriptor)
         }
         guard let world,let depth else { return nil }
@@ -52,9 +58,40 @@ final class SpatialEyeCompositor {
         renderer.scene=scene;renderer.pointOfView=camera
         let pass=MTLRenderPassDescriptor();pass.colorAttachments[0].texture=world;pass.colorAttachments[0].loadAction = .clear;pass.colorAttachments[0].storeAction = .store
         pass.colorAttachments[0].clearColor=MTLClearColorMake(0,0,0,0)
-        pass.depthAttachment.texture=depth;pass.depthAttachment.loadAction = .clear;pass.depthAttachment.storeAction = .dontCare;pass.depthAttachment.clearDepth=1
+        pass.depthAttachment.texture=depth;pass.depthAttachment.loadAction = .clear;pass.depthAttachment.storeAction = .store;pass.depthAttachment.clearDepth=1
         renderer.render(atTime:time,viewport:CGRect(x:0,y:0,width:w,height:h),commandBuffer:command,passDescriptor:pass)
         return world
+    }
+    /// Punch a depth-tested, soft person silhouette through the transparent world
+    /// layer. The independent camera video underneath continues delivering frames.
+    func peopleOccludedWorld(_ world:MTLTexture,frame:ARFrame,displayToCamera:CGAffineTransform,projection:simd_float4x4,command:MTLCommandBuffer)->MTLTexture {
+        guard frame.segmentationBuffer != nil,frame.estimatedDepthData != nil,let depth else { return world }
+        let matte=matteGenerator.generateMatte(from:frame,commandBuffer:command)
+        let personDepth=matteGenerator.generateDilatedDepth(from:frame,commandBuffer:command)
+        command.addCompletedHandler { [frame] _ in withExtendedLifetime(frame) {} }
+        return occlude(world:world,virtualDepth:depth,matte:matte,personDepth:personDepth,displayToCamera:displayToCamera,projection:projection,command:command) ?? world
+    }
+    func occlude(world:MTLTexture,virtualDepth:MTLTexture,matte:MTLTexture,personDepth:MTLTexture,displayToCamera:CGAffineTransform,projection:simd_float4x4,command:MTLCommandBuffer)->MTLTexture? {
+        if occluded?.width != world.width || occluded?.height != world.height {
+            let spec=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:world.width,height:world.height,mipmapped:false)
+            spec.usage=[.renderTarget,.shaderRead];spec.storageMode = .private;occluded=device.makeTexture(descriptor:spec)
+        }
+        guard let occluded else { return nil }
+        let pass=MTLRenderPassDescriptor();pass.colorAttachments[0].texture=occluded;pass.colorAttachments[0].loadAction = .clear;pass.colorAttachments[0].storeAction = .store
+        pass.colorAttachments[0].clearColor=MTLClearColorMake(0,0,0,0)
+        guard let encoder=command.makeRenderCommandEncoder(descriptor:pass) else { return nil }
+        let coords=[CGPoint(x:0,y:0),CGPoint(x:0,y:1),CGPoint(x:1,y:0),CGPoint(x:1,y:1)].map { p -> SIMD2<Float> in
+            let q=p.applying(displayToCamera);return SIMD2(Float(q.x),Float(q.y))
+        }
+        var inverse=simd_inverse(projection)
+        encoder.setRenderPipelineState(peoplePipeline)
+        encoder.setViewport(MTLViewport(originX:0,originY:0,width:Double(world.width),height:Double(world.height),znear:0,zfar:1))
+        coords.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!,length:$0.count,index:0) }
+        encoder.setFragmentBytes(&inverse,length:MemoryLayout<simd_float4x4>.size,index:0)
+        encoder.setFragmentTexture(world,index:0);encoder.setFragmentTexture(virtualDepth,index:1);encoder.setFragmentTexture(matte,index:2);encoder.setFragmentTexture(personDepth,index:3)
+        encoder.drawPrimitives(type:.triangleStrip,vertexStart:0,vertexCount:4);encoder.endEncoding()
+        command.addCompletedHandler { [world,virtualDepth,matte,personDepth] _ in withExtendedLifetime((world,virtualDepth,matte,personDepth)) {} }
+        return occluded
     }
     @discardableResult func compose(pixels:CVPixelBuffer,displayToCamera:CGAffineTransform,world:MTLTexture,destination:MTLTexture,eyes:[CGRect],command:MTLCommandBuffer)->Bool {
         guard CVPixelBufferGetPlaneCount(pixels)==2,let cache else { return false }
@@ -100,6 +137,20 @@ final class SpatialEyeCompositor {
         float3 rgb=c.w>0.5 ? float3(y+1.5748*chroma.y,y-0.187324*chroma.x-0.468124*chroma.y,y+1.8556*chroma.x) : float3(y+1.402*chroma.y,y-0.344136*chroma.x-0.714136*chroma.y,y+1.772*chroma.x);
         float4 ar=world.sample(s,in.uv);
         return float4(ar.rgb+clamp(rgb,0.0,1.0)*(1-ar.a),1);
+    }
+    fragment float4 eyePeople(EyeVertex in [[stage_in]],texture2d<float> world [[texture(0)]],depth2d<float> virtualDepth [[texture(1)]],texture2d<float> matte [[texture(2)]],texture2d<float> personDepth [[texture(3)]],constant float4x4 &inverseProjection [[buffer(0)]]) {
+        constexpr sampler linearSampler(coord::normalized,address::clamp_to_edge,filter::linear);
+        constexpr sampler nearestSampler(coord::normalized,address::clamp_to_edge,filter::nearest);
+        float4 color=world.sample(linearSampler,in.uv);
+        float human=personDepth.sample(nearestSampler,in.cameraUV).r;
+        float mask=clamp(matte.sample(linearSampler,in.cameraUV).r,0.0,1.0);
+        float z=virtualDepth.sample(nearestSampler,in.uv);
+        // SceneKit converts its OpenGL projection to Metal's [0,1] depth range.
+        float4 p=inverseProjection*float4(in.uv.x*2-1,1-in.uv.y*2,z*2-1,1);
+        float meters=-p.z/p.w;
+        if (!isfinite(human) || human<=0.05 || !isfinite(meters) || meters<=0 || !isfinite(mask)) return color;
+        float covered=mask*smoothstep(0.02,0.06,meters-human);
+        return color*(1-covered);
     }
     """
 }
@@ -284,10 +335,13 @@ private final class SpatialHeadsetWorker:@unchecked Sendable {
             let drawables=layers.compactMap{$0.nextDrawable()}
             guard drawables.count==2,let first=drawables.first,let command=compositor.queue.makeCommandBuffer() else { return }
             let size=CGSize(width:first.texture.width,height:first.texture.height)
-            guard let world=compositor.renderWorld(scene:scene,transform:packet.transform,projection:packet.projection,size:size,time:CACurrentMediaTime(),command:command),let blit=command.makeBlitCommandEncoder() else { return }
+            guard let world=compositor.renderWorld(scene:scene,transform:packet.transform,projection:packet.projection,size:size,time:CACurrentMediaTime(),command:command) else { return }
+            let cameraUV=packet.frame.displayTransform(for:packet.orientation,viewportSize:packet.pointSize).inverted()
+            let visible=compositor.peopleOccludedWorld(world,frame:packet.frame,displayToCamera:cameraUV,projection:packet.projection,command:command)
+            guard let blit=command.makeBlitCommandEncoder() else { return }
             for drawable in drawables {
-                let size=MTLSize(width:min(world.width,drawable.texture.width),height:min(world.height,drawable.texture.height),depth:1)
-                blit.copy(from:world,sourceSlice:0,sourceLevel:0,sourceOrigin:MTLOrigin(x:0,y:0,z:0),sourceSize:size,to:drawable.texture,destinationSlice:0,destinationLevel:0,destinationOrigin:MTLOrigin(x:0,y:0,z:0))
+                let size=MTLSize(width:min(visible.width,drawable.texture.width),height:min(visible.height,drawable.texture.height),depth:1)
+                blit.copy(from:visible,sourceSlice:0,sourceLevel:0,sourceOrigin:MTLOrigin(x:0,y:0,z:0),sourceSize:size,to:drawable.texture,destinationSlice:0,destinationLevel:0,destinationOrigin:MTLOrigin(x:0,y:0,z:0))
             }
             blit.endEncoding()
             for drawable in drawables { command.present(drawable) };command.commit()
