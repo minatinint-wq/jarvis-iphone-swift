@@ -579,3 +579,8 @@ resources:
 - JarvisPhone/Resources/Spatial_animated_treant_voice.wav
 - JarvisPhone/Resources/Spatial_animated_stone_golem_voice.wav
 - JarvisPhone/Resources/Spatial_animated_bog_monster_voice.wav
+
+- JarvisPhone/Resources/SPATIAL_QUATERNIUS.json
+- JarvisPhone/Resources/Spatial_animated_q_mech_pack_george_0.mesh
+- JarvisPhone/Resources/Spatial_animated_q_mech_pack_george_0.skin
+- JarvisPhone/Resources/Spatial_animated_q_mech_pack_george_rig.json

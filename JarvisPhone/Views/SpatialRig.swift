@@ -21,7 +21,7 @@ import SwiftUI
         let animations: [Clip]
     }
     static let forestIdentifiers=["animated_treant","animated_stone_golem","animated_bog_monster"]
-    static let identifiers=["animated_robot","animated_fox","animated_dragon"]+forestIdentifiers
+    static var identifiers:[String] { SpatialAssets.specifications.compactMap { $0["rig"] == nil ? nil : $0["id"] as? String } }
     private static var specs: [String:Spec]=[:]
 
     static func matrix(_ values: [Float]) throws -> simd_float4x4 {
@@ -33,13 +33,14 @@ import SwiftUI
     }
 
     static func load(id: String,entry: [String:Any]) throws -> SCNNode {
-        guard identifiers.contains(id),let file=entry["rig"] as? String,let url=Bundle.main.url(forResource:file,withExtension:nil),
+        guard entry["id"] as? String==id,let file=entry["rig"] as? String,let url=SpatialAssets.file(file),
               let parts=entry["parts"] as? [[String:Any]] else { throw CocoaError(.fileReadCorruptFile) }
         let spec: Spec
         if let cached=specs[id] { spec=cached }
         else {
             spec=try JSONDecoder().decode(Spec.self,from:Data(contentsOf:url))
-            guard !spec.bones.isEmpty,spec.bones.count<256,spec.animations.count<=12 else { throw CocoaError(.fileReadCorruptFile) }
+            guard spec.heightMeters.isFinite,spec.heightMeters>0,spec.heightMeters<=5,
+                  !spec.bones.isEmpty,spec.bones.count<256,!spec.animations.isEmpty,spec.animations.count<=12 else { throw CocoaError(.fileReadCorruptFile) }
             for clip in spec.animations {
                 guard clip.duration>0,clip.duration<30,clip.frames.count>=2,clip.frames.count<=400,
                       clip.frames.allSatisfy({ $0.count==spec.bones.count }) else { throw CocoaError(.fileReadCorruptFile) }
@@ -53,12 +54,12 @@ import SwiftUI
             let joint=SCNNode();joint.name="rig-joint-\(index)";joint.simdTransform=try matrix(bone.local);return joint
         }
         for (index,bone) in spec.bones.enumerated() {
-            guard bone.parent<spec.bones.count,bone.parent<index || bone.parent == -1 else { throw CocoaError(.fileReadCorruptFile) }
+            guard bone.parent>=(-1),bone.parent<spec.bones.count,bone.parent<index || bone.parent == -1 else { throw CocoaError(.fileReadCorruptFile) }
             (bone.parent>=0 ? joints[bone.parent] : skeleton).addChildNode(joints[index])
         }
         let inverse=try spec.bones.map { NSValue(scnMatrix4:SCNMatrix4(try matrix($0.inverseBind))) }
         for part in parts {
-            guard let file=part["mesh"] as? String,let skin=part["skin"] as? String,let url=Bundle.main.url(forResource:skin,withExtension:nil) else { throw CocoaError(.fileReadCorruptFile) }
+            guard let file=part["mesh"] as? String,let skin=part["skin"] as? String,let url=SpatialAssets.file(skin) else { throw CocoaError(.fileReadCorruptFile) }
             let node=try SpatialAssets.partNode(part,mesh:file)
             guard let geometry=node.geometry,let count=geometry.sources(for:.vertex).first?.vectorCount else { throw CocoaError(.fileReadCorruptFile) }
             let data=try Data(contentsOf:url)
@@ -90,11 +91,14 @@ import SwiftUI
     }
 
     static func character(in node: SCNNode) -> (SCNNode,String)? {
-        for id in identifiers {
-            if node.name == "rig:"+id { return (node,id) }
-            if let character=node.childNode(withName:"rig:"+id,recursively:true) { return (character,id) }
+        func identity(_ candidate:SCNNode)->String? {
+            guard let name=candidate.name,name.hasPrefix("rig:") else { return nil }
+            let id=String(name.dropFirst(4));return specs[id] != nil ? id : nil
         }
-        return nil
+        if let id=identity(node) { return (node,id) }
+        var found:(SCNNode,String)?
+        node.enumerateChildNodes { child,stop in if let id=identity(child) { found=(child,id);stop.pointee=true } }
+        return found
     }
 
     @discardableResult static func play(_ node: SCNNode,clip name: String) -> Bool {

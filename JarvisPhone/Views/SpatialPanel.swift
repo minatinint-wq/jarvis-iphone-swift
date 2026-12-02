@@ -80,6 +80,7 @@ enum SpatialPanelGeometry {
     private var radialExpanded=false
     private var radialIndex=0
     private var effectsCatalog=false
+    private var spatialCategory:String?
     var showingEffectsCatalog:Bool { visible && effectsCatalog && radialExpanded }
     func openEffectsRadial(tracking:Bool) {
         open(.dashboard,tracking:tracking)
@@ -352,7 +353,12 @@ enum SpatialPanelGeometry {
             render()
         case .dragHandle: break
         case .cardsPage(let delta):cardPage=max(0,min(max(0,(items().count-1)/4),cardPage+delta));render()
-        case .module(let target): open(target,tracking:true,console:roomConsole)
+        case .module(let target): spatialCategory=nil;open(target,tracking:true,console:roomConsole)
+        case .catalogCategory(let category):
+            spatialCategory=category;cardPage=0;radialIndex=0
+            if !compact { module = .scenes }
+            status=category.flatMap{key in SpatialLibraryIndex.categories.first{$0.id==key}?.title} ?? "Biblioteca · escolha uma coleção."
+            render()
         case .close: close()
         case .reposition: reposition()
         case .playlist(let id,let name):
@@ -477,6 +483,7 @@ enum SpatialPanelGeometry {
     }
     private func items() -> [(String,String,SpatialPanelAction)] { items(for:module) }
     private func items(for destination: SpatialModule) -> [(String,String,SpatialPanelAction)] {
+        if destination == .scenes || destination == .walls,spatialCategory != nil { return modelCategoryItems }
         switch destination {
         case .dashboard:
             return SpatialModule.navigationCases.filter{$0 != .dashboard}.map { ($0.title,$0.symbol,.module($0)) }
@@ -518,7 +525,7 @@ enum SpatialPanelGeometry {
                     ("Comparar pintura","eye",.wall(.compare)),("Limpar parede","eraser",.wall(.roomClear)),
                     ("Tela do PC ao vivo","desktopcomputer",.wall(.desktop)),("Salvar ambiente","square.and.arrow.down",.wall(.saveMap))]
                 + WallFinish.allCases.map { ($0.title,"paintbrush",.wall(.finish($0))) }
-                + SpatialTheme.allCases.map { ($0.title,$0.symbol,.scene($0)) } + SpatialAssets.catalog.map { ($0.title,"cube",.model($0.id)) }
+                + SpatialTheme.allCases.map { ($0.title,$0.symbol,.scene($0)) } + categoryItems
         case .instruments:
             return StudioInstrument.allCases.map { ($0.rawValue,"music.note",.instrument($0)) }
         case .libras:return [("Abrir reconhecimento","hands.sparkles",.studio("libras"))]
@@ -546,6 +553,7 @@ enum SpatialPanelGeometry {
     }
     private var radialItems:[(String,String,SpatialPanelAction)] {
         if effectsCatalog {
+            if spatialCategory != nil { return modelCategoryItems }
             return [("Quarto cyberpunk","sparkles",.wall(.roomCyberpunk(true))),("Caçada da Floresta","scope",.wall(.forestGame("start"))),("Guardião","pawprint.fill",.model("animated_treant")),("Portal na porta","door.left.hand.open",.wall(.doorPortal)),("Quarto floresta","leaf.fill",.wall(.roomForest(true))),("Quarto real","house",.wall(.roomForest(false))), ("Portal na parede","door.left.hand.open",.wall(.portal)),("Fechar portal","xmark",.wall(.closePortal)),("Branco","paintbrush.fill",.wall(.roomWall("white"))),
                     ("Tijolos","square.grid.3x3.fill",.wall(.roomWall("brick"))),
                     ("Robô","figure.wave",.model("animated_robot")),
@@ -557,10 +565,17 @@ enum SpatialPanelGeometry {
                     ("Garagem","car.fill",.scene(.garage)),
                     ("Sala","sofa.fill",.scene(.lounge)),
                     ("Limpar parede","eraser.fill",.wall(.roomClear)),
-                    ("Módulos","square.grid.2x2",.showInterface)] + SpatialAssets.catalog.filter{!$0.id.hasPrefix("demo_") && !["animated_robot","animated_fox"].contains($0.id)}.map { ($0.title,"cube",.model($0.id)) }
+                    ("Módulos","square.grid.2x2",.showInterface)] + SpatialTheme.allCases.filter{!([.forest,.enchanted,.studio,.garage,.lounge,.aquarium] as [SpatialTheme]).contains($0)}.map{($0.title,$0.symbol,.scene($0))} + categoryItems
         }
         return SpatialModule.navigationCases.filter { $0 != .dashboard }.map { ($0.title,$0.symbol,.module($0)) }
             + [("Tela do PC","desktopcomputer",.wall(.desktop)),("Mostrar interface","eye",.showInterface)]
+    }
+    private var categoryItems:[(String,String,SpatialPanelAction)] {
+        SpatialLibraryIndex.categories.filter{category in SpatialAssets.catalog.contains{$0.category==category.id}}
+            .map{($0.title,$0.symbol,.catalogCategory($0.id))}
+    }
+    private var modelCategoryItems:[(String,String,SpatialPanelAction)] {
+        [("Todas as coleções","chevron.left",.catalogCategory(nil))] + SpatialAssets.catalog.filter{$0.category==spatialCategory}.map{($0.title,"cube",.model($0.id))}
     }
     func wristMenuImage()->UIImage {
         let format=UIGraphicsImageRendererFormat();format.scale=1

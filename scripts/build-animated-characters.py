@@ -25,6 +25,7 @@ def export(name, height, clips, title, author, license_name):
     imported = [obj for obj in bpy.context.scene.objects if obj not in before]
     arm = next(obj for obj in imported if obj.type == "ARMATURE")
     meshes = [obj for obj in imported if obj.type == "MESH" and (obj.parent == arm or obj.find_armature() == arm)]
+    arm.animation_data_create()
     for track in arm.animation_data.nla_tracks:
         track.mute = True
     arm.animation_data.action = None
@@ -186,18 +187,19 @@ def export(name, height, clips, title, author, license_name):
             "rig": path.name, "heightMeters": height, "triangles": total_triangles, "parts": parts, "files": files,
             "animationSkinErrorMeters": worst_error}
 
-assets = [export("robot", 1.70, ["Idle", "Wave", "Walking", "Punch", "Dance", "Running"],
+if __name__ == "__main__":
+    assets = [export("robot", 1.70, ["Idle", "Wave", "Walking", "Punch", "Dance", "Running"],
                  "Robô expressivo · animado", "Tomás Laulhé / Don McCurdy", "CC0-1.0"),
           export("fox", 0.45, ["Survey", "Walk", "Run"], "Raposa · animada",
                  "PixelMannen / tomkranis / AsoboStudio / scurest", "CC-BY-4.0")]
-path = OUT / "SPATIAL_ASSETS.json"
-manifest = json.loads(path.read_text(encoding="utf-8"))
-path.write_bytes(json.dumps([row for row in manifest if row["id"] not in {asset["id"] for asset in assets}] + assets,
+    path = OUT / "SPATIAL_ASSETS.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    path.write_bytes(json.dumps([row for row in manifest if row["id"] not in {asset["id"] for asset in assets}] + assets,
                            indent=2, ensure_ascii=False).encode())
-path = OUT / "SPATIAL_LICENSES.txt"
-notice = "\n\nANIMATED CHARACTERS\nRobotExpressive — Tomás Laulhé, modifications Don McCurdy, CC0 1.0.\n" + PROVENANCE["robot"]["licenseSource"]
-notice += "\nFox — model PixelMannen (CC0), rigging/animation tomkranis (CC BY 4.0), glTF conversion AsoboStudio and scurest (CC BY 4.0).\n" + PROVENANCE["fox"]["licenseSource"]
-notice += "\nhttps://creativecommons.org/licenses/by/4.0/legalcode\nChanges: unit normalization, native geometry/rig conversion and animation sampling for SceneKit.\n"
-text = path.read_text(encoding="utf-8")
-if "ANIMATED CHARACTERS" not in text:
-    path.write_bytes((text + notice).encode())
+    path = OUT / "SPATIAL_LICENSES.txt"
+    notice = "\n\nANIMATED CHARACTERS\nRobotExpressive — Tomás Laulhé, modifications Don McCurdy, CC0 1.0.\n" + PROVENANCE["robot"]["licenseSource"]
+    notice += "\nFox — model PixelMannen (CC0), rigging/animation tomkranis (CC BY 4.0), glTF conversion AsoboStudio and scurest (CC BY 4.0).\n" + PROVENANCE["fox"]["licenseSource"]
+    notice += "\nhttps://creativecommons.org/licenses/by/4.0/legalcode\nChanges: unit normalization, native geometry/rig conversion and animation sampling for SceneKit.\n"
+    text = path.read_text(encoding="utf-8")
+    if "ANIMATED CHARACTERS" not in text:
+        path.write_bytes((text + notice).encode())

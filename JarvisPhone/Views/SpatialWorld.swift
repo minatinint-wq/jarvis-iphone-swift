@@ -19,14 +19,22 @@ enum SpatialDemo: String, CaseIterable {
 
 enum SpatialTheme: String, CaseIterable {
     case forest, enchanted, studio, garage, lounge, aquarium
-    var title: String { switch self { case .forest: return "Bosque"; case .enchanted: return "Bosque noturno"; case .studio: return "Estúdio"; case .garage:return "Garagem"; case .lounge:return "Sala interativa"; case .aquarium:return "Jardim aquático" } }
-    var symbol: String { switch self { case .forest: return "leaf"; case .enchanted: return "moon.stars"; case .studio: return "hifispeaker"; case .garage:return "car"; case .lounge:return "sofa"; case .aquarium:return "fish" } }
+    case neonWorkshop, medievalCamp, dinosaurSanctuary, snowGarden
+    var title: String { switch self { case .forest: return "Bosque"; case .enchanted: return "Bosque noturno"; case .studio: return "Estúdio"; case .garage:return "Garagem"; case .lounge:return "Sala interativa"; case .aquarium:return "Jardim aquático";case .neonWorkshop:return "Oficina neon";case .medievalCamp:return "Acampamento medieval";case .dinosaurSanctuary:return "Santuário jurássico";case .snowGarden:return "Jardim de neve" } }
+    var symbol: String { switch self { case .forest: return "leaf"; case .enchanted: return "moon.stars"; case .studio: return "hifispeaker"; case .garage:return "car"; case .lounge:return "sofa"; case .aquarium:return "fish";case .neonWorkshop:return "sparkles";case .medievalCamp:return "tent";case .dinosaurSanctuary:return "pawprint";case .snowGarden:return "snowflake" } }
+    var libraryModels:[String] { switch self {
+        case .neonWorkshop:return ["q_cyberpunk_pack_computer_large","q_cyberpunk_pack_lootbox","animated_q_mech_pack_george"]
+        case .medievalCamp:return ["q_medieval_village_pack_well","q_medieval_village_pack_cauldron","animated_q_single_knight_pack_knightcharacter"]
+        case .dinosaurSanctuary:return ["q_nature_pack_palmtree_1","q_nature_pack_rock_moss_1","animated_q_dinosaurs_pack_trex"]
+        case .snowGarden:return ["q_nature_pack_pinetree_snow_1","q_nature_pack_rock_moss_1","animated_q_animals_pack_husky"]
+        default:return []
+    } }
 }
 
 /// Static geometry is from licensed finished models. Animation and interaction
 /// are native and local; neither generation credits nor a web viewer are required.
 @MainActor enum SpatialAssets {
-    struct Entry:Identifiable { let id:String;let title:String }
+    struct Entry:Identifiable { let id:String;let title:String;let category:String }
     static let bundled:[[String:Any]] = {
         guard let url=Bundle.main.url(forResource:"SPATIAL_ASSETS",withExtension:"json"),let bytes=try? Data(contentsOf:url),let entries=try? JSONSerialization.jsonObject(with:bytes) as? [[String:Any]] else { return [] };return entries
     }()
@@ -37,7 +45,7 @@ enum SpatialTheme: String, CaseIterable {
         return local+SpatialCloudLibrary.shared.models.filter{!ids.contains($0["id"] as? String ?? "")}
     }
     static var catalog:[Entry] {
-        specifications.compactMap { spec in guard let id=spec["id"] as? String,let title=spec["title"] as? String else { return nil };return Entry(id:id,title:title) }
+        specifications.compactMap { spec in guard let id=spec["id"] as? String,let title=spec["title"] as? String else { return nil };return Entry(id:id,title:title,category:spec["category"] as? String ?? "outros") }
     }
     static func file(_ name:String)->URL? { Bundle.main.url(forResource:name,withExtension:nil) ?? SpatialCloudLibrary.shared.file(name) }
     private static var cache: [String:SCNNode]=[:]
@@ -110,6 +118,12 @@ enum SpatialTheme: String, CaseIterable {
             root.addChildNode(node); return node
         }
         switch theme {
+        case .neonWorkshop,.medievalCamp,.dinosaurSanctuary,.snowGarden:
+            // One compact, metric set: existing map support/collision checks apply
+            // to the complete footprint, instead of spawning props over furniture.
+            for (index,id) in theme.libraryModels.enumerated() {
+                _=try add(id,size:index==2 ? 0.23 : 0.28,x:index==0 ? -0.20 : index==1 ? 0.20 : 0,z:index==2 ? 0.12 : -0.12)
+            }
         case .forest,.enchanted:
             _=try add("mossrock",size:0.45,x:-0.12,z:0.02)
             let fern=try add("fern",size:0.55,x:0.15,z:-0.10)
@@ -662,6 +676,10 @@ enum SpatialTheme: String, CaseIterable {
     }
     private func radius(_ id:UUID)->Float { radii[id] ?? 0.48 }
     private func footprint(_ model: String?) -> Float {
+        if let model,let spec=SpatialAssets.specifications.first(where:{$0["id"] as? String==model}),
+           let radius=spec["footprintMeters"] as? Double,radius.isFinite,radius>0,radius<10 {
+            return Float(radius)*(spec["rig"] == nil ? 0.30 : 1)
+        }
         if model == "animated_robot" { return 0.42 }
         if model == "animated_fox" { return 0.32 }
         if model == "animated_dragon" { return 1.1 }

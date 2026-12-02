@@ -5084,5 +5084,66 @@
     "callName": "Lodo",
     "sound": "Spatial_animated_bog_monster_voice.wav",
     "responseClip": "Roar"
+  },
+  {
+    "id": "animated_q_mech_pack_george",
+    "title": "Mecha George",
+    "author": "Quaternius / Tom\u00e1s Laulh\u00e9",
+    "license": "CC0-1.0",
+    "source": "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/0128ca510d653bb04d6d1e4885bd8890b5050b4f/public/glb/mech_pack/George.glb",
+    "sourceSHA256": "5daaf45a3b467dcae1fb0246b1a2edd875189cef5381fff8973028793f1bb69c",
+    "rig": "Spatial_animated_q_mech_pack_george_rig.json",
+    "heightMeters": 1.65,
+    "triangles": 7864,
+    "parts": [
+      {
+        "mesh": "Spatial_animated_q_mech_pack_george_0.mesh",
+        "skin": "Spatial_animated_q_mech_pack_george_0.skin",
+        "roughness": 0.65,
+        "metalness": 0.05,
+        "baseColor": [
+          0.800000011920929,
+          0.800000011920929,
+          0.800000011920929,
+          1.0
+        ]
+      }
+    ],
+    "files": [
+      {
+        "file": "Spatial_animated_q_mech_pack_george_0.mesh",
+        "bytes": 849324,
+        "sha256": "5a1d2700c19b375119d23d1defde309643e85a819df0a57e66a8debf17a2e2be"
+      },
+      {
+        "file": "Spatial_animated_q_mech_pack_george_0.skin",
+        "bytes": 471840,
+        "sha256": "f9e880c4b55c969f5612b3252e3984e458cd620dac1372ab6c7b58f6b46e18e5"
+      },
+      {
+        "file": "Spatial_animated_q_mech_pack_george_rig.json",
+        "bytes": 1378345,
+        "sha256": "06e7187b2365e8a2d20db32f598b07184dd3fd53db8f9d1454fc0b0d473c0d09"
+      }
+    ],
+    "animationSkinErrorMeters": 1.788527352237374e-07,
+    "animations": [
+      "Dance",
+      "Death",
+      "Wave",
+      "Idle",
+      "Jump",
+      "Attack",
+      "Run",
+      "Walk"
+    ],
+    "placementScale": 0.35,
+    "licenseSource": "https://quaternius.com/packs/animatedmech.html",
+    "pack": "mech_pack",
+    "category": "mechas",
+    "aliases": [
+      "mecha george"
+    ],
+    "footprintMeters": 0.9652
   }
 ]

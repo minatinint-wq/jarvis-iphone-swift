@@ -1,5 +1,26 @@
 import Foundation
 
+/// Public catalog metadata only. Neither room geometry nor coordinates leave the phone.
+enum SpatialLibraryIndex {
+    struct Model:Decodable { let id:String;let title:String;let category:String;let aliases:[String] }
+    static let models:[Model] = {
+        guard let url=Bundle.main.url(forResource:"SPATIAL_QUATERNIUS",withExtension:"json"),let data=try? Data(contentsOf:url),
+              let rows=try? JSONDecoder().decode([Model].self,from:data) else { return [] };return rows
+    }()
+    static let categories:[(id:String,title:String,symbol:String)] = [
+        ("mechas","Mechas animados","figure.walk"),("cyberpunk","Cyberpunk","sparkles"),
+        ("dinossauros","Dinossauros","pawprint"),("animais","Animais","pawprint.fill"),
+        ("fantasia","Fantasia","wand.and.stars"),("criaturas","Criaturas","ant"),
+        ("medieval","Medieval","building.columns"),("natureza","Natureza","leaf"),
+        ("interiores","Interiores","sofa"),("aventura","Aventura","tent"),("outros","Coleção original","cube.box")]
+    static func model(in text:String)->String? {
+        models.flatMap { row in row.aliases.map{(PhoneIntentPhrases.normalized($0),row.id)} }
+            .sorted{$0.0.count>$1.0.count}.first { alias,_ in
+                text.range(of:"\\b"+NSRegularExpression.escapedPattern(for:alias)+"\\b",options:.regularExpression) != nil
+            }?.1
+    }
+}
+
 enum WallFinish: String, CaseIterable, Identifiable {
     case white, ivory, gray, sand, blue, green, red, black, wood, concrete
     var id: String { rawValue }
@@ -52,6 +73,11 @@ enum WallARCommand: Equatable {
     static func parse(_ input: String, inStudio: Bool) -> Self? {
         let s = PhoneIntentPhrases.normalized(input)
         guard !s.isEmpty, s.range(of: #"\b(nao|nunca|nem|talvez|disse|dizer|dissesse|se)\b"#, options: .regularExpression) == nil else { return nil }
+        if inStudio {
+            if s.range(of:#"^(?:coloca|coloque|cria|crie|adiciona|adicione)\b"#,options:.regularExpression) != nil,
+               let id=SpatialLibraryIndex.model(in:s) { return .model(id) }
+            if let theme=SpatialTheme.allCases.first(where:{s=="abrir "+PhoneIntentPhrases.normalized($0.title) || s=="cenario "+PhoneIntentPhrases.normalized($0.title)}) { return .theme(theme) }
+        }
         if s.contains("cyberpunk"),(s.contains("quarto") || s.contains("modo") || s.contains("ambiente") || s == "cyberpunk") { return .roomCyberpunk(!s.hasPrefix("sair") && !s.hasPrefix("desativar")) }
         if ["meu quarto sci fi","modo sci fi","quarto futurista","ativar quarto futurista"].contains(s) { return .roomCyberpunk(true) }
         if ["menu da mao","abrir menu da mao","menu de pulso","abrir menu de pulso"].contains(s) { return .wristMenu }

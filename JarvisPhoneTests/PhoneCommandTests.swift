@@ -84,6 +84,76 @@ final class PhoneCommandTests: XCTestCase {
         }
     }
 
+    @MainActor func testWindowRenderTexturePreservesTopBottomAndLeftRight() async throws {
+        let device=try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let portal=try XCTUnwrap(SpatialPortalRenderer(device:device,size:CGSize(width:256,height:256)))
+        let world=SCNNode()
+        for (x,y,color) in [(-0.3,0.3,UIColor.red),(0.3,0.3,UIColor.green),(-0.3,-0.3,UIColor.blue),(0.3,-0.3,UIColor.yellow)] {
+            let tile=SCNNode(geometry:SCNPlane(width:0.6,height:0.6));tile.position=SCNVector3(Float(x),Float(y),-0.02)
+            let m=SCNMaterial();m.lightingModel = .constant;m.diffuse.contents=color;tile.geometry?.materials=[m];world.addChildNode(tile)
+        }
+        portal.mapRoom(world,transform:matrix_identity_float4x4);portal.scene.background.contents=UIColor.black
+        let scene=SCNScene(),window=SCNNode(geometry:SCNPlane(width:1,height:1));window.geometry?.materials=[portal.material];scene.rootNode.addChildNode(window)
+        let camera=SCNNode();camera.camera=SCNCamera();camera.camera!.usesOrthographicProjection=true;camera.camera!.orthographicScale=0.6;camera.position=SCNVector3(0,0,2);scene.rootNode.addChildNode(camera)
+        let renderer=SCNRenderer(device:device,options:nil);renderer.scene=scene;renderer.pointOfView=camera
+        portal.frame(eye:SIMD3(0,0,1),width:1,height:1,time:1)
+        for _ in 0..<60 { if portal.material.diffuse.contents is MTLTexture { break };try await Task.sleep(for:.milliseconds(50)) }
+        XCTAssertTrue(portal.material.diffuse.contents is MTLTexture)
+        var image:UIImage?
+        for step in 0..<5 { image=renderer.snapshot(atTime:Double(step+2),with:CGSize(width:256,height:256),antialiasingMode:.multisampling4X);try await Task.sleep(for:.milliseconds(40)) }
+        let shot=try XCTUnwrap(image),cg=try XCTUnwrap(shot.cgImage)
+        func pixel(_ x:Int,_ y:Int)throws->[UInt8] {
+            let crop=try XCTUnwrap(cg.cropping(to:CGRect(x:x,y:y,width:1,height:1)));var rgba=[UInt8](repeating:0,count:4)
+            try rgba.withUnsafeMutableBytes { bytes in
+                let ctx=try XCTUnwrap(CGContext(data:bytes.baseAddress,width:1,height:1,bitsPerComponent:8,bytesPerRow:4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue|CGBitmapInfo.byteOrder32Big.rawValue));ctx.draw(crop,in:CGRect(x:0,y:0,width:1,height:1))
+            };return rgba
+        }
+        let tl=try pixel(64,64),tr=try pixel(192,64),bl=try pixel(64,192),br=try pixel(192,192)
+        XCTAssertGreaterThan(tl[0],220);XCTAssertLessThan(tl[2],40)
+        XCTAssertGreaterThan(tr[1],220);XCTAssertLessThan(tr[0],40)
+        XCTAssertGreaterThan(bl[2],220);XCTAssertLessThan(bl[0],40)
+        XCTAssertGreaterThan(br[0],220);XCTAssertGreaterThan(br[1],220)
+        let evidence=XCTAttachment(image:shot);evidence.name="JARVIS45_WINDOW_ORIENTATION";evidence.lifetime = .keepAlways;add(evidence)
+    }
+
+    @MainActor func testQuaterniusCatalogLoadsNativeIndependentAnimatedInstances() throws {
+        let id="animated_q_mech_pack_george"
+        XCTAssertTrue(SpatialRig.identifiers.contains(id));XCTAssertEqual(SpatialLibraryIndex.models.count,43)
+        let a=try SpatialAssets.load(id),b=try SpatialAssets.load(id)
+        XCTAssertNotNil(SpatialRig.character(in:a));XCTAssertNotNil(SpatialRig.character(in:b))
+        let aJoint=try XCTUnwrap(a.childNode(withName:"rig-joint-0",recursively:true)),bJoint=try XCTUnwrap(b.childNode(withName:"rig-joint-0",recursively:true))
+        XCTAssertFalse(aJoint===bJoint)
+        XCTAssertTrue(SpatialRig.play(a,clip:"Dance"));XCTAssertTrue(SpatialRig.play(b,clip:"Wave"))
+        XCTAssertFalse(SpatialRig.play(b,clip:"not-an-animation"))
+        try SpatialRig.previewPose(a,clip:"Dance",fraction:0.2);try SpatialRig.previewPose(b,clip:"Wave",fraction:0.7)
+        let scene=SCNScene();a.position=SCNVector3(-0.6,0,0);b.position=SCNVector3(0.6,0,0);scene.rootNode.addChildNode(a);scene.rootNode.addChildNode(b)
+        let light=SCNNode();light.light=SCNLight();light.light?.type = .ambient;light.light?.intensity=900;scene.rootNode.addChildNode(light)
+        let camera=SCNNode();camera.camera=SCNCamera();camera.position=SCNVector3(0,0.85,4);scene.rootNode.addChildNode(camera)
+        let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil);renderer.scene=scene;renderer.pointOfView=camera
+        let image=renderer.snapshot(atTime:1,with:CGSize(width:900,height:900),antialiasingMode:.multisampling4X)
+        let shot=XCTAttachment(image:image);shot.name="JARVIS45_QUATERNIUS_NATIVE_MECHS";shot.lifetime = .keepAlways;add(shot)
+    }
+
+    @MainActor func testCloudQuaterniusRigDownloadsAndReloadsWithoutBundledGeometry() async throws {
+        let id="animated_q_mech_pack_leela"
+        XCTAssertFalse(SpatialAssets.isBundled(id))
+        try await SpatialCloudLibrary.shared.ensure(id)
+        let node=try SpatialAssets.load(id)
+        XCTAssertEqual(SpatialRig.character(in:node)?.1,id)
+        XCTAssertTrue(SpatialRig.play(node,clip:"Dance"))
+        let reopened=SpatialCloudLibrary(),spec=try XCTUnwrap(reopened.spec(id)),name=try XCTUnwrap(spec["rig"] as? String)
+        XCTAssertNotNil(reopened.file(name),"A downloaded rig must remain readable after reopening offline")
+        var invalid=spec;invalid["rig"]="Spatial_other_rig.json"
+        XCTAssertFalse(SpatialCloudLibrary.valid(invalid))
+    }
+
+    func testQuaterniusVoiceUsesCatalogNamesAndPreservesNegation() {
+        XCTAssertEqual(WallARCommand.parse("coloca um mecha George",inStudio:true),.model("animated_q_mech_pack_george"))
+        XCTAssertEqual(WallARCommand.parse("adicione um tiranossauro",inStudio:true),.model("animated_q_dinosaurs_pack_trex"))
+        XCTAssertEqual(WallARCommand.parse("abrir oficina neon",inStudio:true),.theme(.neonWorkshop))
+        XCTAssertNil(WallARCommand.parse("não coloca um mecha George",inStudio:true))
+    }
+
     @MainActor func testNativeMonitorUVKeepsTopAndBottomUpright() throws {
         guard let device=MTLCreateSystemDefaultDevice() else { throw XCTSkip("Metal unavailable") }
         let format=UIGraphicsImageRendererFormat();format.scale=1

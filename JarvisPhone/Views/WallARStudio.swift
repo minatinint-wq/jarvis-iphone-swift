@@ -772,6 +772,18 @@ enum WallMeasureMode { case none, outline, opening }
     }
 
     private var modelSelectionTask:Task<Void,Never>?
+    private func chooseTheme(_ theme:SpatialTheme) {
+        modelSelectionTask?.cancel()
+        guard !theme.libraryModels.isEmpty else { spatial.setTheme(theme);prepareObjectPlacement();return }
+        modelSelectionTask=Task { @MainActor in
+            do {
+                status="Preparando \(theme.title)…"
+                for id in theme.libraryModels where !SpatialAssets.isBundled(id) { try await SpatialCloudLibrary.shared.ensure(id) }
+                try Task.checkCancellation();guard !stopped else { return }
+                spatial.setTheme(theme);prepareObjectPlacement()
+            } catch is CancellationError {} catch { status="Não consegui baixar o cenário. Os cenários locais continuam disponíveis." }
+        }
+    }
     private func chooseModel(_ id:String) {
         portalGunArmed=false;portalTrigger.reset()
         modelSelectionTask?.cancel()
@@ -852,7 +864,7 @@ enum WallMeasureMode { case none, outline, opening }
         case .point: addPoint()
         case .opening: beginOpening()
         case .approve: confirm()
-        case .theme(let theme): modelSelectionTask?.cancel();measureMode = .none;endManualWallInput();cancelLiveWallCapture();spatial.setTheme(theme);prepareObjectPlacement()
+        case .theme(let theme): measureMode = .none;endManualWallInput();cancelLiveWallCapture();chooseTheme(theme)
         case .interact: spatial.interact()
         case .removeObject: spatial.removeSelected()
         case .model(let id): measureMode = .none;endManualWallInput();cancelLiveWallCapture();chooseModel(id)
