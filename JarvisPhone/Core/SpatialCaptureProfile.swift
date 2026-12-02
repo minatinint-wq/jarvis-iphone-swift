@@ -22,6 +22,12 @@ enum SpatialCaptureProfile {
         configuration.frameSemantics=semantics(scanning:scanning,
             people:ARWorldTrackingConfiguration.supportsFrameSemantics(.personSegmentationWithDepth),
             sceneDepth:ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth))
+        if !ARWorldTrackingConfiguration.supportsFrameSemantics(configuration.frameSemantics) {
+            configuration.frameSemantics.remove(.smoothedSceneDepth)
+            if !ARWorldTrackingConfiguration.supportsFrameSemantics(configuration.frameSemantics) {
+                configuration.frameSemantics.remove(.sceneDepth)
+            }
+        }
         return configuration
     }
 }

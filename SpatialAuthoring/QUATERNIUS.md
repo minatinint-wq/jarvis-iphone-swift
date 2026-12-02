@@ -71,3 +71,17 @@ Os móveis reais não são pintados: uma malha sem cor mantém a oclusão à fre
 do cenário. O estado da cozinha é salvo no mesmo mapa. Mapas antigos continuam
 legíveis, pois o campo adicional é opcional. O teste físico da passagem e da
 qualidade do scan da cozinha ainda precisa ser feito no aparelho.
+
+## Mão e corpo à frente
+
+A captura normal mantém segmentação de pessoa e profundidade bruta quando a
+combinação é suportada pelo aparelho. A malha estática do cômodo continua
+desligada fora do escaneamento explícito. Um campo de profundidade próximo,
+limitado a 1,2 m, gera uma malha sem cor que cobre conteúdo virtual mais distante.
+Ele usa as intrínsecas e a pose do mesmo ARFrame da imagem, em AR e em óculos.
+Valores inválidos, baixa confiança e saltos de profundidade não geram triângulos
+entre dedos e fundo. Resultados atrasados são descartados. A análise é limitada
+a 20 Hz, ou 10 Hz com aquecimento; não é salva nem transmitida para o servidor.
+O recorte de pessoa do modo óculos usa a resolução completa da câmera.
+Essa validação automática usa profundidade sintética e renderização real;
+dedos, iluminação e movimento reais precisam do teste no iPhone.
