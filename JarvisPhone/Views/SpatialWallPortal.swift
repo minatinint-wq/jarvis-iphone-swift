@@ -17,6 +17,7 @@ import UIKit
     private var displayed = -1
     private var cursor=0
     private var busy=false
+    private var prepared=false
     private var lastTime = -Double.infinity
     private var generation=UUID()
     let size:CGSize
@@ -32,7 +33,7 @@ import UIKit
         descriptor.usage=[.renderTarget,.shaderRead];descriptor.storageMode = .private
         for _ in 0..<3 { guard let texture=device.makeTexture(descriptor:descriptor) else { return nil };textures.append(texture) }
         let z=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.depth32Float,width:Int(size.width),height:Int(size.height),mipmapped:false)
-        z.usage = .renderTarget;z.storageMode = .private
+        z.usage = [.renderTarget,.shaderRead];z.storageMode = .private
         guard let depth=device.makeTexture(descriptor:z) else { return nil };self.depth=depth
         camera.camera=SCNCamera();camera.camera?.zNear=0.04;camera.camera?.zFar=40
         scene.rootNode.addChildNode(camera);Self.populate(scene)
@@ -87,6 +88,7 @@ import UIKit
     }
     private var mappedRoom:SCNNode?
     func mapRoom(_ node:SCNNode,transform:simd_float4x4) {
+        prepared=false
         scene.rootNode.childNodes.filter{$0 !== camera}.forEach{$0.removeFromParentNode()}
         mappedRoom=node;node.simdTransform=transform;scene.rootNode.addChildNode(node)
         let ambient=SCNNode();ambient.light=SCNLight();ambient.light?.type = .ambient;ambient.light?.intensity=240;scene.rootNode.addChildNode(ambient)
@@ -98,10 +100,19 @@ import UIKit
         if cursor==displayed { cursor=(cursor+1)%textures.count }
         let slot=cursor,ticket=generation
         camera.simdPosition=eye;camera.camera?.projectionTransform=SCNMatrix4(projection)
+        renderer.scene=scene;renderer.pointOfView=camera
+        if !prepared {
+            renderer.prepare(scene,shouldAbortBlock:nil)
+            // Initialize SceneKit's offscreen pipeline once per world, rather
+            // than publishing an empty first Metal pass as a finished window.
+            _=renderer.snapshot(atTime:time,with:size,antialiasingMode:.none)
+            camera.camera?.projectionTransform=SCNMatrix4(projection)
+            renderer.pointOfView=camera;prepared=true
+        }
         let pass=MTLRenderPassDescriptor();pass.colorAttachments[0].texture=textures[slot]
         pass.colorAttachments[0].loadAction = .clear;pass.colorAttachments[0].storeAction = .store
         pass.colorAttachments[0].clearColor=MTLClearColorMake(0.1,0.2,0.15,1)
-        pass.depthAttachment.texture=depth;pass.depthAttachment.loadAction = .clear;pass.depthAttachment.storeAction = .dontCare;pass.depthAttachment.clearDepth=1
+        pass.depthAttachment.texture=depth;pass.depthAttachment.loadAction = .clear;pass.depthAttachment.storeAction = .store;pass.depthAttachment.clearDepth=1
         renderer.render(atTime:time,viewport:CGRect(origin:.zero,size:size),commandBuffer:buffer,passDescriptor:pass)
         buffer.addCompletedHandler { [weak self] command in
             let succeeded=command.status == .completed
