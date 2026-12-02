@@ -36,13 +36,18 @@ body=r'''
   guard let texture=portal.material.diffuse.contents as? MTLTexture else { fatalError("No completed texture") }
   let spec=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:256,height:256,mipmapped:false);spec.storageMode = .shared
   let read=device.makeTexture(descriptor:spec)!,cmd=queue.makeCommandBuffer()!,blit=cmd.makeBlitCommandEncoder()!;blit.copy(from:texture,to:read);blit.endEncoding();cmd.commit();cmd.waitUntilCompleted()
-  func pixel(_ t:MTLTexture,_ x:Int,_ y:Int)->[UInt8] { var b=[UInt8](repeating:0,count:4);t.getBytes(&b,bytesPerRow:4,from:MTLRegionMake2D(x,y,1,1),mipmapLevel:0);return b }
+  func pixel(_ t:MTLTexture,_ x:Int,_ y:Int)->[UInt8] { var b=[UInt8](repeating:0,count:4);b.withUnsafeMutableBytes{t.getBytes($0.baseAddress!,bytesPerRow:4,from:MTLRegionMake2D(x,y,1,1),mipmapLevel:0)};return b }
   print("RAW_WINDOW",pixel(read,64,64),pixel(read,192,64),pixel(read,64,192),pixel(read,192,192))
   renderer.prepare(scene,shouldAbortBlock:nil);SCNTransaction.flush()
   var image:NSImage?
   for i in 0..<5 { image=renderer.snapshot(atTime:Double(i),with:CGSize(width:256,height:256),antialiasingMode:.multisampling4X) }
   let cg=image!.cgImage(forProposedRect:nil,context:nil,hints:nil)!,bitmap=NSBitmapImageRep(cgImage:cg)
   try bitmap.representation(using:.png,properties:[:])!.write(to:out.appendingPathComponent("window.png"))
+  let direct=portal.renderer.snapshot(atTime:10,with:CGSize(width:256,height:256),antialiasingMode:.multisampling4X)
+  try NSBitmapImageRep(cgImage:direct.cgImage(forProposedRect:nil,context:nil,hints:nil)!).representation(using:.png,properties:[:])!.write(to:out.appendingPathComponent("direct.png"))
+  let ref=SCNRenderer(device:device,options:nil),refcam=SCNNode();refcam.camera=SCNCamera();refcam.camera?.zNear=0.04;refcam.position=SCNVector3(0,0,1);portal.scene.rootNode.addChildNode(refcam);ref.scene=portal.scene;ref.pointOfView=refcam;ref.prepare(portal.scene,shouldAbortBlock:nil)
+  let reference=ref.snapshot(atTime:11,with:CGSize(width:256,height:256),antialiasingMode:.multisampling4X)
+  try NSBitmapImageRep(cgImage:reference.cgImage(forProposedRect:nil,context:nil,hints:nil)!).representation(using:.png,properties:[:])!.write(to:out.appendingPathComponent("reference.png"))
   let coords=[(64,64),(192,64),(64,192),(192,192)]
   let colors=coords.map{bitmap.colorAt(x:$0.0,y:$0.1)!.usingColorSpace(.deviceRGB)!}
   for c in colors { print("DISPLAY_WINDOW",c.redComponent,c.greenComponent,c.blueComponent) }
