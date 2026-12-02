@@ -103,17 +103,14 @@ import UIKit
         renderer.scene=scene;renderer.pointOfView=camera
         if !prepared {
             renderer.prepare(scene,shouldAbortBlock:nil)
-            // Initialize SceneKit's offscreen pipeline once per world, rather
-            // than publishing an empty first Metal pass as a finished window.
-            _=renderer.snapshot(atTime:time,with:size,antialiasingMode:.none)
-            camera.camera?.projectionTransform=SCNMatrix4(projection)
-            renderer.pointOfView=camera;prepared=true
+            prepared=true
         }
         let pass=MTLRenderPassDescriptor();pass.colorAttachments[0].texture=textures[slot]
         pass.colorAttachments[0].loadAction = .clear;pass.colorAttachments[0].storeAction = .store
         pass.colorAttachments[0].clearColor=MTLClearColorMake(0.1,0.2,0.15,1)
         pass.depthAttachment.texture=depth;pass.depthAttachment.loadAction = .clear;pass.depthAttachment.storeAction = .store;pass.depthAttachment.clearDepth=1
-        renderer.render(atTime:time,viewport:CGRect(origin:.zero,size:size),commandBuffer:buffer,passDescriptor:pass)
+        renderer.update(atTime:time)
+        renderer.render(withViewport:CGRect(origin:.zero,size:size),commandBuffer:buffer,passDescriptor:pass)
         buffer.addCompletedHandler { [weak self] command in
             let succeeded=command.status == .completed
             Task { @MainActor [weak self] in
