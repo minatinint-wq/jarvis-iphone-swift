@@ -8,10 +8,21 @@ permissions:
 jobs:
   probe:
     runs-on: macos-26
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - run: swift scripts/probe-native-skinner.swift JarvisPhone/Resources /tmp/rig-previews
+      - name: Verify live window on Metal
+        run: |
+          set -euo pipefail
+          python3 scripts/window-gpu-probe.py
+          swiftc -parse-as-library -swift-version 5 JarvisPhone/Core/SpatialPortalMath.swift /tmp/window-probe.swift -o /tmp/window-probe
+          /tmp/window-probe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window-native-gpu
+          path: /tmp/window-evidence
       - uses: actions/upload-artifact@v4
         with:
           name: native-rig-previews
