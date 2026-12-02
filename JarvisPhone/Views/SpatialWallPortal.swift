@@ -25,9 +25,6 @@ import UIKit
         guard size.width>=128,size.width<=2048,size.height>=128,size.height<=2048 else { return nil };self.size=size
         guard let device,let queue=device.makeCommandQueue() else { return nil }
         self.queue=queue;renderer=SCNRenderer(device:device,options:nil)
-        // The off-axis projection below is forward-Z and clears depth to 1.
-        // Do not inherit SceneKit's reverse-Z default for this separate pass.
-        renderer.usesReverseZ=false
         renderer.isPlaying=true
         let descriptor=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:Int(size.width),height:Int(size.height),mipmapped:false)
         descriptor.usage=[.renderTarget,.shaderRead];descriptor.storageMode = .private
@@ -36,7 +33,7 @@ import UIKit
         z.usage = [.renderTarget,.shaderRead];z.storageMode = .private
         guard let depth=device.makeTexture(descriptor:z) else { return nil };self.depth=depth
         camera.camera=SCNCamera();camera.camera?.zNear=0.04;camera.camera?.zFar=40
-        scene.rootNode.addChildNode(camera);Self.populate(scene)
+        Self.populate(scene)
         renderer.scene=scene;renderer.pointOfView=camera
         material.lightingModel = .constant;material.isDoubleSided=false
         material.diffuse.contents=UIColor(red:0.06,green:0.13,blue:0.10,alpha:1)
@@ -100,6 +97,9 @@ import UIKit
         if cursor==displayed { cursor=(cursor+1)%textures.count }
         let slot=cursor,ticket=generation
         camera.simdPosition=eye;camera.camera?.projectionTransform=SCNMatrix4(projection)
+        // Match the working headset pass: an external camera and a transparent
+        // scene background. The room's sky is actual geometry in this world.
+        scene.background.contents=UIColor.clear
         renderer.scene=scene;renderer.pointOfView=camera
         if !prepared {
             renderer.prepare(scene,shouldAbortBlock:nil)
