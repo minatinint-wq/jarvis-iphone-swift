@@ -10,10 +10,47 @@ import ARKit
 
 final class PhoneCommandTests: XCTestCase {
 
+    func testNearDepthUnprojectsInCameraCoordinatesAndKeepsFingerGaps() throws {
+        let field=[Float](repeating:0.5,count:9),confidence=[UInt8](repeating:2,count:9)
+        let mesh=try XCTUnwrap(SpatialNearDepthMath.mesh(values:field,confidence:confidence,width:3,height:3,fx:3,fy:3,cx:1.5,cy:1.5))
+        XCTAssertEqual(mesh.indices.count,24);XCTAssertEqual(mesh.points[4].x,0,accuracy:0.0001);XCTAssertEqual(mesh.points[4].y,0,accuracy:0.0001)
+        XCTAssertEqual(mesh.points[4].z,-0.518,accuracy:0.0001);XCTAssertGreaterThan(mesh.points[0].y,0)
+        var holes=confidence;holes[4]=0
+        let cut=try XCTUnwrap(SpatialNearDepthMath.mesh(values:field,confidence:holes,width:3,height:3,fx:3,fy:3,cx:1.5,cy:1.5))
+        XCTAssertFalse(cut.indices.contains(4),"Low confidence cannot paint over the gap between fingers")
+        let background:[Float]=[0.5,0.5,3,0.5,0.5,3,0.5,0.5,3]
+        let hand=try XCTUnwrap(SpatialNearDepthMath.mesh(values:background,confidence:confidence,width:3,height:3,fx:3,fy:3,cx:1.5,cy:1.5))
+        XCTAssertFalse(hand.indices.contains{[UInt32(2),5,8].contains($0)})
+        XCTAssertNil(SpatialNearDepthMath.mesh(values:[Float](repeating:.nan,count:9),confidence:nil,width:3,height:3,fx:3,fy:3,cx:1.5,cy:1.5))
+        XCTAssertNil(SpatialNearDepthMath.mesh(values:[Float](repeating:0.1,count:9),confidence:nil,width:3,height:3,fx:3,fy:3,cx:1.5,cy:1.5))
+    }
+    @MainActor func testNearDepthActuallyOccludesOnlyVirtualContentBehindTheHand() throws {
+        let mesh=try XCTUnwrap(SpatialNearDepthMath.mesh(values:[Float](repeating:0.5,count:36),confidence:nil,width:6,height:6,fx:3,fy:3,cx:3,cy:3))
+        let positions=SCNGeometrySource(data:mesh.points.withUnsafeBytes{Data($0)},semantic:.vertex,vectorCount:mesh.points.count,usesFloatComponents:true,componentsPerVector:3,bytesPerComponent:4,dataOffset:0,dataStride:MemoryLayout<SIMD3<Float>>.stride)
+        let geometry=SCNGeometry(sources:[positions],elements:[SCNGeometryElement(data:mesh.indices.withUnsafeBytes{Data($0)},primitiveType:.triangles,primitiveCount:mesh.indices.count/3,bytesPerIndex:4)])
+        let depth=SCNMaterial();depth.colorBufferWriteMask=[];depth.writesToDepthBuffer=true;depth.isDoubleSided=true;geometry.materials=[depth]
+        let hand=SCNNode(geometry:geometry);hand.renderingOrder = -500
+        let scene=SCNScene();scene.background.contents=UIColor.clear;scene.rootNode.addChildNode(hand)
+        let object=SCNNode(geometry:SCNPlane(width:0.5,height:0.5)),white=SCNMaterial();white.lightingModel = .constant;white.diffuse.contents=UIColor.white;object.geometry?.materials=[white];scene.rootNode.addChildNode(object)
+        let camera=SCNNode();camera.camera=SCNCamera();camera.camera?.zNear=0.01;camera.camera?.usesOrthographicProjection=true;camera.camera?.orthographicScale=0.5;scene.rootNode.addChildNode(camera)
+        let renderer=SCNRenderer(device:try XCTUnwrap(MTLCreateSystemDefaultDevice()),options:nil);renderer.scene=scene;renderer.pointOfView=camera;renderer.prepare(scene,shouldAbortBlock:nil)
+        for (index,z) in [Float(1),0.25].enumerated() {
+            object.position.z = -z
+            var shot:UIImage?
+            for i in 0..<5 { shot=renderer.snapshot(atTime:Double(index*10+i),with:CGSize(width:256,height:256),antialiasingMode:.multisampling4X) }
+            let image=try XCTUnwrap(shot),cg=try XCTUnwrap(image.cgImage?.cropping(to:CGRect(x:128,y:128,width:1,height:1)));var rgba=[UInt8](repeating:0,count:4)
+            try rgba.withUnsafeMutableBytes { p in let ctx=try XCTUnwrap(CGContext(data:p.baseAddress,width:1,height:1,bitsPerComponent:8,bytesPerRow:4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue|CGBitmapInfo.byteOrder32Big.rawValue));ctx.draw(cg,in:CGRect(x:0,y:0,width:1,height:1)) }
+            if index==0 { XCTAssertLessThan(rgba[3],5,"Real hand in front must reveal the live camera") }
+            else { XCTAssertGreaterThan(rgba[0],240);XCTAssertGreaterThan(rgba[3],240,"Virtual content closer than the hand stays visible") }
+            let evidence=XCTAttachment(image:image);evidence.name="JARVIS45_HAND_DEPTH_"+String(index);evidence.lifetime = .keepAlways;add(evidence)
+        }
+    }
+
     func testPeopleOcclusionSurvivesEndOfScanWithoutEnablingRoomRemeshing() {
         for depth in [false,true] {
             let live=SpatialCaptureProfile.semantics(scanning:false,people:true,sceneDepth:depth)
             XCTAssertTrue(live.contains(.personSegmentationWithDepth));XCTAssertFalse(live.contains(.smoothedSceneDepth))
+            XCTAssertEqual(live.contains(.sceneDepth),depth)
             let scan=SpatialCaptureProfile.semantics(scanning:true,people:true,sceneDepth:depth)
             XCTAssertTrue(scan.contains(.personSegmentationWithDepth));XCTAssertEqual(scan.contains(.smoothedSceneDepth),depth)
         }
@@ -107,7 +144,7 @@ final class PhoneCommandTests: XCTestCase {
         let vertices:[SCNVector3]=[SCNVector3(-2,0,-1),SCNVector3(0.5,0,-1),SCNVector3(-2,0,1),SCNVector3(-2,0,-1),SCNVector3(-2,2,-1),SCNVector3(-2,0,1),SCNVector3(-1.5,0.8,0),SCNVector3(-1,0.8,0),SCNVector3(-1.5,0.8,0.3)]
         let indices=(0..<vertices.count).map{UInt32($0)},labels:[Int32]=[1,2,3]
         let base=SCNGeometry(sources:[SCNGeometrySource(vertices:vertices)],elements:[SCNGeometryElement(data:indices.withUnsafeBytes{Data($0)},primitiveType:.triangles,primitiveCount:3,bytesPerIndex:4)])
-        let manifest=ScannedRoomManifest(sourceSHA256:"fixture",mesh:"fixture.mesh",texture:"fixture.png",previewIndices:"fixture.indices",facePlanes:"fixture.bin",floorY:0,lower:[-2,0,-1],upper:[1,2,1],planes:[.init(id:1,kind:"floor",normal:[0,1,0],center:[-1,0,0]),.init(id:2,kind:"wall",normal:[1,0,0],center:[-2,1,0]),.init(id:3,kind:"furniture",normal:[0,1,0],center:[-1.3,0.8,0.1])],files:[])
+        let manifest=ScannedRoomManifest(sourceSHA256:"fixture",mesh:"fixture.mesh",texture:"fixture.png",previewIndices:"fixture.indices",facePlanes:"fixture.bin",floorY:0,lower:[-2,0,-1],upper:[1,2,1],planes:[.init(id:1,kind:"floor",normal:[0,1,0],center:[-1,0,0],indices:"fixture.indices"),.init(id:2,kind:"wall",normal:[1,0,0],center:[-2,1,0],indices:"fixture.indices"),.init(id:3,kind:"furniture",normal:[0,1,0],center:[-1.3,0.8,0.1],indices:"fixture.indices")],files:[])
         let root=try XCTUnwrap(RoomForestScene.kitchen(base:base,manifest:manifest,assignments:labels.withUnsafeBytes{Data($0)},roomTransform:matrix_identity_float4x4,opening:nil))
         let furniture=try XCTUnwrap(root.childNode(withName:"KitchenOrbital-furniture",recursively:true)?.geometry?.firstMaterial)
         XCTAssertTrue(furniture.colorBufferWriteMask.isEmpty);XCTAssertTrue(furniture.writesToDepthBuffer)

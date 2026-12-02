@@ -74,6 +74,7 @@ enum WallMeasureMode { case none, outline, opening }
     private var frameInput=SpatialFrameGate()
     private var scanTask:Task<Void,Never>?
     private var prefersUltraWide=true
+    private lazy var nearFieldOcclusion=SpatialNearFieldOcclusion(scene:view.scene)
     private var recoveryTimer:Task<Void,Never>?
     private var recoveryDelay:Duration = .seconds(20)
     private var pendingMapReset=false
@@ -675,6 +676,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
 
     func stop() {
+        nearFieldOcclusion.stop()
         locationTask?.cancel();locationTask=nil
         frameLink?.invalidate();frameLink=nil
         if headset { setHeadset(false) }
@@ -941,6 +943,7 @@ enum WallMeasureMode { case none, outline, opening }
         let pose=frame.camera.transform
         let stablePose=poseStability.update(position:SIMD3(pose.columns.3.x,pose.columns.3.y,pose.columns.3.z),forward:SIMD3(pose.columns.2.x,pose.columns.2.y,pose.columns.2.z),time:frame.timestamp)
         let good = gate.update(normal:normal && stablePose,at:frame.timestamp,transient:transient && stablePose)
+        nearFieldOcclusion.update(frame,enabled:good && !comparing)
         interactionReady=good && normal && stablePose
         let readiness=spatial.readiness(cameraStable:good),worldReady=readiness.localized
         if desktopResume.consume(cameraStable:interactionReady,savedWindowPending:spatial.restoredDesktop != nil) {

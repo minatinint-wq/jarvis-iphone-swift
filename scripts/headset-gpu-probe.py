@@ -5,6 +5,7 @@ core = source[source.index('enum SpatialEyeLayout'):source.index('@MainActor fin
 # macOS has no ARFrame/ARMatteGenerator. Keep the production GPU compositor and
 # shader untouched, omitting only the iOS frame-to-matte acquisition adapter.
 core = core.replace('    private lazy var matteGenerator=ARMatteGenerator(device:device,matteResolution:.half)\n', '')
+core = core.replace('    private lazy var matteGenerator=ARMatteGenerator(device:device,matteResolution:.full)\n', '')
 start = core.index('    func peopleOccludedWorld(')
 end = core.index('    func occlude(', start)
 core = core[:start] + core[end:]

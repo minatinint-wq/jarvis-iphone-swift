@@ -6,6 +6,66 @@ import CoreVideo
 import AVFoundation
 import CoreMedia
 
+/// A small, short-lived foreground depth layer shared by normal AR and VR.
+/// It is not part of the map and never reopens surface reconstruction.
+@MainActor final class SpatialNearFieldOcclusion {
+    private let scene:SCNScene
+    private let node=SCNNode()
+    private let queue=DispatchQueue(label:"jarvis.foreground.depth",qos:.userInitiated)
+    private var busy=false,enabled=false
+    private var generation=0
+    private var lastSubmitted = -Double.infinity,lastApplied = -Double.infinity
+    init(scene:SCNScene) {
+        let material=SCNMaterial();material.lightingModel = .constant;material.colorBufferWriteMask=[]
+        material.isDoubleSided=true;material.writesToDepthBuffer=true;material.readsFromDepthBuffer=true
+        self.scene=scene;self.material=material
+        node.name="JarvisNearFieldOcclusion";node.categoryBitMask=128;node.renderingOrder = -500;node.isHidden=true
+    }
+    private let material:SCNMaterial
+    func update(_ frame:ARFrame,enabled value:Bool) {
+        guard value,let depth=frame.sceneDepth else { enabled=false;generation+=1;node.isHidden=true;return }
+        enabled=true
+        if frame.timestamp-lastApplied>0.12 { node.isHidden=true }
+        let interval:Double=ProcessInfo.processInfo.thermalState == .serious ? 0.10 : 0.05
+        guard !busy,frame.timestamp-lastSubmitted>=interval else { return }
+        busy=true;lastSubmitted=frame.timestamp
+        let pixels=depth.depthMap,confidence=depth.confidenceMap,k=frame.camera.intrinsics,resolution=frame.camera.imageResolution
+        let pose=frame.camera.transform,time=frame.timestamp,ticket=generation,submitted=ProcessInfo.processInfo.systemUptime
+        queue.async { [weak self] in
+            let result=Self.read(pixels,confidence:confidence,intrinsics:k,image:resolution)
+            Task { @MainActor [weak self] in
+                guard let self else { return };self.busy=false
+                guard self.enabled,self.generation==ticket,ProcessInfo.processInfo.systemUptime-submitted<0.10,let result else { self.node.isHidden=true;return }
+                let positions=SCNGeometrySource(data:result.points.withUnsafeBytes{Data($0)},semantic:.vertex,vectorCount:result.points.count,usesFloatComponents:true,componentsPerVector:3,bytesPerComponent:4,dataOffset:0,dataStride:MemoryLayout<SIMD3<Float>>.stride)
+                let element=SCNGeometryElement(data:result.indices.withUnsafeBytes{Data($0)},primitiveType:.triangles,primitiveCount:result.indices.count/3,bytesPerIndex:4)
+                let geometry=SCNGeometry(sources:[positions],elements:[element]);geometry.materials=[self.material]
+                self.node.geometry=geometry;self.node.simdTransform=pose;self.lastApplied=time;self.node.isHidden=false
+                if self.node.parent==nil { self.scene.rootNode.addChildNode(self.node) }
+            }
+        }
+    }
+    func stop() { enabled=false;generation+=1;node.isHidden=true;node.geometry=nil;node.removeFromParentNode() }
+    nonisolated private static func read(_ pixels:CVPixelBuffer,confidence:CVPixelBuffer?,intrinsics:simd_float3x3,image:CGSize)->SpatialNearDepthMath.Mesh? {
+        let w=CVPixelBufferGetWidth(pixels),h=CVPixelBufferGetHeight(pixels)
+        guard w>=2,h>=2,w*h<=65536,image.width>0,image.height>0,
+              CVPixelBufferGetPixelFormatType(pixels)==kCVPixelFormatType_DepthFloat32 || CVPixelBufferGetPixelFormatType(pixels)==kCVPixelFormatType_OneComponent32Float else { return nil }
+        CVPixelBufferLockBaseAddress(pixels,.readOnly);defer{CVPixelBufferUnlockBaseAddress(pixels,.readOnly)}
+        guard let raw=CVPixelBufferGetBaseAddress(pixels) else { return nil }
+        let stride=CVPixelBufferGetBytesPerRow(pixels);var values=[Float](repeating:0,count:w*h)
+        for y in 0..<h { let row=raw.advanced(by:y*stride).assumingMemoryBound(to:Float.self);for x in 0..<w { values[y*w+x]=row[x] } }
+        var certainty:[UInt8]?
+        if let confidence,CVPixelBufferGetWidth(confidence)==w,CVPixelBufferGetHeight(confidence)==h {
+            CVPixelBufferLockBaseAddress(confidence,.readOnly);defer{CVPixelBufferUnlockBaseAddress(confidence,.readOnly)}
+            if let base=CVPixelBufferGetBaseAddress(confidence) {
+                let stride=CVPixelBufferGetBytesPerRow(confidence);var bytes=[UInt8](repeating:0,count:w*h)
+                for y in 0..<h { let row=base.advanced(by:y*stride).assumingMemoryBound(to:UInt8.self);for x in 0..<w { bytes[y*w+x]=row[x] } };certainty=bytes
+            }
+        }
+        let sx=Float(w)/Float(image.width),sy=Float(h)/Float(image.height)
+        return SpatialNearDepthMath.mesh(values:values,confidence:certainty,width:w,height:h,fx:intrinsics.columns.0.x*sx,fy:intrinsics.columns.1.y*sy,cx:intrinsics.columns.2.x*sx,cy:intrinsics.columns.2.y*sy)
+    }
+}
+
 /// Each eye receives the entire same camera + world composite, never half of it.
 /// This remains monoscopic passthrough; optical lens calibration is separate.
 enum SpatialEyeLayout {
@@ -24,7 +84,7 @@ final class SpatialEyeCompositor {
     let camera=SCNNode()
     private let pipeline:MTLRenderPipelineState
     private let peoplePipeline:MTLRenderPipelineState
-    private lazy var matteGenerator=ARMatteGenerator(device:device,matteResolution:.half)
+    private lazy var matteGenerator=ARMatteGenerator(device:device,matteResolution:.full)
     private var cache:CVMetalTextureCache?
     private var world:MTLTexture?
     private var depth:MTLTexture?
