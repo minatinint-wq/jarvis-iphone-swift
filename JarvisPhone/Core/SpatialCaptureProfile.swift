@@ -51,7 +51,7 @@ enum SpatialNearDepthMath {
             guard valid[a],valid[b],valid[c] else { return }
             let near=min(values[a],min(values[b],values[c])),far=max(values[a],max(values[b],values[c]))
             guard far-near<=max(0.035,near*0.06) else { return }
-            indices.append(contentsOf:[UInt32(a),UInt32(b),UInt32(c)])
+            indices.append(UInt32(a));indices.append(UInt32(b));indices.append(UInt32(c))
         }
         for y in 0..<(height-1) { for x in 0..<(width-1) { let i=y*width+x;add(i,i+width,i+1);add(i+1,i+width,i+width+1) } }
         return indices.isEmpty ? nil : Mesh(points:points,indices:indices)
