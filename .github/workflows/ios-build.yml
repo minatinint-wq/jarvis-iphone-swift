@@ -6,7 +6,7 @@ on:
       runner:
         description: 'macOS runner for native verification'
         type: choice
-        options: [macos-15, macos-26]
+        options: [macos-15, macos-26, macos-15-intel]
         default: macos-15
       verification_only:
         description: 'Run complete XCTest and export evidence; device package is validated by xtool workflow'
