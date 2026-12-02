@@ -1,12 +1,17 @@
 name: Native skeletal format probe
 on:
   workflow_dispatch:
+    inputs:
+      window_only:
+        type: boolean
+        default: false
   push:
     branches: ['probe/native-skinner-*']
 permissions:
   contents: read
 jobs:
   probe:
+    if: ${{ !inputs.window_only }}
     runs-on: macos-26
     timeout-minutes: 5
     steps:
@@ -27,3 +32,26 @@ jobs:
         with:
           name: native-rig-previews
           path: /tmp/rig-previews
+  window:
+    if: ${{ inputs.window_only }}
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            JarvisPhone/Views/SpatialWallPortal.swift
+            JarvisPhone/Core/SpatialPortalMath.swift
+            scripts/window-gpu-probe.py
+          sparse-checkout-cone-mode: false
+      - name: Probe actual portal renderer
+        run: |
+          set -euo pipefail
+          python3 scripts/window-gpu-probe.py
+          swiftc -parse-as-library -swift-version 5 JarvisPhone/Core/SpatialPortalMath.swift /tmp/window-probe.swift -o /tmp/window-probe
+          /tmp/window-probe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window-native-gpu
+          path: /tmp/window-evidence
