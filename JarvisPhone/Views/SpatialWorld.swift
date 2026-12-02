@@ -437,9 +437,10 @@ enum SpatialTheme: String, CaseIterable {
         }
     }
 
-    func loadMap() async throws -> ARWorldMap? {
-        let archive = try await Task.detached(priority:.utility) { try SpatialArchive.load() }.value
-        guard let archive else { return nil }
+    func loadMap(mappingOnly:Bool=false) async throws -> ARWorldMap? {
+        let saved = try await Task.detached(priority:.utility) { try SpatialArchive.load() }.value
+        guard let saved else { return nil }
+        let archive=mappingOnly ? saved.mappingOnly : saved
         let map = try NSKeyedUnarchiver.unarchivedObject(ofClass:ARWorldMap.self,from:archive.map)
         guard let map, archive.objects.allSatisfy({ record in map.anchors.contains { $0.identifier == record.anchor && $0.name == "JarvisObject:" + record.id.uuidString } }),
               archive.panel.map({ panel in map.anchors.contains { $0.identifier == panel.anchor && $0.name == "JarvisControlPanel" } }) ?? true,

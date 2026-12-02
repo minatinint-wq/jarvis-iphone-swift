@@ -32,6 +32,18 @@ struct SpatialScannedRoomRecord:Codable {
     var style:String = "white"
     var forest:Bool? = nil
     var kitchen:Bool? = nil
+    var mappingOnly:Self {
+        var copy=self;copy.plane=nil;copy.forest=false;copy.kitchen=false;return copy
+    }
+}
+
+/// A stable camera alone is not evidence that the initial surface scan succeeded.
+struct SpatialEntryReadiness {
+    private(set) var announced=false
+    mutating func update(scanFinished:Bool,surfaces:Bool,localized:Bool)->Bool {
+        guard !announced,scanFinished,surfaces,localized else { return false }
+        announced=true;return true
+    }
 }
 
 /// The bedroom's measured left doorway opens onto the scanned kitchen side.
@@ -133,6 +145,13 @@ struct SpatialArchive: Codable {
     var location:SpatialMapLocation? = nil
     var scannedRoom:SpatialScannedRoomRecord? = nil
     var portal:SpatialPortalRecord? = nil
+
+    /// Keep the measured coordinate frame; a new visit starts with the real camera.
+    /// The stored archive is not modified by this in-memory projection.
+    var mappingOnly:Self {
+        var copy=self;copy.objects=[];copy.panel=nil;copy.desktop=nil;copy.portal=nil
+        copy.scannedRoom=scannedRoom?.mappingOnly;return copy
+    }
 
     func validate() throws {
         guard version == 1, !rooms.isEmpty, rooms.count <= 32, objects.count <= 6,

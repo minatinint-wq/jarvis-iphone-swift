@@ -27,13 +27,14 @@ enum LiveWallRegion {
     private var style="white"
     private var trackingGood=false
     private var completed=false
+    private(set) var capturedSurfaces=false
     private var gesture=SpatialAimSelection()
     private var ticket=UUID()
     var onFeedback:((String)->Void)?
     var onSurface:((ARRaycastResult,[ARMeshAnchor])->Bool)?
     init(view:ARSCNView) { self.view=view }
     func beginCalibration() {
-        ticket=UUID();meshes=[:];completed=false;capturing=true;armed=false;busy=false;gesture.reset()
+        ticket=UUID();meshes=[:];completed=false;capturedSurfaces=false;capturing=true;armed=false;busy=false;gesture.reset()
         status="Lendo o ambiente por oito segundos. Olhe devagar para o piso e as paredes."
     }
     func arm(_ style:String) {
@@ -50,10 +51,21 @@ enum LiveWallRegion {
         guard capturing || meshes[mesh.identifier] != nil,meshes[mesh.identifier] != nil || meshes.count<64 else { return }
         meshes[mesh.identifier]=mesh
     }
-    func finishCapture() {
+    @discardableResult func finishCapture(announce:Bool=true)->Bool {
         capturing=false;completed=true
-        status=meshes.isEmpty ? "Leitura encerrada sem parede confirmada. Diga calibrar ambiente para repetir, com câmera e LiDAR livres." : armed ? "Aponte o indicador para a parede por dois segundos. Não precisa tocar no celular." : "Leitura encerrada. O catálogo está pronto para gestos e efeitos."
-        onFeedback?(status)
+        capturedSurfaces=meshes.values.contains { mesh in
+            let geometry=mesh.geometry
+            guard let classes=geometry.classification else { return false }
+            var confirmed=0
+            for face in 0..<geometry.faces.count {
+                let kind=Int(classes.buffer.contents().advanced(by:classes.offset+face*classes.stride).load(as:UInt8.self))
+                if kind==ARMeshClassification.wall.rawValue || kind==ARMeshClassification.floor.rawValue { confirmed+=1 }
+                if confirmed>=12 { return true }
+            }
+            return false
+        }
+        status = !capturedSurfaces ? "Não confirmei superfícies do ambiente. Mostre o piso e um canto e diga calibrar ambiente." : armed ? "Aponte o indicador para a parede por dois segundos. Não precisa tocar no celular." : "Superfícies lidas. Confirmando a posição."
+        if announce { onFeedback?(status) };return capturedSurfaces
     }
     private func surface(_ point:CGPoint)->ARRaycastResult? {
         guard let query=view.raycastQuery(from:point,allowing:.existingPlaneGeometry,alignment:.vertical) else { return nil }
@@ -145,7 +157,7 @@ enum LiveWallRegion {
         if let anchor { view.session.remove(anchor:anchor) };anchor=nil
         root?.removeFromParentNode();root=nil;depthNodes.forEach{$0.removeFromParentNode()};depthNodes=[]
     }
-    func clear() { cancel();removePaint();meshes=[:];completed=false }
+    func clear() { cancel();removePaint();meshes=[:];completed=false;capturedSurfaces=false }
 }
 
 struct LiveWallPrompt:View {

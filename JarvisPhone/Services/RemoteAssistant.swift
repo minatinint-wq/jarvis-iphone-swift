@@ -800,6 +800,7 @@ import ActivityKit
         guard ready || mode != "libras" else { message = "Conecte ao PC para abrir Libras."; return false }
         stopVision()
         showingFace = false; sound.stopPlayback()
+        if mode == "wallAR",studioMode != "wallAR" { wallARRequest=nil }
         localStudio = !ready
         studioInstrument = instrument
         studioMode = mode

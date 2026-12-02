@@ -105,7 +105,7 @@ enum WallARCommand: Equatable {
         if let module=SpatialModule.opening(input), inStudio || s.range(of:#"\b(painel|modulo|modulos|central|interface|controles)\b"#,options:.regularExpression) != nil { return .panel(module) }
         let scenes: [String:SpatialTheme] = ["abre o bosque":.forest,"abre a floresta":.forest,"coloca uma floresta":.forest,"cenario floresta":.forest,"cenario bosque":.forest,"bosque noturno":.enchanted,"floresta encantada":.enchanted,"cenario noturno":.enchanted,"cenario estudio":.studio,"abre o estudio ar":.studio,"coloca o radio":.studio,"cenario garagem":.garage,"abrir garagem":.garage,"abre a garagem":.garage,"cenario sala":.lounge,"sala interativa":.lounge,"jardim aquatico":.aquarium,"cenario aquario":.aquarium]
         if let scene=scenes[s] { return .theme(scene) }
-        if ["abre o modo espacial","abre o modo cenarios","cenarios ar","modo espacial"].contains(s) { return .theme(.forest) }
+        if ["abre o modo espacial","abre o modo cenarios","cenarios ar","modo espacial","cenario 3d","abrir cenario 3d","abre cenario 3d"].contains(s) { return .open }
         if inStudio {
             if ["calibrar ambiente","calibrar ar","calibrar de novo","recalibrar","calibrar por oito segundos","refazer leitura","repetir leitura"].contains(s) { return .calibrate }
             if ["catalogo de efeitos","abrir efeitos","abre os efeitos","abrir catalogo de efeitos","menu de efeitos"].contains(s) { return .effects }

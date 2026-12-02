@@ -87,8 +87,7 @@ enum RoomForestRegistration {
         var grid:[Cell:[Point]]=[:]
         for point in source.points { grid[Cell(point.p),default:[]].append(point) }
         let step=max(1,live.points.count/1600),sample=stride(from:0,to:live.points.count,by:step).map{live.points[$0]}
-        var results:[Match]=[]
-        for (pose,_) in candidates {
+        func evaluate(_ pose:simd_float4x4,maximumError:Float)->Match? {
             let inverse=simd_inverse(pose)
             var hits=0,distance:Float=0,wallHits=0,wallCount=0,detailHits=0,detailCount=0
             for point in sample {
@@ -106,18 +105,65 @@ enum RoomForestRegistration {
                     if point.kind==1 { wallHits+=1 };if point.kind==0 { detailHits+=1 }
                 }
             }
-            guard wallCount>=50,hits>=80 else { continue }
+            guard wallCount>=50,hits>=80 else { return nil }
             let fraction=Float(hits)/Float(sample.count),wallFraction=Float(wallHits)/Float(wallCount)
             // Furniture provides the asymmetry needed to disambiguate similar corners.
             let detailFraction=detailCount>30 ? Float(detailHits)/Float(detailCount) : fraction
             let support=fraction*0.45+wallFraction*0.35+detailFraction*0.20,error=distance/Float(hits)
-            if support>=0.72,wallFraction>=0.70,error<0.12 { results.append(Match(pose:pose,support:support,error:error,margin:0)) }
+            guard support>=0.72,wallFraction>=0.70,error<maximumError else { return nil }
+            return Match(pose:pose,support:support,error:error,margin:0)
+        }
+        var results=candidates.compactMap{evaluate($0.0,maximumError:0.12)}
+        results.sort{($0.support-$0.error)>($1.support-$1.error)}
+        // Refine only plausible fits, once per requested scan. No per-frame remapping.
+        results=results.prefix(4).compactMap { match in
+            let refined=refine(pose:match.pose,source:source,sample:sample,grid:grid,liveFloor:live.floor)
+            return evaluate(refined,maximumError:0.06)
         }
         results.sort{($0.support-$0.error)>($1.support-$1.error)}
         guard var best=results.first else { return nil }
         let other=results.dropFirst().first { simd_distance($0.pose.columns.3,best.pose.columns.3)>0.30 || simd_dot($0.pose.columns.0,best.pose.columns.0)<0.98 }
         best.margin=other.map{(best.support-best.error)-($0.support-$0.error)} ?? 1
         guard best.margin>=0.055 else { return nil };return best
+    }
+
+    /// Robust horizontal rigid fit: preserve gravity, metric scale and floor height.
+    private static func refine(pose:simd_float4x4,source:Capture,sample:[Point],grid:[Cell:[Point]],liveFloor:Float)->simd_float4x4 {
+        var pose=pose
+        for _ in 0..<8 {
+            let inverse=simd_inverse(pose)
+            var pairs:[(SIMD2<Float>,SIMD2<Float>,Float)]=[]
+            var a=SIMD2<Float>.zero,b=SIMD2<Float>.zero,total:Float=0
+            for point in sample {
+                let q=inverse*SIMD4(point.p,1),n=inverse*SIMD4(point.n,0),p=SIMD3(q.x,q.y,q.z),cell=Cell(p)
+                var best:Point?,distance:Float=0.18
+                for x in -1...1 { for y in -1...1 { for z in -1...1 {
+                    for candidate in grid[Cell(cell.x+x,cell.y+y,cell.z+z)] ?? [] {
+                        guard point.kind==0 || candidate.kind==point.kind,abs(simd_dot(candidate.n,SIMD3(n.x,n.y,n.z)))>0.7 else { continue }
+                        let d=simd_distance(p,candidate.p)
+                        if d<distance { distance=d;best=candidate }
+                    }
+                }}}
+                guard let best else { continue }
+                let weight:Float=(point.kind==0 ? 2 : 1)/(1+pow(distance/0.06,2))
+                let from=SIMD2(best.p.x,best.p.z),to=SIMD2(point.p.x,point.p.z)
+                pairs.append((from,to,weight));a+=from*weight;b+=to*weight;total+=weight
+            }
+            guard pairs.count>=80,total>0 else { return pose }
+            a/=total;b/=total
+            var dot:Float=0,cross:Float=0
+            for (from,to,weight) in pairs {
+                let u=from-a,v=to-b;dot+=weight*simd_dot(u,v);cross+=weight*(u.y*v.x-u.x*v.y)
+            }
+            guard abs(dot)+abs(cross)>0.00001 else { return pose }
+            var next=simd_float4x4(simd_quatf(angle:atan2(cross,dot),axis:SIMD3(0,1,0)))
+            let center=next*SIMD4(a.x,source.floor,a.y,1)
+            next.columns.3=SIMD4(b.x-center.x,liveFloor-source.floor,b.y-center.z,1)
+            guard simd_distance(next.columns.3,pose.columns.3)<0.25,simd_dot(next.columns.0,pose.columns.0)>0.98 else { return pose }
+            let settled=simd_distance(next.columns.3,pose.columns.3)<0.0005 && simd_dot(next.columns.0,pose.columns.0)>0.999999
+            pose=next;if settled { break }
+        }
+        return pose
     }
 }
 

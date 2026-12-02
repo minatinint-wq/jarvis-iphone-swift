@@ -10,6 +10,58 @@ import ARKit
 
 final class PhoneCommandTests: XCTestCase {
 
+    func testNeutralEntryKeepsTheMapButDoesNotAutoRestoreAnEnvironment() throws {
+        let room=SpatialRoom(id:UUID(),name:"Quarto",origin:SpatialArchive.values(matrix_identity_float4x4))
+        let record=SpatialScannedRoomRecord(anchor:UUID(),transform:room.origin,sourceSHA256:String(repeating:"a",count:64),plane:2,forest:true,kitchen:true)
+        let model=SpatialObjectRecord(id:UUID(),model:"animated_robot",room:room.id,anchor:UUID(),localTransform:room.origin,scale:0.35,updated:Date())
+        let archive=SpatialArchive(world:UUID(),rooms:[room],objects:[model],panel:SpatialPanelRecord(anchor:UUID(),module:"dashboard",scale:0.5),desktop:SpatialDesktopRecord(anchor:UUID(),scale:0.7),map:Data([1,2,3]),saved:Date(),scannedRoom:record,portal:SpatialPortalRecord(anchor:UUID(),width:0.8,height:2))
+        let neutral=archive.mappingOnly
+        XCTAssertEqual(neutral.map,archive.map);XCTAssertEqual(neutral.world,archive.world);XCTAssertEqual(neutral.rooms.first?.origin,room.origin)
+        XCTAssertTrue(neutral.objects.isEmpty);XCTAssertNil(neutral.panel);XCTAssertNil(neutral.desktop);XCTAssertNil(neutral.portal)
+        XCTAssertEqual(neutral.scannedRoom?.anchor,record.anchor);XCTAssertEqual(neutral.scannedRoom?.transform,record.transform)
+        XCTAssertNil(neutral.scannedRoom?.plane);XCTAssertEqual(neutral.scannedRoom?.forest,false);XCTAssertEqual(neutral.scannedRoom?.kitchen,false)
+        XCTAssertEqual(archive.scannedRoom?.forest,true);XCTAssertNotNil(archive.portal);XCTAssertEqual(archive.objects.count,1,"Reading for entry must not mutate the saved archive")
+        try neutral.validate()
+    }
+
+    @MainActor func testLegacyForestPreferenceCannotActivateTheNewEntry() {
+        let key="jarvis.roomForest.enabled.v40",previous=UserDefaults.standard.object(forKey:key)
+        let cyberKey="jarvis.room.cyberpunk.v43",cyberPrevious=UserDefaults.standard.object(forKey:cyberKey)
+        defer {
+            if let previous { UserDefaults.standard.set(previous,forKey:key) } else { UserDefaults.standard.removeObject(forKey:key) }
+            if let cyberPrevious { UserDefaults.standard.set(cyberPrevious,forKey:cyberKey) } else { UserDefaults.standard.removeObject(forKey:cyberKey) }
+        }
+        UserDefaults.standard.set(true,forKey:key)
+        let controller=WallARController()
+        XCTAssertFalse(controller.environmentRequested);XCTAssertFalse(controller.roomWall.forestActive);XCTAssertFalse(controller.roomWall.kitchenActive)
+        controller.apply(.roomForest(true));XCTAssertTrue(controller.environmentRequested,"An explicit environment request must still work")
+        controller.apply(.roomForest(false));XCTAssertFalse(controller.environmentRequested)
+        controller.stop()
+    }
+
+    func testEntryOnlyAnnouncesReadyAfterASuccessfulScanAndLocalization() {
+        var gate=SpatialEntryReadiness()
+        XCTAssertFalse(gate.update(scanFinished:false,surfaces:true,localized:true))
+        XCTAssertFalse(gate.update(scanFinished:true,surfaces:false,localized:true))
+        XCTAssertFalse(gate.update(scanFinished:true,surfaces:true,localized:false))
+        XCTAssertTrue(gate.update(scanFinished:true,surfaces:true,localized:true))
+        XCTAssertFalse(gate.update(scanFinished:true,surfaces:true,localized:true),"Do not repeat the ready voice message every frame")
+    }
+
+    func testGenericSpatialVoiceEntryDoesNotSelectTheForest() {
+        for phrase in ["abre o modo espacial","abre o modo cenários","cenários AR","modo espacial","abrir cenário 3D"] {
+            XCTAssertEqual(WallARCommand.parse(phrase,inStudio:false),.open,phrase)
+        }
+        XCTAssertEqual(WallARCommand.parse("abre o bosque",inStudio:true),.theme(.forest),"Only an explicit choice opens the forest")
+        XCTAssertEqual(WallARCommand.parse("modo floresta",inStudio:true),.roomForest(true))
+    }
+
+    @MainActor func testEmptyLidarCaptureDoesNotClaimReadiness() {
+        let view=ARSCNView();view.scene=SCNScene();let capture=LiveWallEffect(view:view)
+        capture.beginCalibration();XCTAssertFalse(capture.finishCapture(announce:false));XCTAssertFalse(capture.capturedSurfaces)
+        XCTAssertFalse(capture.status.lowercased().contains("pronto"))
+    }
+
     func testNearDepthUnprojectsInCameraCoordinatesAndKeepsFingerGaps() throws {
         let field=[Float](repeating:0.5,count:9),confidence=[UInt8](repeating:2,count:9)
         let mesh=try XCTUnwrap(SpatialNearDepthMath.mesh(values:field,confidence:confidence,width:3,height:3,fx:3,fy:3,cx:1.5,cy:1.5))
@@ -413,6 +465,21 @@ final class PhoneCommandTests: XCTestCase {
         XCTAssertGreaterThan(simd_dot(fit.pose.columns.0,pose.columns.0),0.999)
         let symmetric=roomFixture(detail:false)
         XCTAssertNil(RoomForestRegistration.fit(source:symmetric,live:live(symmetric)))
+    }
+    func testRoomRegistrationRefinesNoisyWallCentersAgainstCapturedGeometry() throws {
+        let source=roomFixture()
+        var pose=simd_float4x4(simd_quatf(angle:0.34,axis:SIMD3(0,1,0)));pose.columns.3=SIMD4(0.7,0.2,-0.8,1)
+        let walls=source.walls.map { wall -> RoomForestRegistration.Wall in
+            let c=pose*SIMD4(wall.center,1),n=pose*SIMD4(wall.normal,0)
+            return .init(center:SIMD3(c.x+0.04,c.y,c.z-0.03),normal:SIMD3(n.x,n.y,n.z),low:0,high:0,bottom:0,top:3)
+        }
+        let points=source.points.map { point -> RoomForestRegistration.Point in
+            let p=pose*SIMD4(point.p,1),n=pose*SIMD4(point.n,0)
+            return .init(p:SIMD3(p.x,p.y,p.z),n:SIMD3(n.x,n.y,n.z),kind:point.kind)
+        }
+        let fit=try XCTUnwrap(RoomForestRegistration.fit(source:source,live:.init(floor:0.2,walls:walls,points:points)))
+        XCTAssertLessThan(simd_distance(fit.pose.columns.3,pose.columns.3),0.012,"Refine the rough plane fit against actual scan points")
+        XCTAssertLessThan(fit.error,0.01);XCTAssertGreaterThan(simd_dot(fit.pose.columns.0,pose.columns.0),0.9999)
     }
     func testKitchenCornerCanRegisterWithoutSeeingThreeWalls() throws {
         let source=roomFixture()

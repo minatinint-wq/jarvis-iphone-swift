@@ -85,3 +85,16 @@ a 20 Hz, ou 10 Hz com aquecimento; não é salva nem transmitida para o servidor
 O recorte de pessoa do modo óculos usa a resolução completa da câmera.
 Essa validação automática usa profundidade sintética e renderização real;
 dedos, iluminação e movimento reais precisam do teste no iPhone.
+
+## Entrada neutra (revisão 46)
+
+Abrir Cenário 3D recupera o referencial do mapa e lê superfícies por oito segundos,
+sem reativar floresta, cozinha, portal, objetos ou janelas da visita anterior.
+Preferências antigas de floresta são ignoradas. A projeção de entrada não altera
+os bytes do arquivo salvo; o mapa medido e a âncora de registro são mantidos.
+O anúncio de pronto exige superfícies classificadas e localização estável, e ocorre
+uma vez. Depois o usuário escolhe ambiente, portal ou modelo por voz/catálogo.
+O alinhamento solicitado refina os melhores encaixes com correspondências da
+geometria, preservando gravidade e escala; rejeita erro médio de 6 cm ou mais.
+Isso não equivale a uma certificação de precisão física nem melhora as texturas
+do bosque. A aparência e o alinhamento em casa ainda exigem teste no aparelho.

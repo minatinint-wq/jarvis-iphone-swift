@@ -141,7 +141,10 @@ enum WallMeasureMode { case none, outline, opening }
     var hands:SpatialHands!
     var forestGame:RoomForestGame!
     private var gameRequested=false
-    private var forestWanted=UserDefaults.standard.bool(forKey:"jarvis.roomForest.enabled.v40")
+    private var forestWanted=false
+    var environmentRequested:Bool { forestWanted || gameRequested || portalGunArmed || portalRequested }
+    private var entryReadiness=SpatialEntryReadiness()
+    private var entryScanFinished=false
     private var portalGunArmed=false
     private var portalTrigger=SpatialPortalTrigger()
     private var roomRegistering=false
@@ -149,7 +152,7 @@ enum WallMeasureMode { case none, outline, opening }
     private var registrationRestarted=false
     private func setRoomForest(_ value:Bool,announce:Bool=true) {
         _=roomWall.setKitchen(false)
-        forestWanted=value;hands?.setSkeletonVisible(value || !panel.immersive);UserDefaults.standard.set(value,forKey:"jarvis.roomForest.enabled.v40")
+        forestWanted=value;hands?.setSkeletonVisible(value || !panel.immersive)
         if value,!roomWall.aligned { beginForestRegistration();return }
         guard roomWall.forestActive != value else { return }
         if roomWall.setForest(value) {
@@ -157,15 +160,6 @@ enum WallMeasureMode { case none, outline, opening }
             if value,roomWall.cyberpunkSelected,!panel.visible,let pose=roomWall.cyberConsolePose { panel.openRoomConsole(at:pose,tracking:interactionReady) }
             if announce { feedback(value ? (roomWall.cyberpunkSelected ? "Quarto cyberpunk ativado. Ao passar pela porta, entra a cozinha orbital; ao voltar, retorna o quarto." : "Seu quarto está tomado pela floresta. Piso, paredes e móveis continuam nas posições capturadas.") : "De volta ao ambiente real.") }
             spatial.markDirty();spatial.saveMap(force:true)
-        }
-    }
-    func resumeRoomForest() {
-        guard forestWanted,!roomRegistering else { return }
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for:.seconds(3))
-            guard let self,!self.stopped,self.forestWanted else { return }
-            if self.roomWall.aligned { self.setRoomForest(true,announce:false) }
-            else { self.beginForestRegistration() }
         }
     }
     private func armDoorPortal() {
@@ -395,7 +389,7 @@ enum WallMeasureMode { case none, outline, opening }
             if hint.valid { self.spatial.locationHint=hint }
             self.refreshSavedMaps()
         }
-        do { initialMap = try await spatial.loadMap() }
+        do { initialMap = try await spatial.loadMap(mappingOnly:true) }
         catch {
             status="Não consegui ler o mapa salvo. Ele foi preservado. Escolha outro mapa ou inicie um novo."
             localizationTimedOut=true;refreshSavedMaps()
@@ -503,13 +497,14 @@ enum WallMeasureMode { case none, outline, opening }
     }
     func calibrateCurrentRoom() {
         guard started,foreground,!stopped,!recoveryBusy,!fatal else { return }
-        scanTask?.cancel();endManualWallInput();liveWall.beginCalibration();scanning=true
+        scanTask?.cancel();endManualWallInput();liveWall.beginCalibration();scanning=true;entryScanFinished=false;entryReadiness=SpatialEntryReadiness()
         status=liveWall.status;run();feedback(status)
         scanTask=Task { [weak self] in
             try? await Task.sleep(for:.seconds(8))
             guard !Task.isCancelled,let self,!self.stopped else { return }
-            self.liveWall.finishCapture();self.scanning=false;self.scanTask=nil;self.run()
-            self.spatial.markDirty();self.status="Leitura encerrada. O único mapa atual será salvo quando o rastreamento estiver estável."
+            let surfaces=self.liveWall.finishCapture(announce:false);self.scanning=false;self.scanTask=nil;self.entryScanFinished=true;self.run()
+            self.spatial.markDirty();self.status=surfaces ? "Superfícies lidas. Confirmando a posição antes de escolher o ambiente." : self.liveWall.status
+            if !surfaces { self.feedback(self.status) }
         }
     }
     private func prepareObjectPlacement() {
@@ -629,7 +624,7 @@ enum WallMeasureMode { case none, outline, opening }
                 self.panel.close(recordChange:false);self.desktop.close(recordChange:false);self.roomWall.clear();self.liveWall.clear();self.portal.clear(recordChange:false);self.clear(silent:true)
                 self.spatial.resetLiveScene(newWorld:source == nil)
                 self.occluders.values.forEach { $0.removeFromParentNode() };self.occluders.removeAll();self.planes.removeAll();self.meshUpdated.removeAll()
-                self.initialMap=source == nil ? nil : try await self.spatial.loadMap()
+                self.initialMap=source == nil ? nil : try await self.spatial.loadMap(mappingOnly:true)
                 self.desktopResume.prepare(wasOpen:hadDesktop,savedWindow:self.spatial.restoredDesktop != nil)
                 self.desktopResumeScale=savedScale
                 self.mapStarted=false;self.pendingMapReset=true;self.fatal=false;self.recoveryBusy=false;self.spatial.finishMapChange()
@@ -984,6 +979,10 @@ enum WallMeasureMode { case none, outline, opening }
             if status != text { status=text };armRecoveryTimer()
         }
         if good,spatial.objectCount>0,!spatial.supportsConfirmed { status=spatial.persistenceStatus }
+        if !environmentRequested,entryReadiness.update(scanFinished:entryScanFinished && !scanning,surfaces:liveWall.capturedSurfaces,localized:worldReady) {
+            status="Pronto. Escolha um ambiente por voz ou pelo catálogo."
+            feedback(status)
+        }
         if scanning && approved && good && frame.timestamp-lastDepthUpdate>0.5 { updateDepth(frame) }
         cameraFrames += 1
         if frame.timestamp-lastMetric >= 1 {
@@ -1321,7 +1320,6 @@ struct WallCameraView: UIViewRepresentable {
                 }
                 await controller.start()
                 consume()
-                if model.wallARRequest == nil { controller.resumeRoomForest() }
             }
             .sheet(isPresented:$controller.roomSetupPresented) {
                 ScannedRoomSetup(room:controller.roomWall) { controller.beginRoomMatching() }
