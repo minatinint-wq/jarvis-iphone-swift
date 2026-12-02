@@ -2,6 +2,11 @@
 from pathlib import Path
 source=Path('JarvisPhone/Views/SpatialWallPortal.swift').read_text(encoding='utf-8')
 source=source[source.index('@MainActor final class SpatialPortalRenderer'):source.index('@MainActor final class SpatialWallPortal')]
+# The probe maps its own four-color room, replacing the default forest. Omit
+# only that iOS asset-population adapter; keep the production render pass intact.
+start=source.index('    static func populate(')
+end=source.index('    private var mappedRoom:',start)
+source=source[:start]+'    static func populate(_ scene:SCNScene) {}\n'+source[end:]
 header='''import Foundation
 import AppKit
 import Metal
