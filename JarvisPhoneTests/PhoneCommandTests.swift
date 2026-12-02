@@ -1579,7 +1579,7 @@ final class PhoneCommandTests: XCTestCase {
         XCTAssertNil(WallARCommand.parse("não coloca o rádio",inStudio:true))
         XCTAssertNil(WallARCommand.parse("excluir armário",inStudio:false))
     }
-    @MainActor func testDownloadedSpatialModelsLoadAndRenderWithRealGeometry() throws {
+    @MainActor func testDownloadedSpatialModelsLoadAndRenderWithRealGeometry() async throws {
         for (id,faces) in [("mossrock",5000),("fern",784),("radio",6036)] {
             let model=try SpatialAssets.load(id)
             XCTAssertEqual(model.geometry?.elements.first?.primitiveCount,faces)
@@ -1590,6 +1590,7 @@ final class PhoneCommandTests: XCTestCase {
         XCTAssertGreaterThan(try AVAudioFile(forReading:sound).length,100000)
         guard let device=MTLCreateSystemDefaultDevice() else { throw XCTSkip("Metal unavailable") }
         for theme in SpatialTheme.allCases {
+            for id in theme.libraryModels where !SpatialAssets.isBundled(id) { try await SpatialCloudLibrary.shared.ensure(id) }
             let scene=SCNScene();scene.background.contents=UIColor(white:0.09,alpha:1)
             let content=try SpatialAssets.composition(theme);scene.rootNode.addChildNode(content)
             let camera=SCNNode();camera.camera=SCNCamera();camera.position=SCNVector3(0.9,0.65,1.05)

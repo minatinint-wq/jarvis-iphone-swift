@@ -10,6 +10,7 @@ import json
 import re
 import struct
 import sys
+import numpy as np
 from pathlib import Path
 from mathutils import Matrix, Vector
 
@@ -105,6 +106,37 @@ def animated(row, identifier):
     entry=baker.export(name,height,list(candidates.values()),TITLES[row["name"]],"Quaternius / Tomás Laulhé","CC0-1.0")
     rigpath=OUT/entry["rig"];rig=json.loads(rigpath.read_text());aliases={v:k for k,v in candidates.items()}
     for clip in rig["animations"]: clip["name"]=aliases[clip["name"]]
+    # Bind poses in these packs have very different proportions and offsets.
+    # Normalize the actual idle skinned pose, rather than assuming rest bounds
+    # are the standing height (which leaves some dinosaurs floating).
+    idle=next(c for c in rig["animations"] if c["name"]=="Idle")["frames"][0]
+    def matrix(values): return np.array(values).reshape(4,4,order="F")
+    def values(m): return [round(float(x),6) for x in m.flatten(order="F")]
+    world=[]
+    for i,bone in enumerate(rig["bones"]):
+        local=matrix(idle[i]);world.append(world[bone["parent"]]@local if bone["parent"]>=0 else local)
+    skinmat=np.array([m@matrix(b["inverseBind"]) for m,b in zip(world,rig["bones"])])
+    points=[]
+    for part in entry["parts"]:
+        data=(OUT/part["mesh"]).read_bytes();count=struct.unpack_from("<I",data,4)[0]
+        vertices=np.frombuffer(data,offset=12,count=count*8,dtype="<f4").reshape(count,8)[:,:3]
+        skin=np.frombuffer((OUT/part["skin"]).read_bytes(),dtype=np.dtype([("j","u1",4),("w","<f4",4)]))
+        points.append(np.einsum("nk,nkab,nb->na",skin["w"],skinmat[skin["j"]],np.c_[vertices,np.ones(count)])[:,:3])
+    points=np.concatenate(points);low=points.min(axis=0);high=points.max(axis=0)
+    k=height/float(high[1]-low[1]);hover=0.25 if row["name"]=="Enemy_Flying" else 0.12 if row["name"]=="Wasp" else 0
+    shift=-float(low[1])*k+hover;transform=np.diag([k,k,k,1]);transform[1,3]=shift;inverse=np.linalg.inv(transform)
+    for bone in rig["bones"]:
+        bone["inverseBind"]=values(matrix(bone["inverseBind"])@inverse)
+        if bone["parent"]<0:bone["local"]=values(transform@matrix(bone["local"]))
+    for clip in rig["animations"]:
+        for frame in clip["frames"]:
+            for i,bone in enumerate(rig["bones"]):
+                if bone["parent"]<0:frame[i]=values(transform@matrix(frame[i]))
+    for part in entry["parts"]:
+        path=OUT/part["mesh"];data=bytearray(path.read_bytes());count=struct.unpack_from("<I",data,4)[0]
+        vertices=np.frombuffer(data,offset=12,count=count*8,dtype="<f4").reshape(count,8)
+        vertices[:,:3] *= k;vertices[:,1] += shift;path.write_bytes(data)
+    rig["idleGroundMeters"]=hover;rig["normalizationFromIdle"]={"scale":k,"verticalShift":shift}
     rigpath.write_bytes(json.dumps(rig,separators=(",",":")).encode())
     entry["files"]=[baker.digest(OUT/f["file"]) for f in entry["files"]]
     entry["animations"]=list(candidates);entry["placementScale"]=0.35
@@ -116,7 +148,9 @@ for row in sources:
     identifier=("animated_" if row["skins"] and row["animations"] else "")+key(row)
     try:
         entry=animated(row,identifier) if row["skins"] and row["animations"] else static(row,identifier)
-        entry.update(title=TITLES[row["name"]],author="Quaternius / Tomás Laulhé",license="CC0-1.0",source=row["url"],sourceSHA256=row["sha256"],licenseSource="https://quaternius.com/packs/"+PAGES[row["pack"]]+".html",pack=row["pack"],category=GROUPS[row["pack"]],aliases=[TITLES[row["name"]].lower()],footprintMeters=0.24)
+        aliases=[TITLES[row["name"]].lower()]
+        aliases += {"George":["mecha jorge","jorge","george"],"Trex":["t rex","tirano"],"Husky":["cachorro husky"]}.get(row["name"],[])
+        entry.update(title=TITLES[row["name"]],author="Quaternius / Tomás Laulhé",license="CC0-1.0",source=row["url"],sourceSHA256=row["sha256"],licenseSource="https://quaternius.com/packs/"+PAGES[row["pack"]]+".html",pack=row["pack"],category=GROUPS[row["pack"]],aliases=aliases,footprintMeters=0.24)
         # Measure actual bind-pose extents, not a fixed radius that ignores tails.
         points=[]
         for part in entry["parts"]:

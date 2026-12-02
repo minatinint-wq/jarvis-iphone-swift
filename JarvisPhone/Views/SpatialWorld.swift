@@ -232,6 +232,7 @@ enum SpatialTheme: String, CaseIterable {
     var onAttackRequest: (() -> Void)?
     var characterSelected: Bool { selected.flatMap { objects[$0] }.flatMap { SpatialRig.character(in:$0) } != nil }
     var selectedCharacterID: String? { selected.flatMap { objects[$0] }.flatMap { SpatialRig.character(in:$0)?.1 } }
+    var selectedCharacterClips:[String] { selected.flatMap{objects[$0]}.map{SpatialRig.clips(in:$0)} ?? [] }
     var selectedCharacterPosition: SIMD3<Float>? { selected.flatMap { objects[$0]?.simdWorldPosition } }
 
     @discardableResult func creatureCommand(_ action:String)->Bool {
@@ -862,7 +863,9 @@ enum SpatialTheme: String, CaseIterable {
         UIImpactFeedbackGenerator(style:.medium).impactOccurred()
         if let (_,model)=SpatialRig.character(in:root) {
             stopMoving()
-            let clip=model == "animated_robot" ? "Wave" : model == "animated_fox" ? "Survey" : model == "animated_dragon" ? "DragonArmature|DragonArmature|Dragon_Attack2" : "Roar"
+            let available=SpatialRig.clips(in:root)
+            let reaction=["Wave","Attack","Dance","Jump"].first{available.contains($0)} ?? "Idle"
+            let clip=model.hasPrefix("animated_q_") ? reaction : model == "animated_robot" ? "Wave" : model == "animated_fox" ? "Survey" : model == "animated_dragon" ? "DragonArmature|DragonArmature|Dragon_Attack2" : "Roar"
             if SpatialRig.play(root,clip:clip) { _=SpatialCreatureAudio.shared.play(model,position:root.simdWorldPosition,camera:view.session.currentFrame?.camera.transform);status="Personagem reagindo. Diga guardião ataque, guardião ande ou guardião pare." }
         } else if let car=root.childNode(withName:"movingCar",recursively:true) {
             if car.action(forKey:"drive") != nil { car.removeAction(forKey:"drive");car.position=SCNVector3(0,0.005,0);status="Carro parado." }
@@ -1003,7 +1006,12 @@ enum SpatialTheme: String, CaseIterable {
             }
             if world.characterSelected {
                 ScrollView(.horizontal,showsIndicators:false) { HStack {
-                    if world.selectedCharacterID == "animated_robot" {
+                    if world.selectedCharacterID?.hasPrefix("animated_q_") == true {
+                        ForEach(world.selectedCharacterClips.filter{!["Walk","Run"].contains($0)},id:\.self) { clip in
+                            Button(["Idle":"Observar","Attack":"Atacar","Dance":"Dançar","Wave":"Acenar","Jump":"Pular","Death":"Cair"][clip] ?? clip) { world.animate(clip) }
+                        }
+                        if world.selectedCharacterClips.contains("Run") { Button("Correr") { world.walk(running:true) } }
+                    } else if world.selectedCharacterID == "animated_robot" {
                         Button("Acenar") { world.animate("Wave") };Button("Dançar") { world.animate("Dance") }
                         Button("Impacto na parede") { world.onAttackRequest?() }
                     } else if SpatialRig.forestIdentifiers.contains(world.selectedCharacterID ?? "") {
@@ -1016,7 +1024,7 @@ enum SpatialTheme: String, CaseIterable {
                         Button("Atacar") { world.animate("DragonArmature|DragonArmature|Dragon_Attack2") }
                         Button("Reagir") { world.animate("DragonArmature|DragonArmature|Dragon_Hit") }
                     } else { Button("Observar") { world.animate("Survey") };Button("Correr") { world.walk(running:true) } }
-                    if world.selectedCharacterID != "animated_dragon" { Button("Andar") { world.walk() } }
+                    if world.selectedCharacterID != "animated_dragon" && (world.selectedCharacterID?.hasPrefix("animated_q_") != true || world.selectedCharacterClips.contains("Walk")) { Button("Andar") { world.walk() } }
                     Button("Parar") { world.stopMoving() }
                 }}.font(.caption).buttonStyle(.bordered)
             }

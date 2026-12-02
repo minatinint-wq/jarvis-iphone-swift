@@ -24,6 +24,9 @@ import UIKit
         guard size.width>=128,size.width<=2048,size.height>=128,size.height<=2048 else { return nil };self.size=size
         guard let device,let queue=device.makeCommandQueue() else { return nil }
         self.queue=queue;renderer=SCNRenderer(device:device,options:nil)
+        // The off-axis projection below is forward-Z and clears depth to 1.
+        // Do not inherit SceneKit's reverse-Z default for this separate pass.
+        renderer.usesReverseZ=false
         let descriptor=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:Int(size.width),height:Int(size.height),mipmapped:false)
         descriptor.usage=[.renderTarget,.shaderRead];descriptor.storageMode = .private
         for _ in 0..<3 { guard let texture=device.makeTexture(descriptor:descriptor) else { return nil };textures.append(texture) }
@@ -35,8 +38,10 @@ import UIKit
         renderer.scene=scene;renderer.pointOfView=camera
         material.lightingModel = .constant;material.isDoubleSided=false
         material.diffuse.contents=UIColor(red:0.06,green:0.13,blue:0.10,alpha:1)
-        material.diffuse.contentsTransform=SCNMatrix4MakeScale(1,-1,1)
-        material.diffuse.wrapT = .repeat
+        // A SceneKit Metal render target already matches SCNPlane UVs. The
+        // UIImage flip used for imported pictures would invert this live view.
+        material.diffuse.contentsTransform=SCNMatrix4Identity
+        material.diffuse.wrapT = .clamp
         material.diffuse.minificationFilter = .linear;material.diffuse.magnificationFilter = .linear
     }
     static func populate(_ scene:SCNScene) {

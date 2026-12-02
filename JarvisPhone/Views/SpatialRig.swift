@@ -122,6 +122,9 @@ import SwiftUI
         }
         return true
     }
+    static func clips(in node:SCNNode)->[String] {
+        guard let (_,id)=character(in:node) else { return [] };return specs[id]?.animations.map(\.name) ?? []
+    }
     static func clear() { specs.removeAll() }
     #if DEBUG
     static func previewPose(_ node: SCNNode,clip: String,fraction: Double) throws {

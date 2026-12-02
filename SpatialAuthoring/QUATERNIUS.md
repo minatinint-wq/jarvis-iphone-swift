@@ -1,0 +1,61 @@
+# Biblioteca Quaternius — revisão 45
+
+43 modelos novos, de 10 pacotes CC0: 20 personagens com animação de esqueleto
+e 23 objetos. O catálogo público contém 74 modelos no total. Não são os 84
+pacotes completos do autor, e nenhum pacote pago foi comprado ou redistribuído.
+
+Os arquivos vêm de GLBs do espelho `trebeljahr/quaternius-showcase`, fixados no
+commit `0128ca510d653bb04d6d1e4885bd8890b5050b4f`. Cada registro mantém URL,
+SHA-256 do original, autor, licença e página oficial do pacote. As dez páginas
+oficiais foram verificadas como CC0. As geometrias, pesos e matrizes convertidas
+têm hashes próprios. O exportador compara a deformação com a avaliação do Blender
+em três poses de cada clipe; erro máximo permitido de 5 mm.
+
+## No iPhone
+
+Feche a mão para abrir o catálogo projetado. Escolha uma coleção: Mechas,
+Cyberpunk, Dinossauros, Animais, Fantasia, Criaturas, Medieval, Natureza,
+Interiores ou Aventura. Indicador parado por dois segundos seleciona; pinça
+continua reservada para arrastar. Os modelos mantêm os mesmos testes de apoio
+e área livre do mapa existente. O raio é medido na geometria, incluindo caudas.
+
+Exemplos por voz, dentro do Cenário 3D:
+
+- “Coloca um mecha George.”
+- “Adicione um tiranossauro.”
+- “Coloca um husky.”
+- “Personagem dance.” / “Personagem acene.” / “Personagem ande.”
+- “Abrir oficina neon.”
+- “Abrir acampamento medieval.”
+- “Abrir santuário jurássico.”
+- “Abrir jardim de neve.”
+
+As quatro composições são conjuntos compactos para posicionar em áreas livres,
+não reconstruções novas da casa inteira. O quarto cyberpunk e seu registro
+privado continuam separados dessas composições e preservam o mobiliário.
+
+George fica no aplicativo para um primeiro teste offline. Os outros modelos
+baixam quando escolhidos, com verificação de tamanho e SHA-256. Depois do
+download, os arquivos e o catálogo permanecem locais para reabrir offline.
+O primeiro download exige conexão. Nenhum download ocorre a cada quadro.
+Cada personagem exibe somente as ações existentes no seu arquivo.
+
+## Biblioteca pública
+
+https://jarvis-spatial-library.minatinint.workers.dev
+
+O navegador oferece categorias, prévia 3D e seleção da animação original.
+Modelos, texturas e fontes CC0 podem ser públicos. Scans, fotos, coordenadas,
+posições de portas/móveis e arquivos privados da casa nunca entram no publicador.
+
+## Reprodução
+
+`scripts/build-quaternius-library.py` recebe um índice de fontes e uma pasta de
+saída. Execute com Blender 4.5; não exige instalar ou abrir a interface do Blender.
+O índice contém pack, name, path, url, sha256, animations e skins do GLB original.
+O manifesto leve `SPATIAL_QUATERNIUS.json` registra o resultado no app.
+`scripts/build-spatial-cloud-library.py --additional caminho/catalog-models.json`
+publica somente os arquivos nomeados pelos manifestos de assets licenciados.
+
+As medidas do quarto e o posicionamento em escala real continuam sujeitos à
+validação no iPhone; imagens de teste não comprovam alinhamento físico.

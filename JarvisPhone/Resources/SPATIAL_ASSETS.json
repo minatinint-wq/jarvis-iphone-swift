@@ -5113,7 +5113,7 @@
       {
         "file": "Spatial_animated_q_mech_pack_george_0.mesh",
         "bytes": 849324,
-        "sha256": "5a1d2700c19b375119d23d1defde309643e85a819df0a57e66a8debf17a2e2be"
+        "sha256": "4376ee6652038f421dc904e2bf65fed8c46306ccabff509faf183d54451b1f71"
       },
       {
         "file": "Spatial_animated_q_mech_pack_george_0.skin",
@@ -5122,8 +5122,8 @@
       },
       {
         "file": "Spatial_animated_q_mech_pack_george_rig.json",
-        "bytes": 1378345,
-        "sha256": "06e7187b2365e8a2d20db32f598b07184dd3fd53db8f9d1454fc0b0d473c0d09"
+        "bytes": 1376615,
+        "sha256": "24dca5a38fb43d2f541ed11b451700ce8d2a93f7e3a88a93e662177670ecbf7f"
       }
     ],
     "animationSkinErrorMeters": 1.788527352237374e-07,
@@ -5142,8 +5142,11 @@
     "pack": "mech_pack",
     "category": "mechas",
     "aliases": [
-      "mecha george"
+      "mecha george",
+      "mecha jorge",
+      "jorge",
+      "george"
     ],
-    "footprintMeters": 0.9652
+    "footprintMeters": 0.9722
   }
 ]

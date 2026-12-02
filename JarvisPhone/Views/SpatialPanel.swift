@@ -83,6 +83,7 @@ enum SpatialPanelGeometry {
     private var spatialCategory:String?
     var showingEffectsCatalog:Bool { visible && effectsCatalog && radialExpanded }
     func openEffectsRadial(tracking:Bool) {
+        spatialCategory=nil
         open(.dashboard,tracking:tracking)
         guard tracking,visible else { return }
         // An explicit summoning gesture brings the catalog into view once.

@@ -250,3 +250,19 @@ CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 Modified: converted to native SceneKit mesh/skinning, scaled to 1.8m; original texture and normal maps retained.
 
 Creature calls: six original, offline procedural audio effects, generated for this project. No downloaded recordings or model-generation API used.
+
+
+QUATERNIUS LIBRARY — CC0 1.0
+43 models from 10 packs; 20 skeletal animated characters. Author: Quaternius / Tomas Laulhe.
+https://creativecommons.org/publicdomain/zero/1.0/
+Changes: native geometry/rig conversion, animation sampling, scale and idle-ground normalization.
+https://quaternius.com/packs/animateddinosaurs.html
+https://quaternius.com/packs/animatedmech.html
+https://quaternius.com/packs/cyberpunkgamekit.html
+https://quaternius.com/packs/easyenemy.html
+https://quaternius.com/packs/knightcharacter.html
+https://quaternius.com/packs/medievalvillage.html
+https://quaternius.com/packs/survival.html
+https://quaternius.com/packs/ultimateanimatedanimals.html
+https://quaternius.com/packs/ultimatehomeinterior.html
+https://quaternius.com/packs/ultimatenature.html
