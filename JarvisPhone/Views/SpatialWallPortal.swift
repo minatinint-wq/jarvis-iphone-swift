@@ -27,6 +27,7 @@ import UIKit
         // The off-axis projection below is forward-Z and clears depth to 1.
         // Do not inherit SceneKit's reverse-Z default for this separate pass.
         renderer.usesReverseZ=false
+        renderer.isPlaying=true
         let descriptor=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm,width:Int(size.width),height:Int(size.height),mipmapped:false)
         descriptor.usage=[.renderTarget,.shaderRead];descriptor.storageMode = .private
         for _ in 0..<3 { guard let texture=device.makeTexture(descriptor:descriptor) else { return nil };textures.append(texture) }
