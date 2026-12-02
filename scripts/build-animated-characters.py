@@ -114,6 +114,13 @@ def export(name, height, clips, title, author, license_name):
                             path = OUT / (stem + "_Color.texture")
                             texture.image.filepath_raw = str(path);texture.image.file_format = "PNG";texture.image.save()
                             part["Color"] = path.name;files.append(digest(path));part["baseColor"] = [1, 1, 1, 1]
+                if "Color" not in part and material.use_nodes:
+                    texture = next((n for n in material.node_tree.nodes if n.type == "TEX_IMAGE" and n.image),None)
+                    if texture is not None:
+                        path = OUT / (stem + "_Color.texture")
+                        texture.image.filepath_raw=str(path);texture.image.file_format="PNG";texture.image.save()
+                        part["Color"]=path.name;part["baseColor"]=[1,1,1,1]
+                        part["unlit"]=bsdf is None;files.append(digest(path))
             parts.append(part)
             validation.append((obj, samples))
             total_triangles += len(indices) // 3

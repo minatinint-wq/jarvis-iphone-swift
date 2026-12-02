@@ -59,3 +59,15 @@ publica somente os arquivos nomeados pelos manifestos de assets licenciados.
 
 As medidas do quarto e o posicionamento em escala real continuam sujeitos à
 validação no iPhone; imagens de teste não comprovam alinhamento físico.
+
+## Cozinha orbital
+
+No quarto cyberpunk, atravessar a porta muda para um segundo ambiente na cozinha.
+Voltar pela mesma abertura recupera o quarto. A troca usa o cruzamento contínuo
+da porta registrada, com rastreamento válido; não usa GPS nem distância arbitrária.
+A geometria da cozinha vem do lado externo do scan privado, recortada no referencial
+do quarto. Piso, teto e paredes recebem painéis metálicos e iluminação ciano.
+Os móveis reais não são pintados: uma malha sem cor mantém a oclusão à frente
+do cenário. O estado da cozinha é salvo no mesmo mapa. Mapas antigos continuam
+legíveis, pois o campo adicional é opcional. O teste físico da passagem e da
+qualidade do scan da cozinha ainda precisa ser feito no aparelho.

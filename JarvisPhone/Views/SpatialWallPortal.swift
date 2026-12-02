@@ -181,7 +181,7 @@ import UIKit
         self.anchor=anchor;self.renderer=renderer
         var saved=SpatialPortalRecord(anchor:anchor.identifier,width:opening.width,height:opening.height);saved.doorway=true;record=saved
         build(pose:opening.pose,animate:true);view.session.add(anchor:anchor);configureRoom();onChange?()
-        onFeedback?("Portal na porta. Ao sair para a cozinha, o ambiente desliga; ao voltar pela porta, ele retorna.")
+        onFeedback?("Portal na porta. A passagem troca o ambiente; voltar pela abertura recupera o anterior.")
         return true
     }
     func rebindRoom() { roomInstalled=false;passage.reset();configureRoom() }

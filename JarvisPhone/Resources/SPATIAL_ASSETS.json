@@ -5102,11 +5102,13 @@
         "roughness": 0.65,
         "metalness": 0.05,
         "baseColor": [
-          0.800000011920929,
-          0.800000011920929,
-          0.800000011920929,
-          1.0
-        ]
+          1,
+          1,
+          1,
+          1
+        ],
+        "Color": "Spatial_animated_q_mech_pack_george_0_Color.texture",
+        "unlit": true
       }
     ],
     "files": [
@@ -5119,6 +5121,11 @@
         "file": "Spatial_animated_q_mech_pack_george_0.skin",
         "bytes": 471840,
         "sha256": "f9e880c4b55c969f5612b3252e3984e458cd620dac1372ab6c7b58f6b46e18e5"
+      },
+      {
+        "file": "Spatial_animated_q_mech_pack_george_0_Color.texture",
+        "bytes": 2480449,
+        "sha256": "d61997faa991ce2faec38597cdda7f483330b79b8a3bae8027f078619179b554"
       },
       {
         "file": "Spatial_animated_q_mech_pack_george_rig.json",

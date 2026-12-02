@@ -86,6 +86,11 @@ def static(row, identifier):
                         if texture.type == "TEX_IMAGE" and texture.image:
                             path=OUT/(stem+"_Color.texture");texture.image.filepath_raw=str(path);texture.image.file_format="PNG";texture.image.save()
                             part["Color"]=path.name;part["baseColor"]=[1,1,1,1];files.append(baker.digest(path))
+                if "Color" not in part and material.use_nodes:
+                    texture=next((n for n in material.node_tree.nodes if n.type=="TEX_IMAGE" and n.image),None)
+                    if texture is not None:
+                        path=OUT/(stem+"_Color.texture");texture.image.filepath_raw=str(path);texture.image.file_format="PNG";texture.image.save()
+                        part["Color"]=path.name;part["baseColor"]=[1,1,1,1];part["unlit"]=bsdf is None;files.append(baker.digest(path))
             parts.append(part);triangles += len(vertices)//3
     return {"id":identifier,"parts":parts,"files":files,"triangles":triangles,"heightMeters":float((high.z-low.z)*scale)}
 

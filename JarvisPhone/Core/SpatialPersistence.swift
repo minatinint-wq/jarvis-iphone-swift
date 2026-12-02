@@ -31,6 +31,25 @@ struct SpatialScannedRoomRecord:Codable {
     var plane:Int? = nil
     var style:String = "white"
     var forest:Bool? = nil
+    var kitchen:Bool? = nil
+}
+
+/// The bedroom's measured left doorway opens onto the scanned kitchen side.
+/// Clip in the registered room basis, never camera/GPS coordinates.
+enum SpatialKitchenBoundary {
+    static func clip(_ triangle:[SIMD3<Float>],captureToRoom:simd_float4x4)->[SIMD3<Float>] {
+        guard triangle.count==3 else { return [] }
+        func distance(_ p:SIMD3<Float>)->Float { (captureToRoom*SIMD4(p,1)).x+0.035 }
+        var polygon:[SIMD3<Float>]=[]
+        for i in triangle.indices {
+            let a=triangle[i],b=triangle[(i+1)%3],da=distance(a),db=distance(b)
+            guard da.isFinite,db.isFinite else { return [] }
+            if da<=0 { polygon.append(a) }
+            if (da<=0) != (db<=0),abs(da-db)>0.000001 { polygon.append(a+(b-a)*(da/(da-db))) }
+        }
+        guard polygon.count>=3 else { return [] }
+        return (1..<(polygon.count-1)).flatMap{[polygon[0],polygon[$0],polygon[$0+1]]}
+    }
 }
 
 enum SpatialRoomAlignment {

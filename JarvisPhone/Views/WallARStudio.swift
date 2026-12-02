@@ -147,13 +147,14 @@ enum WallMeasureMode { case none, outline, opening }
     private var roomMeshes:[UUID:ARMeshAnchor]=[:]
     private var registrationRestarted=false
     private func setRoomForest(_ value:Bool,announce:Bool=true) {
+        _=roomWall.setKitchen(false)
         forestWanted=value;hands?.setSkeletonVisible(value || !panel.immersive);UserDefaults.standard.set(value,forKey:"jarvis.roomForest.enabled.v40")
         if value,!roomWall.aligned { beginForestRegistration();return }
         guard roomWall.forestActive != value else { return }
         if roomWall.setForest(value) {
             panel.setRoomConsoleEnabled(value)
             if value,roomWall.cyberpunkSelected,!panel.visible,let pose=roomWall.cyberConsolePose { panel.openRoomConsole(at:pose,tracking:interactionReady) }
-            if announce { feedback(value ? (roomWall.cyberpunkSelected ? "Quarto cyberpunk ativado. Ao sair pela porta, o ambiente se desliga; ao voltar, ele retorna." : "Seu quarto está tomado pela floresta. Piso, paredes e móveis continuam nas posições capturadas.") : "De volta ao ambiente real.") }
+            if announce { feedback(value ? (roomWall.cyberpunkSelected ? "Quarto cyberpunk ativado. Ao passar pela porta, entra a cozinha orbital; ao voltar, retorna o quarto." : "Seu quarto está tomado pela floresta. Piso, paredes e móveis continuam nas posições capturadas.") : "De volta ao ambiente real.") }
             spatial.markDirty();spatial.saveMap(force:true)
         }
     }
@@ -219,7 +220,17 @@ enum WallMeasureMode { case none, outline, opening }
         portal.mappedWallID = { [weak self] point in self?.roomWall.wallID(at:point) }
         portal.onDoorwayReady = { [weak self] opening in self?.roomWall.setDoorway(opening) }
         portal.forestVisible = { [weak self] in self?.roomWall.forestActive ?? false }
-        portal.onCross = { [weak self] entered in self?.setRoomForest(entered) }
+        portal.onCross = { [weak self] entered in
+            guard let self else { return }
+            self.setRoomForest(entered,announce:false)
+            if self.roomWall.cyberpunkSelected {
+                if !entered {
+                    if self.roomWall.setKitchen(true) { self.feedback("Cozinha orbital ativada.") }
+                    else { self.feedback("A cozinha precisa do piso correspondente no mapa alinhado.") }
+                } else { self.feedback("De volta ao quarto cyberpunk.") }
+                self.spatial.markDirty();self.spatial.saveMap(force:true)
+            }
+        }
         spatial.portalSnapshot = { [weak self] in self?.portal.snapshot() }
         liveWall=LiveWallEffect(view:view)
         liveWall.onFeedback = { [weak self] in self?.feedback($0) }

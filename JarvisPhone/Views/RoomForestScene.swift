@@ -4,6 +4,64 @@ import SwiftUI
 
 /// Renders the cleaned private game level when present; raw capture stays available for registration.
 @MainActor enum RoomForestScene {
+    private static var kitchenTiles:[Bool:UIImage]=[:]
+    private static func kitchenTile(floor:Bool)->UIImage {
+        if let image=kitchenTiles[floor] { return image }
+        let format=UIGraphicsImageRendererFormat();format.scale=1
+        let image=UIGraphicsImageRenderer(size:CGSize(width:512,height:512),format:format).image { ctx in
+            UIColor(red:0.035,green:0.07,blue:0.10,alpha:1).setFill();ctx.fill(CGRect(x:0,y:0,width:512,height:512))
+            UIColor(red:0.08,green:0.14,blue:0.18,alpha:1).setFill();ctx.fill(CGRect(x:5,y:5,width:502,height:502))
+            let line=UIBezierPath();line.move(to:CGPoint(x:3,y:3));line.addLine(to:CGPoint(x:509,y:3));line.addLine(to:CGPoint(x:509,y:509))
+            UIColor(red:0.12,green:0.68,blue:0.74,alpha:1).setStroke();line.lineWidth=floor ? 2 : 3;line.stroke()
+            let inset=UIBezierPath(roundedRect:CGRect(x:35,y:35,width:442,height:442),cornerRadius:floor ? 8 : 22)
+            UIColor(red:0.16,green:0.26,blue:0.31,alpha:1).setStroke();inset.lineWidth=2;inset.stroke()
+        }
+        kitchenTiles[floor]=image;return image
+    }
+    /// A second environment made from the actual outside-room scan. Openings
+    /// remain missing geometry; furniture stays real with a depth-only occluder.
+    static func kitchen(base:SCNGeometry,manifest:ScannedRoomManifest,assignments:Data,roomTransform:simd_float4x4,opening:RoomDoorwayOpening?)->SCNNode? {
+        let geometry:SCNGeometry,labels:Data
+        if let opening { (geometry,labels)=cut(base:base,assignments:assignments,opening:opening) }
+        else { geometry=base;labels=assignments }
+        let vertices=points(geometry),faces=indices(geometry),inverse=simd_inverse(roomTransform)
+        let kinds=Dictionary(uniqueKeysWithValues:manifest.planes.map{($0.id,$0.kind)})
+        guard labels.count==faces.count/3*4 else { return nil }
+        let ids=labels.withUnsafeBytes{raw in (0..<(labels.count/4)).map{Int(raw.loadUnaligned(fromByteOffset:$0*4,as:Int32.self))}}
+        var batches:[String:[SIMD3<Float>]]=[:]
+        for face in ids.indices {
+            let triangle=(0..<3).map{vertices[Int(faces[face*3+$0])]}
+            let clipped=SpatialKitchenBoundary.clip(triangle,captureToRoom:inverse)
+            if !clipped.isEmpty { batches[kinds[ids[face]] ?? "furniture",default:[]].append(contentsOf:clipped) }
+        }
+        guard !(batches["floor"] ?? []).isEmpty else { return nil }
+        let root=SCNNode();root.name="KitchenOrbital-captured-geometry"
+        for (kind,points) in batches {
+            var normals:[SIMD3<Float>]=[],uv:[SIMD2<Float>]=[]
+            for i in stride(from:0,to:points.count,by:3) {
+                let cross=simd_cross(points[i+1]-points[i],points[i+2]-points[i])
+                let normal=simd_length(cross)>0.000001 ? simd_normalize(cross) : SIMD3<Float>(0,1,0)
+                let horizontal=abs(normal.y)>0.7,u=horizontal ? SIMD3<Float>(1,0,0) : simd_normalize(simd_cross(SIMD3<Float>(0,1,0),normal))
+                for j in 0..<3 { normals.append(normal);uv.append(SIMD2(simd_dot(points[i+j],u),horizontal ? points[i+j].z : points[i+j].y)) }
+            }
+            let positions=SCNGeometrySource(data:points.withUnsafeBytes{Data($0)},semantic:.vertex,vectorCount:points.count,usesFloatComponents:true,componentsPerVector:3,bytesPerComponent:4,dataOffset:0,dataStride:MemoryLayout<SIMD3<Float>>.stride)
+            let normal=SCNGeometrySource(data:normals.withUnsafeBytes{Data($0)},semantic:.normal,vectorCount:points.count,usesFloatComponents:true,componentsPerVector:3,bytesPerComponent:4,dataOffset:0,dataStride:MemoryLayout<SIMD3<Float>>.stride)
+            let tex=SCNGeometrySource(data:uv.withUnsafeBytes{Data($0)},semantic:.texcoord,vectorCount:points.count,usesFloatComponents:true,componentsPerVector:2,bytesPerComponent:4,dataOffset:0,dataStride:8)
+            let indices=(0..<points.count).map{UInt32($0)},g=SCNGeometry(sources:[positions,normal,tex],elements:[SCNGeometryElement(data:indices.withUnsafeBytes{Data($0)},primitiveType:.triangles,primitiveCount:points.count/3,bytesPerIndex:4)])
+            let mat=SCNMaterial();mat.isDoubleSided=true
+            if kind=="furniture" { mat.colorBufferWriteMask=[];mat.writesToDepthBuffer=true }
+            else {
+                mat.lightingModel = .physicallyBased;mat.diffuse.contents=kitchenTile(floor:kind=="floor")
+                mat.diffuse.wrapS = .repeat;mat.diffuse.wrapT = .repeat;mat.diffuse.mipFilter = .linear;mat.diffuse.maxAnisotropy=4
+                mat.metalness.contents=0.45;mat.roughness.contents=0.38
+                mat.emission.contents=kitchenTile(floor:kind=="floor");mat.emission.wrapS = .repeat;mat.emission.wrapT = .repeat;mat.emission.intensity=0.20
+            }
+            g.materials=[mat];let node=SCNNode(geometry:g);node.name="KitchenOrbital-"+kind
+            node.renderingOrder=kind=="furniture" ? -20 : 0;root.addChildNode(node)
+        }
+        let ambient=SCNNode();ambient.light=SCNLight();ambient.light?.type = .ambient;ambient.light?.intensity=380;ambient.light?.color=UIColor(red:0.76,green:0.91,blue:1,alpha:1);root.addChildNode(ambient)
+        return root
+    }
     static func setCapturedDepth(_ geometry:SCNGeometry,forest:Bool) {
         geometry.materials.forEach{$0.writesToDepthBuffer = !forest}
     }

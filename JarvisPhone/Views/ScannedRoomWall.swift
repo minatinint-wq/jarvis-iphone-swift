@@ -25,16 +25,31 @@ struct ScannedRoomManifest:Decodable {
     private(set) var manifest:ScannedRoomManifest?
     private var base:SCNGeometry?
     @Published private(set) var forestActive=false
+    @Published private(set) var kitchenActive=false
+    private var kitchenModel:SCNNode?
+    private var kitchenNode:SCNNode?
     private var forestModel:SCNNode?
     private(set) var cyberpunkSelected=UserDefaults.standard.bool(forKey:"jarvis.room.cyberpunk.v43")
     private var cyberScene:RoomCyberpunkScene?
     func selectCyberpunk(_ value:Bool) {
         guard value != cyberpunkSelected else { return }
-        _ = setForest(false);cyberpunkSelected=value;UserDefaults.standard.set(value,forKey:"jarvis.room.cyberpunk.v43");forestModel=nil
+        _ = setKitchen(false);_ = setForest(false);cyberpunkSelected=value;UserDefaults.standard.set(value,forKey:"jarvis.room.cyberpunk.v43");forestModel=nil
     }
     var cyberConsolePose:simd_float4x4? { guard cyberpunkSelected,let pose,let local=cyberScene?.captureConsole else { return nil };return pose*local }
     var cyberDoorway:RoomDoorwayOpening? { guard cyberpunkSelected,let pose,let door=cyberScene?.captureDoor else { return nil };return RoomDoorwayOpening(pose:pose*door.pose,width:door.width,height:door.height) }
-    func frameCyberpunk(_ frame:ARFrame) { if tracking,cyberpunkSelected,let pose { cyberScene?.frame(frame,roomPose:pose) } }
+    func frameCyberpunk(_ frame:ARFrame) { if tracking,forestActive,cyberpunkSelected,let pose { cyberScene?.frame(frame,roomPose:pose) } }
+    @discardableResult func setKitchen(_ value:Bool)->Bool {
+        guard value != kitchenActive else { return true }
+        if value {
+            guard aligned,let root,let capture=forestCapture() else { return false }
+            if cyberScene==nil { _=buildForest() }
+            guard let scene=cyberScene,let transform=SpatialArchive.matrix(scene.manifest.captureTransform) else { return false }
+            if kitchenModel==nil { kitchenModel=RoomForestScene.kitchen(base:capture.base,manifest:capture.manifest,assignments:capture.faces,roomTransform:transform,opening:scene.captureDoor) }
+            guard let model=kitchenModel?.clone() else { status="Não encontrei piso da cozinha no scan alinhado.";return false }
+            root.addChildNode(model);kitchenNode=model
+        } else { kitchenNode?.removeFromParentNode();kitchenNode=nil }
+        kitchenActive=value;updateCollision(forest:forestActive || value);onChange?();return true
+    }
     private var forestNode:SCNNode?
     private var captureCache:RoomForestRegistration.Capture?
     private var doorway:RoomDoorwayOpening?
@@ -170,7 +185,7 @@ struct ScannedRoomManifest:Decodable {
         } else { forestNode?.removeFromParentNode();forestNode=nil }
         // The raw scan remains a hit-test collider, but must not punch noisy
         // depth holes through its reconstructed visible replacement.
-        updateCollision(forest:value)
+        updateCollision(forest:value || kitchenActive)
         if value,cyberpunkSelected,let name=cyberScene?.manifest.sky,let image=SpatialAssets.image(name) {
             view.scene.lightingEnvironment.contents=image;view.scene.lightingEnvironment.intensity=0.45
         } else if value,let environment=Bundle.main.url(forResource:"Portal_forest_slope_2k",withExtension:"hdr") {
@@ -351,15 +366,15 @@ struct ScannedRoomManifest:Decodable {
     func update(_ anchor:ARAnchor) { if anchor.identifier==self.anchor?.identifier { self.anchor=anchor;root?.simdTransform=anchor.transform } }
     func snapshot()->SpatialScannedRoomRecord? {
         guard let anchor,let m=manifest else { return nil }
-        return SpatialScannedRoomRecord(anchor:anchor.identifier,transform:SpatialArchive.values(anchor.transform),sourceSHA256:m.sourceSHA256,plane:chosen,style:style,forest:forestActive)
+        return SpatialScannedRoomRecord(anchor:anchor.identifier,transform:SpatialArchive.values(anchor.transform),sourceSHA256:m.sourceSHA256,plane:chosen,style:style,forest:forestActive,kitchen:kitchenActive)
     }
     @discardableResult func restore(_ saved:SpatialScannedRoomRecord,anchor:ARAnchor)->Bool {
         guard prepare(),manifest?.sourceSHA256==saved.sourceSHA256 else { return false }
-        clear();style=saved.style;install(anchor);if let id=saved.plane { paint(id) };_ = setForest(saved.forest ?? false);return true
+        clear();style=saved.style;install(anchor);if let id=saved.plane { paint(id) };_ = setForest(saved.forest ?? false);_ = setKitchen(saved.kitchen ?? false);return true
     }
     func clear(preserveAnchor:Bool=false) {
         if !preserveAnchor,let anchor { view.session.remove(anchor:anchor) }
-        root?.removeFromParentNode();root=nil;patch=nil;anchor=nil;chosen=nil;aligned=false;armed=false;forestNode=nil;forestActive=false;doorway=nil;forestModel=nil
+        root?.removeFromParentNode();root=nil;patch=nil;anchor=nil;chosen=nil;aligned=false;armed=false;forestNode=nil;forestActive=false;doorway=nil;forestModel=nil;kitchenNode=nil;kitchenModel=nil;kitchenActive=false
         cancelMatching()
     }
 }

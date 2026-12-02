@@ -84,6 +84,47 @@ final class PhoneCommandTests: XCTestCase {
         }
     }
 
+    func testKitchenBoundaryFollowsRoomBasisAndNeverPaintsTheBedroom() {
+        let triangle:[SIMD3<Float>]=[SIMD3(-1,0,-1),SIMD3(1,0,-1),SIMD3(-1,0,1)]
+        let clipped=SpatialKitchenBoundary.clip(triangle,captureToRoom:matrix_identity_float4x4)
+        XCTAssertEqual(clipped.count,6);XCTAssertTrue(clipped.allSatisfy{$0.x<=(-0.03499)})
+        let inside:[SIMD3<Float>]=[SIMD3(0,0,0),SIMD3(1,0,0),SIMD3(0,0,1)]
+        XCTAssertTrue(SpatialKitchenBoundary.clip(inside,captureToRoom:matrix_identity_float4x4).isEmpty)
+        var pose=simd_float4x4(simd_quatf(angle:0.7,axis:SIMD3(0,1,0)));pose.columns.3=SIMD4(5,0,-3,1)
+        let scan=triangle.map{p -> SIMD3<Float> in let q=pose*SIMD4(p,1);return SIMD3(q.x,q.y,q.z)}
+        let result=SpatialKitchenBoundary.clip(scan,captureToRoom:simd_inverse(pose))
+        XCTAssertEqual(result.count,clipped.count)
+        for (a,b) in zip(result,clipped) { let q=simd_inverse(pose)*SIMD4(a,1);XCTAssertLessThan(simd_distance(SIMD3(q.x,q.y,q.z),b),0.0001) }
+    }
+    func testKitchenStateIsBackwardCompatibleWithSavedRoomMaps() throws {
+        let record=SpatialScannedRoomRecord(anchor:UUID(),transform:SpatialArchive.values(matrix_identity_float4x4),sourceSHA256:"fixture",forest:false,kitchen:true)
+        let data=try JSONEncoder().encode(record),restored=try JSONDecoder().decode(SpatialScannedRoomRecord.self,from:data)
+        XCTAssertEqual(restored.kitchen,true);XCTAssertEqual(restored.forest,false)
+        var old=try XCTUnwrap(JSONSerialization.jsonObject(with:data) as? [String:Any]);old.removeValue(forKey:"kitchen")
+        XCTAssertNil(try JSONDecoder().decode(SpatialScannedRoomRecord.self,from:JSONSerialization.data(withJSONObject:old)).kitchen)
+    }
+    @MainActor func testKitchenUsesCapturedSurfacesAndKeepsFurnitureInFront() throws {
+        let vertices:[SCNVector3]=[SCNVector3(-2,0,-1),SCNVector3(0.5,0,-1),SCNVector3(-2,0,1),SCNVector3(-2,0,-1),SCNVector3(-2,2,-1),SCNVector3(-2,0,1),SCNVector3(-1.5,0.8,0),SCNVector3(-1,0.8,0),SCNVector3(-1.5,0.8,0.3)]
+        let indices=(0..<vertices.count).map{UInt32($0)},labels:[Int32]=[1,2,3]
+        let base=SCNGeometry(sources:[SCNGeometrySource(vertices:vertices)],elements:[SCNGeometryElement(data:indices.withUnsafeBytes{Data($0)},primitiveType:.triangles,primitiveCount:3,bytesPerIndex:4)])
+        let manifest=ScannedRoomManifest(sourceSHA256:"fixture",mesh:"fixture.mesh",texture:"fixture.png",previewIndices:"fixture.indices",facePlanes:"fixture.bin",floorY:0,lower:[-2,0,-1],upper:[1,2,1],planes:[.init(id:1,kind:"floor",normal:[0,1,0],center:[-1,0,0]),.init(id:2,kind:"wall",normal:[1,0,0],center:[-2,1,0]),.init(id:3,kind:"furniture",normal:[0,1,0],center:[-1.3,0.8,0.1])],files:[])
+        let root=try XCTUnwrap(RoomForestScene.kitchen(base:base,manifest:manifest,assignments:labels.withUnsafeBytes{Data($0)},roomTransform:matrix_identity_float4x4,opening:nil))
+        let furniture=try XCTUnwrap(root.childNode(withName:"KitchenOrbital-furniture",recursively:true)?.geometry?.firstMaterial)
+        XCTAssertTrue(furniture.colorBufferWriteMask.isEmpty);XCTAssertTrue(furniture.writesToDepthBuffer)
+        for child in root.childNodes where child.geometry != nil { XCTAssertTrue(RoomForestScene.points(child.geometry!).allSatisfy{$0.x<=(-0.03499)}) }
+        let scene=SCNScene();scene.rootNode.addChildNode(root)
+        let camera=SCNNode();camera.camera=SCNCamera();camera.position=SCNVector3(0,1.6,3);camera.look(at:SCNVector3(-1.3,0.6,0));scene.rootNode.addChildNode(camera)
+        let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil);renderer.scene=scene;renderer.pointOfView=camera;renderer.prepare(scene,shouldAbortBlock:nil)
+        let image=renderer.snapshot(atTime:1,with:CGSize(width:800,height:600),antialiasingMode:.multisampling4X)
+        let evidence=XCTAttachment(image:image);evidence.name="JARVIS45_KITCHEN_CAPTURED_SURFACES";evidence.lifetime = .keepAlways;add(evidence)
+    }
+    @MainActor func testQuaterniusMechPreservesItsOriginalPaletteTexture() throws {
+        let spec=try XCTUnwrap(SpatialAssets.specifications.first{$0["id"] as? String=="animated_q_mech_pack_george"})
+        let part=try XCTUnwrap((spec["parts"] as? [[String:Any]])?.first),name=try XCTUnwrap(part["Color"] as? String)
+        let image=try XCTUnwrap(SpatialAssets.image(name));XCTAssertGreaterThan(image.size.width,32)
+        let node=try SpatialAssets.partNode(part,mesh:try XCTUnwrap(part["mesh"] as? String))
+        XCTAssertTrue(node.geometry?.firstMaterial?.diffuse.contents is UIImage)
+    }
     @MainActor func testWindowRenderTexturePreservesTopBottomAndLeftRight() async throws {
         let device=try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let portal=try XCTUnwrap(SpatialPortalRenderer(device:device,size:CGSize(width:256,height:256)))

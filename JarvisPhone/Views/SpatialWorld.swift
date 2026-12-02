@@ -86,7 +86,7 @@ enum SpatialTheme: String, CaseIterable {
             sources.append(SCNGeometrySource(data:colors,semantic:.color,vectorCount:count,usesFloatComponents:true,componentsPerVector:4,bytesPerComponent:4,dataOffset:0,dataStride:16))
         }
         let geometry=SCNGeometry(sources:sources,elements:[SCNGeometryElement(data:indices,primitiveType:.triangles,primitiveCount:faces,bytesPerIndex:4)])
-        let mat=SCNMaterial(); mat.lightingModel = .physicallyBased; mat.isDoubleSided=spec["doubleSided"] as? Bool ?? false
+        let mat=SCNMaterial(); mat.lightingModel = spec["unlit"] as? Bool == true ? .constant : .physicallyBased; mat.isDoubleSided=spec["doubleSided"] as? Bool ?? false
         mat.metalness.contents=spec["metalness"] as? Double ?? 0
         mat.roughness.contents=spec["roughness"] as? Double ?? 1
         for (property,key) in [(mat.diffuse,"Color"),(mat.normal,"NormalGL"),(mat.roughness,"Roughness"),(mat.emission,"Emission")] {
