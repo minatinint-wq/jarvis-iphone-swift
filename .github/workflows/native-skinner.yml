@@ -5,6 +5,9 @@ on:
       window_only:
         type: boolean
         default: false
+      window_runner:
+        type: string
+        default: macos-15
   push:
     branches: ['probe/native-skinner-*']
 permissions:
@@ -34,7 +37,7 @@ jobs:
           path: /tmp/rig-previews
   window:
     if: ${{ inputs.window_only }}
-    runs-on: macos-15
+    runs-on: ${{ inputs.window_runner || 'macos-15' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
