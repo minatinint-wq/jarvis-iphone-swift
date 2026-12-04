@@ -118,6 +118,7 @@ enum StudioInstrument: String, CaseIterable, Identifiable {
 
 @MainActor final class InstrumentPlayer: ObservableObject {
     @Published var error: String?
+    var sharesVoiceSession=false
     private let engine = AVAudioEngine()
     private let sampler = AVAudioUnitSampler()
     private let session = AVAudioSession.sharedInstance()
@@ -134,7 +135,7 @@ enum StudioInstrument: String, CaseIterable, Identifiable {
     @discardableResult func configure(_ instrument: StudioInstrument) -> Bool {
         silence()
         do {
-            if !ownsSession {
+            if !ownsSession && !sharesVoiceSession {
                 try session.setCategory(.playback, mode: .default, options: .mixWithOthers)
                 try session.setActive(true)
                 ownsSession = true

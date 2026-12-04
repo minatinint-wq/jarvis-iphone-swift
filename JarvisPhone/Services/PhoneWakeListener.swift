@@ -60,6 +60,9 @@ private final class WakeAudioInput: @unchecked Sendable {
     var onMute: (() -> Void)?
     var isOutputEcho: ((String) -> Bool)?
     var isSpatialCallEnabled:(()->Bool)?
+    var isSpatialCommand:((String)->Bool)?
+    var onRecovery:((String)->Void)?
+    private var continuousRequested=false
     private var generation = UUID()
     private var waiting = false
     private var pendingText = ""
@@ -122,7 +125,10 @@ private final class WakeAudioInput: @unchecked Sendable {
             try engine.start()
             paused = false
             rapidFailures = 0
+            window.setContinuous(continuousRequested,at:now)
+            waiting=continuousRequested;needsNewPhrase=waiting
             listen()
+            onWindowChanged?(conversationOpen)
         } catch { stop(); throw error }
     }
 
@@ -140,20 +146,32 @@ private final class WakeAudioInput: @unchecked Sendable {
         listen() // During output only the local interruption command is accepted.
     }
 
+    /// The unified camera owns the listening lifetime, not individual Speech
+    /// requests or whichever lens is currently visible on top of the camera.
+    func setSpatialListening(_ value:Bool) {
+        guard value != continuousRequested else { return }
+        continuousRequested=value;idleTimer?.cancel()
+        window.setContinuous(value,at:now)
+        pendingText="";greetIfSilent=false;waiting=value;needsNewPhrase=value
+        guard running,!paused else { return }
+        listen();onWindowChanged?(value)
+    }
+
     func stop(releaseSession: Bool = true) {
         idleTimer?.cancel()
+        continuousRequested=false
         window = WakeConversationWindow()
         clearRecognition()
-        guard let engine else { return }
-        engine.stop()
-        engine.inputNode.removeTap(onBus: 0)
+        let previousEngine=engine
+        previousEngine?.stop()
+        previousEngine?.inputNode.removeTap(onBus: 0)
         self.engine = nil
         paused = false
         waiting = false
         needsNewPhrase = false
         greetIfSilent = false
         pendingText = ""
-        if releaseSession { try? session.setActive(false, options: .notifyOthersOnDeactivation) }
+        if releaseSession,previousEngine != nil { try? session.setActive(false, options: .notifyOthersOnDeactivation) }
     }
 
     private func clearRecognition() {
@@ -206,6 +224,7 @@ private final class WakeAudioInput: @unchecked Sendable {
 
     private func armIdleTimer() {
         idleTimer?.cancel()
+        guard !window.continuous else { return }
         guard case let .listening(until) = window.phase else { return }
         idleTimer = Task { [weak self] in
             let remaining = max(0, until - ProcessInfo.processInfo.systemUptime)
@@ -228,12 +247,14 @@ private final class WakeAudioInput: @unchecked Sendable {
 
     func endConversation() {
         idleTimer?.cancel(); window = WakeConversationWindow()
-        waiting = false; needsNewPhrase = false; greetIfSilent = false; pendingText = ""
+        window.setContinuous(continuousRequested,at:now)
+        waiting=continuousRequested;needsNewPhrase=continuousRequested;greetIfSilent=false;pendingText=""
         if running && !paused { listen() }
-        onWindowChanged?(false)
+        onWindowChanged?(conversationOpen)
     }
 
     func standbyAfterMute() {
+        continuousRequested=false
         paused = false
         endConversation() // Also discards the previous recognition request and its timers.
     }
@@ -244,6 +265,18 @@ private final class WakeAudioInput: @unchecked Sendable {
             rapidFailures = now.timeIntervalSince(lastFailure) < 3 ? rapidFailures + 1 : 1
             lastFailure = now
             if rapidFailures >= 4 {
+                if continuousRequested,SFSpeechRecognizer.authorizationStatus() == .authorized {
+                    // A busy local recognizer is recoverable. Keep the camera's
+                    // listening intent and retry with a bounded rate, not a hot loop.
+                    clearRecognition();let id=generation
+                    onRecovery?("Reconectando a escuta local; a câmera continua aberta.")
+                    rotation=Task { [weak self] in
+                        try? await Task.sleep(for:.seconds(3))
+                        guard !Task.isCancelled,let self,self.generation==id,self.continuousRequested else { return }
+                        self.rapidFailures=0;self.listen()
+                    }
+                    return
+                }
                 stop()
                 onFailure?("A escuta local foi interrompida. Ative Oi Jarvis novamente.")
                 return
@@ -287,15 +320,22 @@ private final class WakeAudioInput: @unchecked Sendable {
             waiting=true;needsNewPhrase=true;greetIfSilent=false;lastPartial=now
             window.listen(at:now);armIdleTimer();onWindowChanged?(true)
         }
-        let wake = text.range(of: #"\b(?:oi|ei)[\s,.!?:–—-]+(?:jarvis|jarves|jarvbis)\b"#,
-                              options: [.regularExpression, .caseInsensitive, .diacriticInsensitive, .backwards])
+        let body=PhoneVoiceControl.wakeBody(text) ?? PhoneVoiceControl.wakeBody(latestPhrase)
+        let spatialText=isSpatialCommand?(text)==true ? text : latestPhrase
+        if continuousRequested,body==nil,
+           !WakeSpeechGate.accepts(spatial:true,muted:false,addressed:false,knownCommand:isSpatialCommand?(spatialText)==true,echo:isOutputEcho?(spatialText)==true) {
+            pendingText="";deadline?.cancel();greetIfSilent=false
+            return
+        }
         var next: String
-        if let wake {
-            next = String(text[wake.upperBound...])
-            if !waiting { waiting = true; greetIfSilent = true; lastPartial = now; window.listen(at: now); armIdleTimer(); onPrompt?(); scheduleCommand(after: 1.25) }
+        if let body {
+            next = body
+            if !waiting || (continuousRequested && pendingText.isEmpty) {
+                waiting=true;greetIfSilent=true;lastPartial=now;window.listen(at:now);armIdleTimer();onPrompt?();scheduleCommand(after:1.25)
+            }
             needsNewPhrase = false
-        } else if waiting && needsNewPhrase {
-            next = text
+        } else if waiting && (needsNewPhrase || continuousRequested) {
+            next = continuousRequested ? spatialText : text
         } else { return }
         next = next.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
         guard !next.isEmpty else { return }
@@ -322,8 +362,8 @@ private final class WakeAudioInput: @unchecked Sendable {
                     self.onCommand?("Oi Jarvis")
                     return
                 }
-                self.waiting = false
-                self.needsNewPhrase = false
+                self.waiting = self.continuousRequested
+                self.needsNewPhrase = self.continuousRequested
                 self.listen()
             } else {
                 let wait = WakeConversationWindow.endpointDelay(at: self.now, partial: self.lastPartial, voice: self.input.latestActivity())

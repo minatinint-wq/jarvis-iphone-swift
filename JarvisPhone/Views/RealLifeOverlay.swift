@@ -1,0 +1,227 @@
+import SwiftUI
+import Translation
+import UniformTypeIdentifiers
+
+@MainActor struct RealLifeOverlay:View {
+    @ObservedObject var engine:RealLifeEngine
+    @ObservedObject var assistant:RemoteAssistant
+    var headset:Bool
+    var clean:Bool
+    @State private var showModes=false
+    @State private var importNotes=false
+    @State private var selectedText:RealLifeText?
+    var body:some View {
+        ZStack {
+            if headset {
+                HStack(spacing:4) { ForEach(0..<2,id:\.self) { _ in content.padding(10).clipped() } }.allowsHitTesting(false)
+            } else { content }
+            if !headset && !clean {
+                VStack {
+                    Spacer()
+                    controls
+                    if showModes {
+                        ScrollView(.horizontal,showsIndicators:false) {
+                            HStack(spacing:8) {
+                                ForEach(RealLifeMode.allCases) { mode in
+                                    Button { assistant.realLifeMode=mode } label: {
+                                        Label(mode.title,systemImage:mode.symbol).font(.caption.weight(.semibold)).padding(10)
+                                            .background(mode == engine.mode ? Color.cyan.opacity(0.25) : .black.opacity(0.8),in:Capsule())
+                                    }.accessibilityLabel("Modo "+mode.title)
+                                }
+                            }
+                        }
+                    }
+                    HStack(spacing:8) {
+                        Button { showModes.toggle() } label: { Label(engine.mode.title,systemImage:engine.mode.symbol).padding(10) }
+                        Button { engine.togglePause() } label: { Image(systemName:engine.paused ? "play.fill" : "pause.fill").padding(10) }.accessibilityLabel("Pausar ou retomar análise")
+                        Button { engine.captureProtectedPhoto() } label: { Image(systemName:"camera").padding(10) }.accessibilityLabel("Captura com fundo borrado").disabled(engine.exporting)
+                        Spacer()
+                        Image(systemName:assistant.realLifeListening ? "mic.fill" : "mic.slash").foregroundStyle(assistant.realLifeListening ? .cyan : .orange)
+                            .accessibilityLabel(assistant.realLifeListening ? "Escuta ativa" : "Escuta pausada ou não autorizada")
+                        Text("Análise \(Int(engine.latencyMS)) ms").font(.caption2.monospacedDigit()).padding(7)
+                    }.background(.black.opacity(0.80),in:Capsule())
+                }.padding(12)
+            }
+            if #available(iOS 18.0, *) { RealLifeTranslationTask(engine:engine).allowsHitTesting(false) }
+        }.foregroundStyle(.white)
+        .fileImporter(isPresented:$importNotes,allowedContentTypes:[.json]) { result in
+            do {
+                let url=try result.get(),access=url.startAccessingSecurityScopedResource();defer { if access { url.stopAccessingSecurityScopedResource() } }
+                try engine.importMusicMap(Data(contentsOf:url,options:.mappedIfSafe))
+            } catch { engine.showStatus("Mapa de notas inválido. Use JSON com notes, pinchOn e pinchOff.") }
+        }
+        .sheet(item:$engine.selectedCar) { car in details(car) }
+        .sheet(item:$selectedText) { line in
+            VStack(alignment:.leading,spacing:18) { Text("Texto reconhecido").font(.title2);Text(line.text);Divider();Text(engine.translated[line.text] ?? "A tradução ainda não está pronta.") }.padding().presentationDetents([.medium,.large])
+        }
+        .sheet(isPresented:Binding(get:{engine.exportedFile != nil},set:{if !$0 {engine.exportedFile=nil}})) {
+            if let url=engine.exportedFile { RealLifeShare(items:[url]) }
+        }
+    }
+    private var content:some View {
+        GeometryReader { bounds in
+            ZStack(alignment:.topLeading) {
+                if [.vision,.cars].contains(engine.mode) {
+                    ForEach(engine.detections.filter{engine.mode != .cars || $0.isVehicle}) { detection in
+                        detectionBox(detection,size:bounds.size)
+                    }
+                }
+                if engine.mode == .translate {
+                    ForEach(engine.text) { line in
+                        Button { selectedText=line } label: {
+                            Text(engine.translated[line.text] ?? line.text).font(.system(size:12,weight:.semibold)).lineLimit(3)
+                                .padding(5).background(.black.opacity(0.80),in:RoundedRectangle(cornerRadius:5))
+                        }.frame(width:max(64,line.box.width*bounds.size.width),alignment:.leading)
+                            .position(x:line.box.midX*bounds.size.width,y:line.box.midY*bounds.size.height)
+                    }
+                }
+                if engine.mode == .sketch { drawing(size:bounds.size).allowsHitTesting(false) }
+                if engine.mode == .strings { strings(size:bounds.size).allowsHitTesting(false) }
+                if engine.mode == .libras {
+                    VStack(alignment:.leading,spacing:6) {
+                        Text(engine.sign?.label ?? "Não confirmei a letra").font(.largeTitle.weight(.semibold)).foregroundStyle(.cyan)
+                        Text("Datilologia local · 15 letras estáticas").font(.caption)
+                        if let result=engine.sign { Text(result.supported.joined(separator:" ")).font(.caption2.monospaced()).foregroundStyle(.secondary) }
+                    }.padding(12).background(.black.opacity(0.75),in:RoundedRectangle(cornerRadius:14)).padding(.top,86).padding(.leading,12)
+                    if !engine.signingText.isEmpty {
+                        VStack {
+                            Spacer()
+                            HStack {
+                                Spacer()
+                                RealLifeSigningAvatar(text:String(engine.signingText.prefix(240)))
+                                    .frame(width:min(260,bounds.size.width*0.7),height:min(245,bounds.size.height*0.45))
+                                    .padding(9).background(.black.opacity(0.86),in:RoundedRectangle(cornerRadius:14))
+                            }
+                        }.padding(.trailing,12).padding(.bottom,headset || clean ? 40 : 155)
+                    }
+                }
+                if engine.mode != .vision {
+                    VStack { Spacer();Text(engine.status).font(.caption).padding(9).background(.black.opacity(0.75),in:RoundedRectangle(cornerRadius:10)).padding(.bottom,clean || headset ? 10 : 110) }.frame(maxWidth:.infinity)
+                }
+            }
+        }
+    }
+    private func detectionBox(_ row:RealLifeDetection,size:CGSize)->some View {
+        let rect=CGRect(x:row.box.minX*size.width,y:row.box.minY*size.height,width:row.box.width*size.width,height:row.box.height*size.height)
+        return Button { if row.isVehicle { engine.selectedCar=row } } label: {
+            ZStack(alignment:.topLeading) {
+                RoundedRectangle(cornerRadius:8).stroke(row.isVehicle ? Color.cyan : .white.opacity(0.6),lineWidth:1.5)
+                VStack(alignment:.leading,spacing:2) {
+                    Text(row.title+" · "+String(Int(row.confidence*100))+"%").font(.caption.weight(.semibold))
+                    if engine.mode == .cars {
+                        Text([row.color ?? "cor não identificada",row.type ?? "tipo não identificado"].joined(separator:" · ")).font(.caption2)
+                        Text(row.plate ?? "lendo placa…").font(.caption.monospaced())
+                    }
+                }.padding(5).background(.black.opacity(0.78),in:RoundedRectangle(cornerRadius:6))
+            }
+        }.frame(width:rect.width,height:rect.height).position(x:rect.midX,y:rect.midY)
+            .allowsHitTesting(engine.mode == .cars)
+    }
+    private func drawing(size:CGSize)->some View {
+        Canvas { context,_ in
+            for stroke in engine.drawing.strokes {
+                guard let first=stroke.points.first else { continue }
+                var path=Path();path.move(to:CGPoint(x:first.x*size.width,y:first.y*size.height))
+                for point in stroke.points.dropFirst() { path.addLine(to:CGPoint(x:point.x*size.width,y:point.y*size.height)) }
+                context.stroke(path,with:.color(.cyan),style:StrokeStyle(lineWidth:stroke.width,lineCap:.round,lineJoin:.round))
+            }
+        }
+    }
+    private func strings(size:CGSize)->some View {
+        TimelineView(.animation(minimumInterval:1.0/30)) { timeline in
+            Canvas { context,_ in
+                let notes=engine.musicNotes
+                for (i,note) in notes.enumerated() {
+                    let y=(CGFloat(i)+0.5)/CGFloat(notes.count)*size.height
+                    var line=Path();line.move(to:CGPoint(x:size.width*0.12,y:y));line.addLine(to:CGPoint(x:size.width*0.88,y:y))
+                    context.stroke(line,with:.color(.cyan.opacity(0.30)),lineWidth:1)
+                    context.draw(Text(RealLifeMusicGesture.name(note)).font(.caption.monospaced()).foregroundColor(.cyan),at:CGPoint(x:size.width*0.08,y:y))
+                }
+                if let point=engine.notePoint,let note=engine.note {
+                    let p=CGPoint(x:point.x*size.width,y:point.y*size.height),age=ProcessInfo.processInfo.systemUptime-engine.noteTime
+                    context.draw(Text(note).font(.title2.weight(.bold)).foregroundColor(.white),at:CGPoint(x:p.x,y:p.y-32))
+                    if age<0.75 {
+                        for i in 0..<12 {
+                            let angle=Double(i)*Double.pi/6,radius=age*90
+                            let r=CGRect(x:p.x+cos(angle)*radius-2,y:p.y+sin(angle)*radius-2,width:4,height:4)
+                            context.fill(Path(ellipseIn:r),with:.color(.cyan.opacity(max(0,1-age/0.75))))
+                        }
+                    }
+                }
+            }
+        }
+    }
+    @ViewBuilder private var controls:some View {
+        switch engine.mode {
+        case .strings:
+            HStack {
+                Picker("Instrumento",selection:$engine.instrument) { ForEach(StudioInstrument.allCases) { Text($0.rawValue).tag($0) } }.tint(.cyan)
+                Menu("Notas") {
+                    Button("Importar mapa JSON") { importNotes=true }
+                    if let file=Bundle.main.url(forResource:"RealLifeMusicMap",withExtension:"json") { ShareLink("Salvar exemplo",item:file) }
+                }
+            }.font(.caption).padding(8).background(.black.opacity(0.8),in:Capsule())
+        case .sketch:
+            HStack { Button("Desfazer") { engine.undoDrawing() };Button("Limpar") { engine.clearDrawing() };Slider(value:Binding(get:{Double(engine.drawing.width)},set:{engine.setBrush(color:engine.drawing.color,width:CGFloat($0))}),in:1...16) }.padding(8).background(.black.opacity(0.8),in:Capsule())
+        case .translate:
+            Picker("Traduzir para",selection:$engine.targetLanguage) { Text("Português").tag("pt");Text("Inglês").tag("en");Text("Espanhol").tag("es") }.pickerStyle(.segmented).padding(8).background(.black.opacity(0.8),in:Capsule())
+        case .libras:
+            VStack {
+                TextField("Soletrar com a mão 3D",text:$engine.signingText).textFieldStyle(.roundedBorder).autocorrectionDisabled()
+            }.padding(9).background(.black.opacity(0.85),in:RoundedRectangle(cornerRadius:14)).frame(maxWidth:360)
+        case .camera: Text("Foto protegida · fundo borrado antes de salvar").font(.caption).padding(8).background(.black.opacity(0.8),in:Capsule())
+        default: EmptyView()
+        }
+    }
+    private func details(_ car:RealLifeDetection)->some View {
+        NavigationStack {
+            Form {
+                LabeledContent("Veículo",value:car.title)
+                LabeledContent("Modelo",value:car.model ?? "Não identificado")
+                LabeledContent("Cor estimada",value:car.color ?? "Não identificada")
+                LabeledContent("Tipo",value:car.type ?? "Não identificado")
+                LabeledContent("Placa",value:car.plate ?? "Lendo — são necessários 3 quadros concordantes")
+                LabeledContent("Confiança da detecção",value:"\(Int(car.confidence*100))%")
+                Text("Dados apenas nesta sessão. Sem consulta de dono, histórico ou situação do veículo.").font(.caption)
+                Text("O classificador dos 106 modelos brasileiros ainda não está incluído. Não uso o detector genérico para inventar o modelo.").font(.caption)
+            }.navigationTitle("Carro detectado").toolbar { Button("Fechar") { engine.selectedCar=nil } }
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+@MainActor private struct RealLifeTranslationTask:View {
+    @ObservedObject var engine:RealLifeEngine
+    @State private var configuration:TranslationSession.Configuration?
+    @State private var generation=0
+    var body:some View {
+        Color.clear.frame(width:1,height:1)
+            .onChange(of:engine.text.map(\.text)) { _,_ in prepare() }
+            .onChange(of:engine.targetLanguage) { _,_ in engine.translated=[:];prepare() }
+            .onChange(of:engine.mode) { _,mode in if mode != .translate { generation+=1;configuration=nil } else { prepare() } }
+            .translationTask(configuration) { session in
+                let own=generation,target=engine.targetLanguage
+                let lines=Array(Set(engine.text.map(\.text))).sorted().prefix(16)
+                guard engine.mode == .translate,!lines.isEmpty else { return }
+                do {
+                    let requests=lines.map{TranslationSession.Request(sourceText:$0,clientIdentifier:$0)}
+                    let result=try await session.translations(from:requests)
+                    guard own==generation,engine.mode == .translate,target==engine.targetLanguage else { return }
+                    for row in result { if let key=row.clientIdentifier { engine.translated[key]=row.targetText } }
+                    if engine.translated.count>100 { engine.translated=engine.translated.filter{lines.contains($0.key)} }
+                } catch { if own==generation { engine.showStatus("A tradução precisa dos idiomas da Apple baixados. Confira a conexão para preparar os idiomas; depois funciona localmente.") } }
+            }
+    }
+    private func prepare() {
+        guard engine.mode == .translate,!engine.text.isEmpty,engine.text.contains(where:{engine.translated[$0.text]==nil}) else { return }
+        generation+=1
+        let wanted=TranslationSession.Configuration(source:nil,target:Locale.Language(identifier:engine.targetLanguage))
+        if configuration == nil { configuration=wanted } else { configuration?.invalidate() }
+    }
+}
+
+private struct RealLifeShare:UIViewControllerRepresentable {
+    var items:[Any]
+    func makeUIViewController(context:Context)->UIActivityViewController { UIActivityViewController(activityItems:items,applicationActivities:nil) }
+    func updateUIViewController(_ controller:UIActivityViewController,context:Context) { }
+}

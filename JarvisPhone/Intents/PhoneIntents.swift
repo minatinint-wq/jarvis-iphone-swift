@@ -29,6 +29,7 @@ struct JarvisAnnounceNotification: AppIntent {
 }
 
 enum PhoneActionParameter: String, AppEnum {
+    case realLife="modo_vida_real",scanner="scanner_carros"
     case wallet = "carteira"
     case wifiOn = "wifi_ligar"
     case wifiOff = "wifi_desligar"
@@ -49,6 +50,7 @@ enum PhoneActionParameter: String, AppEnum {
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Ação do iPhone"
     static var caseDisplayRepresentations: [PhoneActionParameter: DisplayRepresentation] = [
+        .realLife:"Vida Real",.scanner:"Scanner de Carros",
         .wallet: "Abrir Wallet",
         .wifiOn: "Ligar Wi-Fi",
         .wifiOff: "Desligar Wi-Fi",

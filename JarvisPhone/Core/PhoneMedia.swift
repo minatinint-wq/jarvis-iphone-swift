@@ -11,18 +11,45 @@ enum PhoneVoiceControl {
         let phrase = words(text)
         return phrase.range(of: #"^(oi )?(jarvis|jarves|jarvbis) (muta|mute|se muta|silencie|fique em silencio)( por favor)?$"#, options:.regularExpression) != nil
     }
+    /// Only a leading address wakes the assistant. Mentioning Jarvis in a sentence
+    /// or a song must not open a new conversation.
+    static func wakeBody(_ text:String)->String? {
+        let phrase=words(text)
+        guard let prefix=phrase.range(of:#"^(?:(?:oi|ei) )?(?:jarvis|jarves|jarvbis)(?: |$)"#,options:.regularExpression) else { return nil }
+        return String(phrase[prefix.upperBound...])
+    }
+}
+
+enum WakeSpeechGate {
+    static func continuousListeningRequested(studioActive:Bool,foreground:Bool,muted:Bool,enabled:Bool,authorized:Bool,interrupted:Bool)->Bool {
+        studioActive && foreground && !muted && enabled && authorized && !interrupted
+    }
+    /// Open AR accepts recognized tool commands, not arbitrary conversations in
+    /// the room. Addressed speech still follows the normal assistant route.
+    static func accepts(spatial:Bool,muted:Bool,addressed:Bool,knownCommand:Bool,echo:Bool)->Bool {
+        guard !echo else { return false }
+        if muted { return addressed }
+        return addressed || (spatial && knownCommand)
+    }
 }
 
 // Monotonic time. A turn owns the microphone window; rotating a Speech request does not.
 struct WakeConversationWindow {
     enum Phase: Equatable { case standby, listening(until: TimeInterval), answering }
     private(set) var phase = Phase.standby
+    private(set) var continuous=false
     static let silence: TimeInterval = 60
     // A late recognition update or background noise cannot hold a turn indefinitely.
     static func endpointDelay(at now: TimeInterval, partial: TimeInterval, voice: TimeInterval) -> TimeInterval {
         max(0, min(partial + 4, max(partial + 0.9, voice + 0.75)) - now)
     }
-    mutating func listen(at now: TimeInterval) { phase = .listening(until: now + Self.silence) }
+    mutating func listen(at now: TimeInterval) { phase = .listening(until: continuous ? .infinity : now + Self.silence) }
+    mutating func setContinuous(_ value:Bool,at now:TimeInterval) {
+        guard value != continuous else { return }
+        continuous=value
+        if value { if phase != .answering { listen(at:now) } }
+        else { phase = .standby }
+    }
     mutating func expire(at now: TimeInterval) {
         if case let .listening(until) = phase, now >= until { phase = .standby }
     }

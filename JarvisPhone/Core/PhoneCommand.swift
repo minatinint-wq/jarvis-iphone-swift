@@ -1,6 +1,7 @@
 import Foundation
 
 enum PhoneAction: String, CaseIterable, Codable, Identifiable {
+    case realLife="modo_vida_real",scanner="scanner_carros"
     case wallet = "carteira", wifiOn = "wifi_ligar", wifiOff = "wifi_desligar"
     case bluetoothOn = "bluetooth_ligar", bluetoothOff = "bluetooth_desligar"
     case cellularOn = "dados_ligar", cellularOff = "dados_desligar"
@@ -18,6 +19,8 @@ enum PhoneAction: String, CaseIterable, Codable, Identifiable {
 
     var title: String {
         switch self {
+        case .realLife:return "Vida Real"
+        case .scanner:return "Scanner de Carros"
         case .wallet: return "Abrir Wallet"
         case .wifiOn: return "Ligar Wi-Fi"
         case .wifiOff: return "Desligar Wi-Fi"
@@ -53,6 +56,8 @@ enum PhoneAction: String, CaseIterable, Codable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .realLife:return "viewfinder"
+        case .scanner:return "car.side"
         case .wallet: return "wallet.pass"
         case .wifiOn: return "wifi"
         case .wifiOff: return "wifi.slash"

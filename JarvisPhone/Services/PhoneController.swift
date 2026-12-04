@@ -15,6 +15,7 @@ final class PhoneController: ObservableObject {
     static let shared = PhoneController()
 
     @Published var sheet: PhoneSheet?
+    @Published var requestedRealLife:RealLifeMode?
     @Published var message = "Seu iPhone, sob comando."
     @Published var isError = false
     @Published private(set) var isBusy = false
@@ -69,6 +70,10 @@ final class PhoneController: ObservableObject {
 
     func perform(_ command: PhoneCommand) async throws -> String {
         switch command.action {
+        case .realLife,.scanner:
+            guard UIApplication.shared.applicationState == .active else { throw PhoneCommandError.unavailable("Desbloqueie o iPhone e abra o Jarvis para usar a câmera Vida Real.") }
+            requestedRealLife=command.action == .scanner ? .cars : .vision
+            return "Abrindo Vida Real no iPhone."
         case .torchOn, .torchOff:
             let enabled = command.action == .torchOn
             try await setTorch(enabled)

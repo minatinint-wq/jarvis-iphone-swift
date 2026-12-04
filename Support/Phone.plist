@@ -36,7 +36,7 @@
 	<key>NSContactsUsageDescription</key>
 	<string>O Jarvis encontra o telefone do contato que você pedir para ligar ou enviar SMS.</string>
 	<key>CFBundleVersion</key>
-	<string>46</string>
+	<string>47</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSApplicationQueriesSchemes</key>
@@ -46,7 +46,7 @@
 		<string>shortcuts</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Tirar uma foto para análise pela NVIDIA no seu Jarvis, capturar uma foto ou usar a lanterna.</string>
+	<string>Usar a câmera no Vida Real para AR, gestos, Libras, desenho e leitura local de textos e veículos. Outras análises só enviam imagens quando você as solicita explicitamente.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Usar sua localização para consultar o tempo, abrir o Mapas e ajudar a selecionar mapas de realidade aumentada próximos.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

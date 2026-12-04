@@ -1,0 +1,17 @@
+VIDA REAL — MODELOS LOCAIS
+
+Detector: YOLOv3 Tiny Int8 LUT, distribuído no catálogo Core ML da Apple.
+Origem: https://developer.apple.com/machine-learning/models/
+Arquivo: https://ml-assets.apple.com/coreml/models/Image/ObjectDetection/YOLOv3Tiny/YOLOv3TinyInt8LUT.mlmodel
+SHA-256: cde8af2528d6eca1d1580fdd0f0147cb6613d40ba962656b5f683c65f571870e
+Tamanho original: 8.913.366 bytes. Classes COCO genéricas; não identifica modelos brasileiros de carro.
+Arquitetura original: https://github.com/pjreddie/darknet (Darknet, domínio público).
+
+Datilologia: RealLifeLibrasModel.json contém a origem, licença MIT e limites do modelo de 15 letras estáticas, treinado com amostras públicas UNIVALI.
+Não interpreta Libras completa; as poses do avatar são amostras aprendidas para soletração, não tradução gramatical.
+
+Mangaba Carros BR: https://huggingface.co/mangaba-ai/Mangaba-Carros-BR
+Não incluído neste detector. Cabeça MIT de 106 classes, mas requer backbone CLIP ViT-L/14-336.
+Os resultados publicados pelos autores não são validação deste aplicativo.
+
+As imagens de câmera, placas e sinais do usuário não fazem parte dos modelos, não são usadas no treinamento e não são enviadas por este pipeline.

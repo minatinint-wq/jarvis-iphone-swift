@@ -586,3 +586,11 @@ resources:
 - JarvisPhone/Resources/Spatial_animated_q_mech_pack_george_rig.json
 
 - JarvisPhone/Resources/Spatial_animated_q_mech_pack_george_0_Color.texture
+
+- JarvisPhone/Resources/RealLifeMusicMap.json
+
+- JarvisPhone/Resources/RealLifeLibrasModel.json
+
+- JarvisPhone/Resources/CREDITOS_VIDA_REAL.txt
+
+- JarvisPhone/Resources/YOLOv3TinyInt8LUT.mlmodel

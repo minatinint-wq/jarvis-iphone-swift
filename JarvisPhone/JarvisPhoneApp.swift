@@ -75,8 +75,20 @@ import SwiftUI
                 WakeFace(model:remote).overlay { ArtworkOverlay(model: remote) }
             }
             .onAppear{if scenePhase == .active {remote.foreground(true)}}
+            .onChange(of:controller.requestedRealLife) { _,mode in
+                guard let mode else { return };controller.requestedRealLife=nil;controller.sheet=nil;settingsPresented=false
+                Task { @MainActor in
+                    try? await Task.sleep(for:.milliseconds(250))
+                    if !remote.openRealLife(mode:mode) { controller.report("Abra o Jarvis com a tela desbloqueada para iniciar Vida Real.",error:true) }
+                }
+            }
             .onOpenURL{url in
-                if url.scheme == "jarvisiphone",url.host == "biblioteca" { settingsPresented=false;Task { await remote.openSpatialLibrary(url) } }
+                if url.scheme == "jarvisiphone",url.host == "vida-real" {
+                    let mode=URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems?.first(where:{$0.name=="modo"})?.value ?? "vision"
+                    if let selection=RealLifeMode(rawValue:mode) { controller.requestedRealLife=selection }
+                    else { controller.report("Modo Vida Real desconhecido.",error:true) }
+                }
+                else if url.scheme == "jarvisiphone",url.host == "biblioteca" { settingsPresented=false;Task { await remote.openSpatialLibrary(url) } }
                 else if url.scheme == "jarvisiphone", url.host == "shortcut-receipt" {_ = controller.acceptShortcutReceipt(url)}
                 else if url.scheme == "jarvisiphone", url.host == "automacoes" {settingsPresented=true;controller.sheet = .setup}
                 else if url.scheme?.lowercased()=="jarvisiphone",url.host?.lowercased()=="rosto" {settingsPresented=false;remote.showingFace=true}

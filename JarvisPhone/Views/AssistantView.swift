@@ -373,21 +373,7 @@ private enum VoiceState {
         VStack(alignment: .leading, spacing: 10) {
             sectionTitle("Ferramentas")
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 9) {
-                if model.paired {
-                    tool(model.liveVision ? "Parar visão" : "Visão ao vivo", symbol: "eye", color: ConsoleColor.cyan, enabled: model.cameraAvailable) {
-                        if model.liveVision { model.stopVision() } else { Task { await model.describeView(continuous: true) } }
-                    }
-                    tool("Câmera", symbol: "camera.viewfinder", color: ConsoleColor.cyan, enabled: model.cameraAvailable) {
-                        Task { await openCamera() }
-                    }
-                }
-                tool(model.ready ? "Desenho no ar" : "Desenho na tela", symbol: "pencil.tip", color: ConsoleColor.gold, requiresPC: false) { model.openStudio("sketch") }
-                tool("Traduzir pela câmera", symbol: "character.viewfinder", color: ConsoleColor.cyan, requiresPC: false) { model.openStudio("translate") }
-                tool("Cordas no ar", symbol: "pianokeys", color: ConsoleColor.gold, requiresPC: false) { model.openStudio("music") }
-                tool("Cenário 3D", symbol: "viewfinder", color: ConsoleColor.cyan, requiresPC: false) { model.openStudio("wallAR") }
-                if model.paired {
-                    tool("Libras", symbol: "hand.raised.fingers.spread", color: ConsoleColor.cyan) { model.openStudio("libras") }
-                }
+                tool("Vida Real", symbol:"viewfinder",color:ConsoleColor.cyan,requiresPC:false) { model.openRealLife() }
             }
         }
     }

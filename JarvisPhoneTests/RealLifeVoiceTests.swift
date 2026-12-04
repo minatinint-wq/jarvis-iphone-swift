@@ -1,0 +1,82 @@
+import XCTest
+@testable import JarvisPhone
+
+final class RealLifeVoiceTests:XCTestCase {
+    func testSpatialWindowDoesNotExpireAfterSilenceOrLongReplies() {
+        var window=WakeConversationWindow()
+        window.setContinuous(true,at:0)
+        for time:Double in [61,600,3600,86_400] {
+            window.expire(at:time)
+            XCTAssertEqual(window.phase,.listening(until:.infinity))
+            window.pause(at:time);XCTAssertEqual(window.phase,.answering)
+            window.resume(at:time+120)
+            XCTAssertEqual(window.phase,.listening(until:.infinity))
+        }
+    }
+
+    func testLeavingSpatialModeRestoresWakeOnlyAndNormalFollowUpTimeout() {
+        var window=WakeConversationWindow()
+        window.setContinuous(true,at:0)
+        window.setContinuous(false,at:600)
+        XCTAssertEqual(window.phase,.standby)
+        window.resume(at:601);XCTAssertEqual(window.phase,.standby,"Leaving AR must not keep an unaddressed conversation open")
+        window.listen(at:700)
+        window.expire(at:759.9);XCTAssertEqual(window.phase,.listening(until:760))
+        window.expire(at:760);XCTAssertEqual(window.phase,.standby)
+    }
+
+    @MainActor func testMuteClosesPinnedWindowWithoutStartingMicrophone() {
+        let listener=PhoneWakeListener()
+        listener.setSpatialListening(true)
+        XCTAssertTrue(listener.conversationOpen);XCTAssertFalse(listener.running)
+        listener.standbyAfterMute()
+        XCTAssertFalse(listener.conversationOpen);XCTAssertFalse(listener.running)
+        listener.endConversation();XCTAssertFalse(listener.conversationOpen)
+        listener.stop()
+    }
+
+    func testContinuousListeningRequiresActiveAuthorizedUnmutedCameraWorkspace() {
+        XCTAssertTrue(WakeSpeechGate.continuousListeningRequested(studioActive:true,foreground:true,muted:false,enabled:true,authorized:true,interrupted:false))
+        XCTAssertFalse(WakeSpeechGate.continuousListeningRequested(studioActive:false,foreground:true,muted:false,enabled:true,authorized:true,interrupted:false))
+        XCTAssertFalse(WakeSpeechGate.continuousListeningRequested(studioActive:true,foreground:false,muted:false,enabled:true,authorized:true,interrupted:false))
+        XCTAssertFalse(WakeSpeechGate.continuousListeningRequested(studioActive:true,foreground:true,muted:true,enabled:true,authorized:true,interrupted:false))
+        XCTAssertFalse(WakeSpeechGate.continuousListeningRequested(studioActive:true,foreground:true,muted:false,enabled:false,authorized:true,interrupted:false))
+        XCTAssertFalse(WakeSpeechGate.continuousListeningRequested(studioActive:true,foreground:true,muted:false,enabled:true,authorized:false,interrupted:false))
+        XCTAssertFalse(WakeSpeechGate.continuousListeningRequested(studioActive:true,foreground:true,muted:false,enabled:true,authorized:true,interrupted:true))
+    }
+
+    func testSpatialCommandsDoNotReactToAmbientSpeechAndMuteStillRequiresWake() {
+        XCTAssertTrue(WakeSpeechGate.accepts(spatial:true,muted:false,addressed:false,knownCommand:true,echo:false))
+        XCTAssertFalse(WakeSpeechGate.accepts(spatial:true,muted:false,addressed:false,knownCommand:false,echo:false))
+        XCTAssertFalse(WakeSpeechGate.accepts(spatial:false,muted:false,addressed:false,knownCommand:true,echo:false))
+        XCTAssertFalse(WakeSpeechGate.accepts(spatial:true,muted:true,addressed:false,knownCommand:true,echo:false))
+        XCTAssertTrue(WakeSpeechGate.accepts(spatial:true,muted:true,addressed:true,knownCommand:false,echo:false))
+        XCTAssertFalse(WakeSpeechGate.accepts(spatial:true,muted:false,addressed:true,knownCommand:true,echo:true))
+    }
+
+    func testJarvisAloneAndAddressedCommandsWakeButMentionsDoNot() {
+        XCTAssertEqual(PhoneVoiceControl.wakeBody("Jarvis"),"")
+        XCTAssertEqual(PhoneVoiceControl.wakeBody("Oi, Járvis, modo Libras!"),"modo libras")
+        XCTAssertEqual(PhoneVoiceControl.wakeBody("Ei Jarves, que horas são?"),"que horas sao")
+        for phrase in ["fale sobre Jarvis","o Jarvis respondeu","coloca a música Jarvis","jarvistas"] {
+            XCTAssertNil(PhoneVoiceControl.wakeBody(phrase),phrase)
+        }
+    }
+
+    @MainActor func testSharedCameraActionsHaveAClosedLocalVocabulary() {
+        XCTAssertEqual(RemoteAssistant.realLifeLocalAction("Jarvis, o que estou vendo?"),"o que estou vendo")
+        XCTAssertEqual(RemoteAssistant.realLifeLocalAction("escaneia esse carro pra mim"),"escanear carro")
+        XCTAssertEqual(RemoteAssistant.realLifeLocalAction("desfazer o último traço"),"desfazer desenho")
+        XCTAssertEqual(RemoteAssistant.realLifeLocalAction("traduz para inglês"),"traduzir para ingles")
+        XCTAssertEqual(RemoteAssistant.realLifeLocalAction("leia esse sinal"),"ler sinal")
+        XCTAssertEqual(RemoteAssistant.realLifeLocalAction("Jarvis, soletra BOM DIA"),"soletrar bom dia")
+        XCTAssertEqual(RemoteAssistant.realLifeLocalAction("soletre lucas"),"soletrar lucas")
+        XCTAssertEqual(RemoteAssistant.realLifeLocalAction("soletrar "+String(repeating:"a",count:200)),"soletrar "+String(repeating:"a",count:80))
+        for phrase in ["não tirar foto","ele falou para gravar vídeo","o que essa pessoa comprou","salve a placa no histórico"] {
+            XCTAssertNil(RemoteAssistant.realLifeLocalAction(phrase),phrase)
+        }
+        XCTAssertTrue(RemoteAssistant.isRealLifeCloseCommand("Jarvis, fechar modo visão"))
+        XCTAssertFalse(RemoteAssistant.isRealLifeCloseCommand("não fechar modo visão"))
+        XCTAssertNil(RemoteAssistant.realLifeLocalAction("não soletrar lucas"))
+    }
+}

@@ -139,6 +139,7 @@ enum WallMeasureMode { case none, outline, opening }
     var onFeedback: ((String) -> Void)?
     var webWindowVisible = false
     var hands:SpatialHands!
+    let realLife=RealLifeEngine()
     var forestGame:RoomForestGame!
     private var gameRequested=false
     private var forestWanted=false
@@ -248,14 +249,22 @@ enum WallMeasureMode { case none, outline, opening }
         panel.onChange = { [weak self] in self?.spatial.markDirty();self?.lastWindow="panel" }
         desktop.onChange = { [weak self] in self?.spatial.markDirty();self?.lastWindow="desktop" }
         hands=SpatialHands(view:view)
+        hands.onLandmarks = { [weak self] hands,time in self?.realLife.landmarks(hands,time:time) }
         hands.onSample = { [weak self] sample in
             guard let self else { return }
+            self.realLife.hand(sample,size:self.view.bounds.size)
             guard self.interactionReady,!self.recoveryBusy else {
                 _=self.fistMenu.update(closed:nil,time:sample?.time ?? ProcessInfo.processInfo.systemUptime)
                 self.portalTrigger.reset();_ = self.portal.hand(nil);_ = self.forestGame.hand(nil)
                 self.palmRecall=SpatialPalmRecall();self.dualScale=SpatialDualPinchScale();self.dualScaleTarget=nil
                 self.panel.hand(nil);_ = self.desktop.hand(nil);self.spatial.hand(nil)
                 self.hands.showProgress(0);return
+            }
+            // A closed hand can be a letter in Libras. Environment gestures do
+            // not compete with the selected lens; an explicitly opened panel still works.
+            if self.realLife.mode != .vision {
+                if self.panel.visible { self.panel.hand(sample);self.hands.showProgress(self.panel.dwellProgress) }
+                return
             }
             let dragging=self.desktop.isDragging || self.panel.isDragging || self.portal.isDragging || self.spatial.isDragging
             if self.palmMenu.update(palmUp:sample.map{$0.palmUp},open:sample?.openPalm == true,curled:sample?.fingersCurled == true,time:sample?.time ?? ProcessInfo.processInfo.systemUptime,dragging:dragging) {
@@ -671,6 +680,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
 
     func stop() {
+        realLife.stop()
         nearFieldOcclusion.stop()
         locationTask?.cancel();locationTask=nil
         frameLink?.invalidate();frameLink=nil
@@ -926,6 +936,7 @@ enum WallMeasureMode { case none, outline, opening }
     func session(_ session: ARSession, didUpdate frame: ARFrame) { receive(frame) }
     private func receive(_ frame: ARFrame) {
         guard foreground, !stopped,!recoveryBusy,!fatal,frameInput.accept(frame.timestamp) else { return }
+        realLife.frame(frame,view:view)
         // Reading existing anchor poses is distinct from scanning surfaces or
         // rebuilding meshes. This also recovers callbacks hidden by a renderer.
         receiveTrackedAnchors(frame.anchors)
@@ -945,7 +956,8 @@ enum WallMeasureMode { case none, outline, opening }
             desktop.open(tracking:true);desktop.resize(desktopResumeScale/0.7)
             notice="Esse mapa antigo não tinha a janela do PC. Ela foi reaberta à sua frente."
         }
-        if coaching.isActive == good { coaching.setActive(!good,animated:true) }
+        if realLife.mode != .vision { if coaching.isActive { coaching.setActive(false,animated:false) } }
+        else if coaching.isActive == good { coaching.setActive(!good,animated:true) }
         if good && !spatial.recovering { recoveryTimer?.cancel();recoveryTimer=nil;localizationTimedOut=false }
         // Extend the visual map once after walking into another area and stopping.
         // This does not restart surface reconstruction or update meshes per frame.
@@ -1226,7 +1238,7 @@ struct WallCameraView: UIViewRepresentable {
                 HStack(spacing:12) {
                     Button { model.studioMode=nil } label: { Image(systemName:"xmark").frame(width:36,height:36) }.accessibilityLabel("Fechar Cenário 3D")
                     VStack(alignment:.leading,spacing:2) {
-                        Text("Cenário 3D").font(.subheadline.weight(.semibold))
+                        Text("Vida Real").font(.subheadline.weight(.semibold))
                         Text(controller.tracking ? "Mapa localizado" : controller.spatial.recovering ? "Recuperando mapa" : "Mapeando")
                             .font(.caption2).foregroundStyle(controller.tracking ? .cyan : .secondary)
                     }
@@ -1248,7 +1260,7 @@ struct WallCameraView: UIViewRepresentable {
                         }
                     } label: { Image(systemName:"ellipsis").frame(width:36,height:36) }.accessibilityLabel("Mais opções do Cenário 3D")
                 }.padding(10).background(.black.opacity(0.72),in:RoundedRectangle(cornerRadius:16))
-                if controller.localizationTimedOut || controller.recoveryBusy {
+                if model.realLifeMode == .vision && (controller.localizationTimedOut || controller.recoveryBusy) {
                     SpatialRecoveryControls(controller:controller)
                 }
                 Spacer()
@@ -1259,9 +1271,9 @@ struct WallCameraView: UIViewRepresentable {
                         Spacer(minLength:0)
                         Button { search="";menuSheet = .directory } label: { Image(systemName:"list.bullet").frame(width:36,height:36) }.accessibilityLabel("Todos os módulos")
                     }.padding(10).background(.black.opacity(0.75),in:RoundedRectangle(cornerRadius:14))
-                } else if toolsExpanded {
+                } else if toolsExpanded && model.realLifeMode == .vision {
                     sceneTools
-                } else {
+                } else if model.realLifeMode == .vision {
                     HStack {
                         Button { toolsExpanded=true } label: {
                             Label("Cenário 3D",systemImage:"slider.horizontal.3").font(.subheadline.weight(.medium)).padding(12)
@@ -1272,6 +1284,7 @@ struct WallCameraView: UIViewRepresentable {
                 }
             }.padding(12)
             }
+            RealLifeOverlay(engine:controller.realLife,assistant:model,headset:controller.headset,clean:immersive)
             if controller.headset && !immersive {
                 VStack {
                     HStack(spacing:24) {
@@ -1319,6 +1332,7 @@ struct WallCameraView: UIViewRepresentable {
                     }
                 }
                 await controller.start()
+                controller.realLife.setMode(model.realLifeMode)
                 consume()
             }
             .sheet(isPresented:$controller.roomSetupPresented) {
@@ -1371,13 +1385,25 @@ struct WallCameraView: UIViewRepresentable {
             }
             .onReceive(controller.panel.$visible) { panelVisible=$0;controller.spatial.panelBlocking=($0 && !immersive) || overlayVisible }
             .onReceive(controller.panel.$immersive) {
-                immersive=$0;controller.hands.setSkeletonVisible(!$0 || controller.roomWall.forestActive || controller.forestGame.enabled)
+                immersive=$0;controller.hands.setSkeletonVisible(!$0 || model.realLifeMode != .vision || controller.roomWall.forestActive || controller.forestGame.enabled)
                 controller.spatial.panelBlocking=(panelVisible && !$0) || overlayVisible
             }
             .onReceive(controller.panel.$status) { panelStatus=$0 }
             .onChange(of:model.spatialPanelResponse) { _,data in if let data { controller.panel.receive(data) } }
             .onChange(of:model.desktopResponse) { _,data in if let data { controller.desktop.receive(data) } }
             .onChange(of:model.message) { _,text in controller.panel.showResult(text) }
+            .onChange(of:model.realLifeMode) { _,mode in
+                controller.hands.reset();controller.spatial.stopMoving()
+                controller.panel.hand(nil);_=controller.desktop.hand(nil);controller.spatial.hand(nil)
+                controller.realLife.setMode(mode)
+                controller.hands.setSkeletonVisible(mode != .camera && (!immersive || mode != .vision))
+                if mode != .vision { controller.panel.close(recordChange:false) }
+            }
+            .onChange(of:model.realLifeAction,initial:true) { _,action in
+                guard let action else { return };model.realLifeAction=nil
+                if let reply=controller.realLife.handleAction(action) { model.wallARFeedback(reply) }
+            }
+            .onChange(of:model.realLifeSigningText) { _,text in controller.realLife.signingText=text }
             .onChange(of:scenePhase) { _,phase in controller.setForeground(phase == .active) }
             .onDisappear { controller.stop() }
     }

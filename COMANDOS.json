@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "jarvis_connected": false,
   "voice_provider": null,
   "actions": [
@@ -97,6 +97,21 @@
       "id": "bloquear",
       "url": "jarvisiphone://command?action=bloquear",
       "system_shortcut": true
+    },
+    {
+      "id": "modo_vida_real",
+      "url": "jarvisiphone://command?action=modo_vida_real",
+      "system_shortcut": false
+    },
+    {
+      "id": "scanner_carros",
+      "url": "jarvisiphone://command?action=scanner_carros",
+      "system_shortcut": false
     }
-  ]
+  ],
+  "capabilities": {
+    "vida_real": true,
+    "recognition": "local; supported modes documented in docs/VIDA_REAL.md",
+    "voice": "existing local iPhone wake and voice preserved; AR continuous while foreground"
+  }
 }

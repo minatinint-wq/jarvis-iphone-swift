@@ -193,6 +193,7 @@ enum SpatialHandMath {
         CATransaction.commit()
     }
     var onSample:((SpatialHandSample?)->Void)?
+    var onLandmarks:(([[CGPoint?]],Double)->Void)?
     var onQuality:((String)->Void)?
     private var quality=""
     init(view:ARSCNView) {
@@ -250,6 +251,7 @@ enum SpatialHandMath {
             let luminance=Self.luminance(pixels)
             var positions:[CGPoint?]=[];var ratio:Double?;var rawTip:CGPoint?;var rawPalm:CGPoint?;var detectorError=false
             var dualPinch:[CGPoint]?
+            var landmarks:[[CGPoint?]]=[]
             do {
                 let image=HandPoseInput.prepare(CIImage(cvPixelBuffer:pixels),luminance:luminance)
                 try VNImageRequestHandler(ciImage:image,orientation:imageOrientation).perform([request])
@@ -257,6 +259,11 @@ enum SpatialHandMath {
                 let candidates=(request.results ?? []).compactMap { hand -> [VNHumanHandPoseObservation.JointName:VNRecognizedPoint]? in
                     guard let joints=try? hand.recognizedPoints(.all),HandPoseInput.recognizable(joints.values.map(\.confidence)) else { return nil };return joints
                 }
+                let orientedSize=(imageOrientation == .left || imageOrientation == .right) ? CGSize(width:resolution.height,height:resolution.width) : resolution
+                landmarks=candidates.map { joints in keys.map { key -> CGPoint? in
+                    guard let point=joints[key],point.confidence>=HandPoseInput.jointConfidence else { return nil }
+                    return CGPoint(x:point.location.x*orientedSize.width,y:(1-point.location.y)*orientedSize.height)
+                } }
                 let pinches=candidates.compactMap { joints -> CGPoint? in
                     guard let a=joints[.thumbTip],let b=joints[.indexTip],min(a.confidence,b.confidence)>=HandPoseInput.pinchConfidence else { return nil }
                     let raw=keys.map { key -> CGPoint? in
@@ -294,12 +301,13 @@ enum SpatialHandMath {
                     }
                 }
             } catch { detectorError=true }
-            let result=positions,amount=ratio,tip=rawTip,palm=rawPalm,failed=detectorError,both=dualPinch
+            let result=positions,amount=ratio,tip=rawTip,palm=rawPalm,failed=detectorError,both=dualPinch,landmarkResult=landmarks
             Task { @MainActor [weak self] in
                 guard let self else { return };self.busy=false
                 defer { self.syncMirror() }
                 guard self.generation==ticket else { return }
                 let now=ProcessInfo.processInfo.systemUptime
+                self.onLandmarks?(now-stamp<0.45 ? landmarkResult : [],stamp)
                 self.latencyMS=(now-stamp)*1000;self.hasHand=false;self.hasDepth=false
                 guard now-stamp<0.9 else { self.cursor.isHidden=true;if now-self.lastSeen>0.45 { self.bones.path=nil };self.onSample?(nil);self.report("Detector atrasado. Retomando a mão…");return }
                 guard result.count==21,result.compactMap({$0}).count>=5 else {

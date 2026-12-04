@@ -1,0 +1,113 @@
+# Vida Real — revisão 47
+
+## Direção da entrega
+
+A especificação importada descrevia uma revisão antiga. A revisão 46 já tinha
+voz, ARKit, óculos com duas vistas, ponte e instrumentos. Esses caminhos foram
+preservados. Vida Real mantém `studioMode=wallAR` como host compatível: trocar a
+lente não cria outra câmera nem reinicia o ARWorldMap. O início continua neutro,
+sem abrir bosque ou outro ambiente automaticamente.
+
+| Lente | Execução no iPhone | Limite desta revisão |
+|---|---|---|
+| AR | ARSession existente, SceneKit/Metal, detector Core ML | Ancoragem física depende do mapa e teste no aparelho |
+| Carros | YOLO Tiny local, rastreamento por caixa, OCR Vision, votação e cor | Não inclui o backbone Mangaba; modelo específico fica não identificado |
+| Cordas | Mão Vision existente, pinça com histerese, AVAudioEngine/Sampler | Latência acústica precisa de medição no aparelho |
+| Desenho | Indicador e traços locais sobre a câmera | Captura exportada borra todo o fundo |
+| Traduzir | OCR Vision e Translation da Apple | iOS 18+; idiomas precisam de download inicial autorizado |
+| Libras | Classificador pequeno de pontos da mão | Datilologia de 15 letras, não Libras completa |
+| Câmera | Quadro da mesma ARSession, exportação protegida | Gravação de vídeo ainda não integrada |
+
+O classificador de datilologia suporta A B C D E I L M N O R S U V W.
+As letras dinâmicas, palavras e gramática de Libras não estão implementadas.
+A mão 3D usa poses de amostras públicas reais para soletrar as letras suportadas;
+não apresenta uma sequência de letras como se fosse tradução de frases.
+O modelo rejeita amostras incompletas, fora da distribuição e sem confiança.
+As métricas do conjunto de desenvolvimento não são precisão no iPhone nem
+validação independente por sinalizante.
+
+## Voz
+
+Entrar em Vida Real solicita/inicia a escuta local, respeitando permissões e
+interrupções. Enquanto o host está em primeiro plano, a janela não expira por
+silêncio. Comandos locais conhecidos não exigem repetir Jarvis; perguntas livres
+continuam exigindo chamar Jarvis. “Jarvis, muta” prevalece: corta a resposta e
+aguarda uma nova chamada. Sair do host restaura a política normal de conversa.
+Não foi criada uma ativação de sistema que substitua Siri na tela bloqueada.
+
+Exemplos: “Jarvis, abrir modo visão”, “modo Libras”, “modo desenho”,
+“modo cordas no ar”, “modo traduzir”, “modo scanner de carros”,
+“desfazer desenho”, “soletrar ABC”, “Jarvis, muta”, “fechar modo visão”.
+
+## Arquitetura e privacidade
+
+`WallARController` continua sendo o dono da ARSession. `RealLifeEngine` recebe
+seus frames, usa uma fila de inferência de um quadro por vez e outra fila pequena
+para Libras. `SpatialHands` entrega os mesmos 21 pontos ao HUD/gestos e ao
+classificador, sem iniciar outro detector ou outra câmera.
+
+O detector genérico oficial da Apple pesa 8.913.366 bytes e reconhece classes
+COCO; não é um classificador de marca/modelo de carro. A placa só é confirmada
+após 3 quadros distintos concordantes com formato brasileiro válido. A cor é
+estimativa visual, não informação cadastral. Não há consulta de dono, RENAVAM,
+multas ou situação de roubo. Rastreamento por caixa pode perder identidade em
+oclusões/cruzamentos; não é prova de identidade do veículo.
+
+Frames, OCR, placas e sinais ficam na memória do módulo. O pipeline novo não os
+envia à ponte, à nuvem, a Obsidian nem ao histórico. Perguntas normais endereçadas
+ao assistente seguem a integração já existente. A captura exportada borra todo o
+fundo antes de disponibilizar o arquivo, inclusive regiões sem OCR confirmado;
+o overlay exportado inclui apenas traços, sem etiquetas de placas.
+
+## Atalhos e compatibilidade
+
+- `jarvisiphone://command?action=modo_vida_real`
+- `jarvisiphone://command?action=scanner_carros`
+- `jarvisiphone://vida-real?modo=libras` (também vision/cars/strings/sketch/translate/camera)
+
+As ações antigas, `CameraCapture`, comandos de brilho/lanterna, geração de
+imagem, campo de pedido e atalhos pessoais continuam disponíveis. As entradas
+antigas de estúdio passam a selecionar uma lente no mesmo host. Nenhum arquivo
+antigo foi apagado.
+
+## Teste físico por lente
+
+1. Abra Vida Real: câmera neutra, pedido de permissão se necessário, leitura de
+   superfícies; não deve abrir bosque. Aguarde 90 segundos sem falar e diga
+   “modo Libras”: a escuta deve continuar. Faça uma pergunta precedida de Jarvis.
+2. Libras: mostre uma mão inteira com A/B/L/V, estabilize por pelo menos 200 ms.
+   A câmera não deve travar; letras fora da tabela devem resultar em desconhecido.
+   Faça A/S sem abrir o catálogo. Diga “soletrar ABC”: confira a mão 3D, inclusive
+   no modo óculos. Precisão entre pessoas/iluminações ainda requer validação.
+3. Cordas: una indicador/polegar, abra, mova a altura. Deve soar uma nota local,
+   mostrar seu nome e partículas; afastar a mão deve soltar a nota. A voz deve
+   continuar funcionando com o sampler ativo. Importe o JSON de notas e compare
+   as etiquetas com os sons.
+4. Desenho: estenda o indicador, saia do quadro e volte em outro ponto. Não deve
+   criar uma linha atravessando a imagem. Teste desfazer e limpar.
+5. Tradução: aponte para texto grande e iluminado, selecione destino; autorize
+   baixar o idioma se solicitado. Compare o texto completo tocando na etiqueta.
+   Simulator não executa a tradução Apple; no iOS 17 a limitação deve ser visível.
+6. Carros: use um veículo próximo, parado e bem iluminado. Confira caixa, cor e
+   placa antes/depois de três leituras. Modelo específico deve continuar não
+   identificado. Não use o HUD como instrumento de direção nem consulta oficial.
+7. Câmera: capture uma imagem; o arquivo compartilhável deve ter o fundo
+   borrado, sem placa/rosto/texto legível. Tentativas repetidas não podem criar
+   exportações concorrentes ilimitadas.
+8. Troque lentes várias vezes; o mapa, objetos e sessão AR devem continuar no
+   mesmo referencial. Feche o módulo: a lista transitória de carros é descartada.
+
+## O que ainda não consegui garantir que funciona
+
+- Precisão/frequência real das letras para outros sinalizantes, luz ruim e
+  diferenças entre pontos Vision e os dados MediaPipe de treinamento.
+- Meta de 300–500 ms medida de gesto físico a texto no iPhone; a confirmação
+  temporal e a inferência são locais, mas o teste completo precisa do aparelho.
+- Latência acústica, conforto/performance em VR e alinhamento físico do quarto.
+- Reconhecimento de Libras completa, sinais cotidianos e tradução gramatical.
+- Identificação dos 106 modelos Mangaba: o backbone grande não foi incluído.
+- OCR de placa suja, distante ou à noite; cor precisa sob reflexos/sombras.
+- Tradução em iOS 17 e sem os idiomas Apple instalados; vídeo ainda não integrado.
+
+As evidências de compilação e XCTest são registradas no pacote de entrega;
+esta documentação não substitui o resultado dos testes nem a validação física.

@@ -44,6 +44,7 @@ import ActivityKit
     }
     private func speakJarvis(_ text: String, append: Bool = true) {
         guard !quietUntilCalled else { return }
+        updateRealLifeSigningReply(text)
         message = text
         if append { add(false, text) }
         if playBundledReply(text) { return }
@@ -57,6 +58,12 @@ import ActivityKit
             guard !Task.isCancelled, let self, !self.quietUntilCalled, self.ws === sock else { return }
             await self.sendHandsetReply(text, sock)
         }
+    }
+    private func updateRealLifeSigningReply(_ text:String) {
+        guard !quietUntilCalled,studioMode == "wallAR",realLifeMode == .libras else { return }
+        // This is the actual response text, not a claimed grammatical Libras
+        // translation. The local avatar spells only its supported letters.
+        realLifeSigningText=String(text.prefix(240))
     }
     func speakAutomation(_ text: String) throws {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -303,7 +310,17 @@ import ActivityKit
     }
     @Published var recording = false
     @Published var cameraAvailable = false
-    @Published var studioMode: String? { didSet { updateWake() } }
+    @Published var studioMode: String? {
+        didSet {
+            if studioMode != "wallAR" { realLifeAction=nil;realLifeSigningText="" }
+            updateWake()
+        }
+    }
+    @Published var realLifeMode=RealLifeMode.vision {
+        didSet { if realLifeMode != .libras { realLifeSigningText="" } }
+    }
+    @Published var realLifeAction:String?
+    @Published private(set) var realLifeSigningText=""
     @Published var spatialPanelResponse: Data?
     @Published var desktopResponse: Data?
     @Published var wallARRequest: WallARRequest?
@@ -347,6 +364,12 @@ import ActivityKit
     private var wakeSessionCookie: String?
     private var lockedConversation = false
     private var listeningInBackground: Bool { wakeEnabled && wakeAuthorized && wake.running && !systemInterrupted }
+    /// True only while the live workspace can accept an ordinary voice command.
+    /// During output the recognizer still handles "Jarvis, muta", but a normal
+    /// command is intentionally gated until the response/processing finishes.
+    var realLifeListening:Bool {
+        studioMode == "wallAR" && active && listeningInBackground && !quietUntilCalled && !wake.paused
+    }
 
     init() {
         HandsetContext.shared.onChange = { [weak self] in self?.refreshBadge() }
@@ -357,6 +380,13 @@ import ActivityKit
             guard let self else { return false }
             return self.studioMode == "wallAR" && !self.quietUntilCalled && self.active
         }
+        wake.isSpatialCommand = { phrase in
+            RealLifeMode.command(phrase) != nil || WallARCommand.parse(phrase,inStudio:true) != nil ||
+            PhoneLocalKit.studio(for:phrase) != nil ||
+            Self.realLifeLocalAction(phrase) != nil || Self.isRealLifeCloseCommand(phrase) ||
+            SpatialCreatureVoice.named(phrase) != nil
+        }
+        wake.onRecovery = { [weak self] text in self?.message=text }
         wake.isOutputEcho = { [weak self] phrase in
             guard let self, self.isSpeaking else { return false }
             return (" " + self.spokenWords + " ").contains(" " + PhoneVoiceControl.words(phrase) + " ")
@@ -370,8 +400,9 @@ import ActivityKit
                     self.message = "Em silêncio. Diga “Oi, Jarvis” para voltar."
                     return
                 }
-                self.setPhase(open ? "Ouvindo seu próximo pedido" : "Aguardando “Oi, Jarvis”")
-                if self.wake.running { self.message = open ? "Pode continuar falando." : "Aguardando “Oi, Jarvis”." }
+                let phase=self.studioMode == "wallAR" && open ? "Vida Real · ouvindo comandos" : open ? "Ouvindo seu próximo pedido" : "Aguardando “Oi, Jarvis”"
+                self.setPhase(phase)
+                if self.wake.running { self.message=self.studioMode == "wallAR" && open ? "Vida Real está ouvindo. Diga um modo ou um comando." : open ? "Pode continuar falando." : "Aguardando “Oi, Jarvis”." }
             }
         }
         wake.onCommand = { [weak self] text in
@@ -391,6 +422,8 @@ import ActivityKit
                     self.systemInterrupted = true
                     self.wakeResume?.cancel()
                     self.wake.stop(releaseSession: false)
+                    self.followUp=false
+                    self.message="A escuta foi interrompida pelo iOS. A câmera continua disponível."
                 } else if kind == .ended {
                     self.systemInterrupted = false
                     if AVAudioSession.InterruptionOptions(rawValue: flags).contains(.shouldResume) && self.active { self.updateWake() }
@@ -458,6 +491,7 @@ import ActivityKit
 
     private func updateWake() {
         wakeResume?.cancel()
+        wake.setSpatialListening(WakeSpeechGate.continuousListeningRequested(studioActive:studioMode == "wallAR",foreground:active,muted:quietUntilCalled,enabled:wakeEnabled,authorized:wakeAuthorized,interrupted:systemInterrupted))
         guard wakeEnabled, wakeAuthorized, !systemInterrupted else { return }
         if let mode = studioMode, mode != "wallAR" { wake.stop(releaseSession: !isSpeaking); return }
         guard !busy, !recording, !isSpeaking, !wakeHandling, frameRequest == nil, localRequest == nil else {
@@ -635,7 +669,11 @@ import ActivityKit
                 scheduleReconnect()
             }
         case "transcript":
-            if let t = o["text"] as? String { add(o["role"] as? String == "user", t) }
+            if let t=o["text"] as? String {
+                let role=o["role"] as? String
+                add(role == "user",t)
+                if role == "assistant" { updateRealLifeSigningReply(t) }
+            }
         case "tool-status","input-status":
             if o["phase"] as? String == "spotify-phone" {
                 acceptSpotifyStatus(o)
@@ -713,7 +751,15 @@ import ActivityKit
     func runSpatialCommand(_ text: String) async {
         quietUntilCalled=false
         let value=PhoneIntentPhrases.normalized(text)
-        if value.contains("vendo") || value.contains("visao continua") || value.contains("visao ao vivo") || value.contains("gere uma imagem") { studioMode=nil;await Task.yield() }
+        if let mode=RealLifeMode.command(value) {
+            if openRealLife(mode:mode),let action=Self.realLifeLocalAction(value) { realLifeAction=action }
+            return
+        }
+        if let action=Self.realLifeLocalAction(value),studioMode == "wallAR" {
+            if action.hasPrefix("soletrar ") { _=openRealLife(mode:.libras) }
+            realLifeAction=action;return
+        }
+        if value.contains("gere uma imagem") { studioMode=nil;await Task.yield() }
         await say(text,fromSpatialPanel:true)
     }
     func say(_ text:String, fromSpatialPanel: Bool = false) async {
@@ -721,6 +767,36 @@ import ActivityKit
         if PhoneVoiceControl.isMute(value) { muteUntilCalled(); return }
         guard !quietUntilCalled else { message = "Em silêncio. Diga “Oi, Jarvis”."; return }
         guard active, !value.isEmpty, value.count <= 2000, !busy, !recording, localRequest == nil else { return }
+        let localWords=PhoneVoiceControl.wakeBody(value) ?? PhoneVoiceControl.words(value)
+        if Self.isRealLifeCloseCommand(localWords),studioMode == "wallAR" {
+            studioMode=nil;wallARRequest=nil;realLifeAction=nil;message="Vida Real fechado.";return
+        }
+        if let mode=RealLifeMode.command(localWords) {
+            add(true,value)
+            if mode == .strings { studioInstrument=PhoneLocalKit.instrument(for:localWords) }
+            if openRealLife(mode:mode) {
+                message="Vida Real · \(mode.title)."
+                if let action=Self.realLifeLocalAction(localWords) { realLifeAction=action }
+            }
+            return
+        }
+        if let mode=PhoneLocalKit.studio(for:localWords) {
+            add(true,value)
+            if openStudio(mode,instrument:PhoneLocalKit.instrument(for:localWords)) { message="Vida Real · \(realLifeMode.title)." }
+            return
+        }
+        if let action=Self.realLifeLocalAction(localWords),action.hasPrefix("soletrar ") {
+            if openRealLife(mode:.libras) { realLifeAction=action }
+            return
+        }
+        if studioMode == "wallAR",let action=Self.realLifeLocalAction(localWords) {
+            realLifeAction=action
+            return // Frame-derived text, plates and signs never enter remote TTS/history here.
+        }
+        if Self.realLifeLocalAction(localWords) == "escanear carro" {
+            if openRealLife(mode:.cars) { realLifeAction="escanear carro" }
+            return
+        }
         if !fromSpatialPanel, let command = WallARCommand.parse(value, inStudio:studioMode == "wallAR") {
             add(true,value)
             if command == .close { studioMode = nil; wallARRequest = nil; message = "Modo AR fechado."; return }
@@ -752,16 +828,6 @@ import ActivityKit
         localRequest = request
         wake.setPaused(true)
         defer { updateWake() }
-        if let mode = PhoneLocalKit.studio(for: value) {
-            localRequest = nil
-            add(true, value)
-            if openStudio(mode, instrument: PhoneLocalKit.instrument(for:value)) {
-                let reply = ["music":"Cordas no ar abertas.","libras":"Libras aberto.","translate":"Tradutor pela câmera aberto."][mode] ?? "Caderno de desenho aberto."
-                add(false, reply)
-                message = reply
-            }
-            return
-        }
         let originalSocket = ws
         if PhoneLocalKit.torchAction(value) != nil { stopVision() }
         if let reply = await HandsetContext.shared.respond(value, locked: !UIApplication.shared.isProtectedDataAvailable) {
@@ -794,16 +860,61 @@ import ActivityKit
         return s.range(of:#"^(?:(?:oi )?jarvis )?(?:vincula|vincule|vincular|conecta|conecte|conectar|configurar|configura|configure|parear) (?:(?:o |meu )?spotify(?: (?:aqui|(?:a|ao|do|no|neste|nesse|com|com o) (?:meu |este |esse )?(?:iphone|celular|telefone|dispositivo)))?|(?:o |meu |este |esse )?(?:iphone|dispositivo|celular)(?: direto)? (?:ao|no|com o) spotify)$"#, options:.regularExpression) != nil
     }
 
+    static func isRealLifeCloseCommand(_ text:String)->Bool {
+        let words=PhoneVoiceControl.wakeBody(text) ?? PhoneVoiceControl.words(text)
+        return ["fechar modo visao","fechar modo vida real","fechar vida real","sair do modo visao","sair da vida real"].contains(words)
+    }
+
+    /// Closed vocabulary routed to the camera already open in the AR host.
+    /// No image/plate/sign is serialized here or sent through the bridge.
+    static func realLifeLocalAction(_ text:String)->String? {
+        let words=PhoneVoiceControl.wakeBody(text) ?? PhoneVoiceControl.words(text)
+        for prefix in ["soletrar ","soletre ","soletra "] where words.hasPrefix(prefix) {
+            let content=String(words.dropFirst(prefix.count)).trimmingCharacters(in:.whitespacesAndNewlines)
+            return content.isEmpty ? nil : "soletrar "+String(content.prefix(80))
+        }
+        let actions:[String:[String]]=[
+            "o que estou vendo":["o que estou vendo","oque estou vendo","o que eu estou vendo","o que eu to vendo","o que to vendo","o que voce ve","descreva o que estou vendo"],
+            "escanear carro":["escaneia esse carro pra mim","escaneie esse carro","escanear carro","escaneia esse carro","identificar esse carro"],
+            "tirar foto":["tirar foto","tira uma foto","tirar uma foto","capture uma foto","capturar foto"],
+            "iniciar video":["iniciar video","gravar video","comecar video","comece a gravar video"],
+            "parar video":["parar video","parar gravacao","pare de gravar video","encerrar video"],
+            "desfazer desenho":["desfazer desenho","desfazer ultimo traco","desfazer o ultimo traco","desfaz o desenho"],
+            "limpar desenho":["limpar desenho","limpa o desenho","apagar desenho","apagar todos os tracos"],
+            "ler sinal":["ler sinal","leia esse sinal","ler esse sinal","o que essa pessoa sinalizou","o que ela sinalizou"],
+            "traduzir para ingles":["traduzir para ingles","traduz para ingles","traduza para ingles"],
+            "traduzir para espanhol":["traduzir para espanhol","traduz para espanhol","traduza para espanhol"],
+            "traduzir para portugues":["traduzir para portugues","traduz para portugues","traduza para portugues"],
+            "pausar deteccao":["pausar deteccao","pause a deteccao","pausar reconhecimento"],
+            "retomar deteccao":["retomar deteccao","retome a deteccao","continuar deteccao","retomar reconhecimento"]]
+        return actions.keys.sorted().first { actions[$0]?.contains(words)==true }
+    }
+
     @discardableResult func openStudio(_ mode: String, instrument: StudioInstrument = .harp) -> Bool {
-        guard active, UIApplication.shared.applicationState == .active, UIApplication.shared.isProtectedDataAvailable,
-              !busy, !recording, ["sketch","music","libras","translate","wallAR"].contains(mode) else { return false }
-        guard ready || mode != "libras" else { message = "Conecte ao PC para abrir Libras."; return false }
+        let target:RealLifeMode
+        switch mode {
+        case "sketch": target = .sketch
+        case "music": target = .strings
+        case "libras": target = .libras
+        case "translate": target = .translate
+        case "wallAR": target = .vision
+        default: return false
+        }
+        studioInstrument=instrument
+        return openRealLife(mode:target)
+    }
+
+    @discardableResult func openRealLife(mode:RealLifeMode = .vision)->Bool {
+        guard active,UIApplication.shared.applicationState == .active,UIApplication.shared.isProtectedDataAvailable,!busy,!recording else { return false }
         stopVision()
         showingFace = false; sound.stopPlayback()
-        if mode == "wallAR",studioMode != "wallAR" { wallARRequest=nil }
+        if studioMode != "wallAR" { wallARRequest=nil }
         localStudio = !ready
-        studioInstrument = instrument
-        studioMode = mode
+        realLifeMode=mode
+        studioMode="wallAR"
+        // Opening the user-requested camera workspace opts into microphone
+        // listening. iOS still owns and presents the actual permission dialogs.
+        if !wakeEnabled { setWakeEnabled(true) } else { updateWake() }
         return true
     }
 
@@ -899,6 +1010,7 @@ import ActivityKit
         captureReply = nil; capturePCM.removeAll()
         let hadRemoteTurn = busy
         quietUntilCalled = true
+        realLifeSigningText=""
         openWhenArmed = false; wantsVoice = false
         wakeTask?.cancel(); wakeTask = nil; wakeHandling = false
         localRequest = nil; awaitingHandsetCommand = false
@@ -1032,6 +1144,8 @@ import ActivityKit
             updateWake()
         } else {
             stopVision()
+            realLifeAction=nil
+            realLifeSigningText=""
             wantsVoice = false
             HandsetContext.shared.cancelPending()
             localRequest = nil

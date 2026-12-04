@@ -1,0 +1,284 @@
+import ARKit
+import AVFoundation
+import CoreImage
+import CoreML
+import SwiftUI
+import Vision
+
+struct RealLifeText:Identifiable {
+    var id:String { text+"#"+String(Int(box.midX*10))+"#"+String(Int(box.midY*10)) }
+    var text:String
+    var box:CGRect
+    var confidence:Float
+}
+
+private struct RealLifeFrameResult {
+    var detections:[RealLifeDetection]=[]
+    var text:[RealLifeText]=[]
+    var message:String=""
+    var milliseconds:Double=0
+}
+
+/// Single-flight inference. Never opens a camera and never transmits a frame.
+private final class RealLifeFrameProcessor:@unchecked Sendable {
+    private let queue=DispatchQueue(label:"jarvis.real-life.inference",qos:.userInitiated)
+    private let lock=NSLock()
+    private var busy=false
+    private var detector:VNCoreMLModel?
+    private var modelError:String?
+    private var tracks=RealLifeTracks()
+    private var votes:[UUID:RealLifePlateVote]=[:]
+    private let context=CIContext(options:[.cacheIntermediates:false])
+    func submit(_ pixels:CVPixelBuffer,orientation:CGImagePropertyOrientation,transform:CGAffineTransform,time:Double,mode:RealLifeMode,completion:@escaping(RealLifeFrameResult)->Void) {
+        lock.lock();guard !busy else { lock.unlock();return };busy=true;lock.unlock()
+        queue.async { [self] in
+            defer { lock.lock();busy=false;lock.unlock() }
+            autoreleasepool {
+                let start=ProcessInfo.processInfo.systemUptime
+                var result=RealLifeFrameResult()
+                do {
+                    if detector==nil && modelError==nil && (mode == .vision || mode == .cars) {
+                        do {
+                            let config=MLModelConfiguration();config.computeUnits = .cpuAndNeuralEngine
+                            let compiled=Bundle.main.url(forResource:"YOLOv3TinyInt8LUT",withExtension:"mlmodelc")
+                            let source=Bundle.main.url(forResource:"YOLOv3TinyInt8LUT",withExtension:"mlmodel")
+                            guard let file=compiled ?? source else { throw CocoaError(.fileNoSuchFile) }
+                            let location=compiled != nil ? file : try MLModel.compileModel(at:file)
+                            detector=try VNCoreMLModel(for:MLModel(contentsOf:location,configuration:config))
+                        } catch { modelError="Detector local indisponível. Reinstale o pacote Vida Real." }
+                    }
+                    if let detector,mode == .vision || mode == .cars {
+                        let request=VNCoreMLRequest(model:detector);request.imageCropAndScaleOption = .scaleFill
+                        try VNImageRequestHandler(cvPixelBuffer:pixels,orientation:orientation).perform([request])
+                        let detections=(request.results as? [VNRecognizedObjectObservation] ?? []).compactMap { observation -> RealLifeDetection? in
+                            guard let label=observation.labels.first,label.confidence>=0.50 else { return nil }
+                            let box=Self.displayBox(observation.boundingBox,orientation:orientation,transform:transform)
+                            guard !box.isNull,box.width>0.001,box.height>0.001 else { return nil }
+                            return RealLifeDetection(label:RealLifeDetection.canonical(label.identifier),box:box,confidence:label.confidence)
+                        }
+                        result.detections=tracks.update(detections,time:time)
+                        if mode == .cars {
+                            let image=CIImage(cvPixelBuffer:pixels).oriented(orientation)
+                            let vehicles=result.detections.filter(\.isVehicle)
+                            for vehicle in vehicles.prefix(3) {
+                                // OCR uses a vehicle crop in Vision's original oriented coordinates.
+                                guard let observation=(request.results as? [VNRecognizedObjectObservation])?.first(where:{
+                                    Self.displayBox($0.boundingBox,orientation:orientation,transform:transform)==vehicle.box
+                                }),let index=result.detections.firstIndex(where:{$0.id==vehicle.id}) else { continue }
+                                let r=observation.boundingBox
+                                let rect=CGRect(x:r.minX*image.extent.width,y:r.minY*image.extent.height,width:r.width*image.extent.width,height:r.height*image.extent.height).intersection(image.extent)
+                                guard rect.width>=48,rect.height>=32,let crop=context.createCGImage(image,from:rect) else { continue }
+                                if votes[vehicle.id]?.confirmed==nil {
+                                    let ocr=VNRecognizeTextRequest();ocr.recognitionLevel = .accurate;ocr.usesLanguageCorrection=false
+                                    try VNImageRequestHandler(cgImage:crop).perform([ocr])
+                                    var vote=votes[vehicle.id] ?? RealLifePlateVote()
+                                    for line in ocr.results ?? [] { if let text=line.topCandidates(1).first { vote.observe(text.string,confidence:text.confidence,time:time) } }
+                                    votes[vehicle.id]=vote
+                                }
+                                result.detections[index].plate=votes[vehicle.id]?.confirmed
+                                result.detections[index].color=Self.bodyColor(crop)
+                                result.detections[index].type=["bus":"ônibus","truck":"caminhão","motorcycle":"moto"][vehicle.label]
+                            }
+                            let live=Set(result.detections.map(\.id));votes=votes.filter{live.contains($0.key)}
+                            tracks.commit(result.detections)
+                            result.message=vehicles.isEmpty ? "Nenhum veículo confirmado na imagem." : "\(vehicles.count) veículos · placa por votação local · modelo específico não identificado."
+                        }
+                    }
+                    if mode == .translate || mode == .vision {
+                        let request=VNRecognizeTextRequest();request.recognitionLevel = mode == .translate ? .accurate : .fast
+                        request.automaticallyDetectsLanguage=true;request.usesLanguageCorrection=true
+                        try VNImageRequestHandler(cvPixelBuffer:pixels,orientation:orientation).perform([request])
+                        result.text=(request.results ?? []).prefix(18).compactMap { line in
+                            guard let text=line.topCandidates(1).first,text.confidence>=0.65,text.string.count<=240 else { return nil }
+                            let box=Self.displayBox(line.boundingBox,orientation:orientation,transform:transform)
+                            guard !box.isNull,box.width>0,box.height>0 else { return nil }
+                            return RealLifeText(text:text.string,box:box,confidence:text.confidence)
+                        }
+                    }
+                    if result.message.isEmpty { result.message=modelError ?? (mode == .translate ? (result.text.isEmpty ? "Não consegui ler. Aproxime o texto e melhore a luz." : "Texto lido no iPhone.") : "Reconhecimento local · \(result.detections.count) objetos") }
+                } catch { result.message="Não consegui analisar este quadro. A câmera continua ativa; melhore a luz e tente novamente." }
+                result.milliseconds=(ProcessInfo.processInfo.systemUptime-start)*1000;completion(result)
+            }
+        }
+    }
+    static func displayBox(_ box:CGRect,orientation:CGImagePropertyOrientation,transform:CGAffineTransform)->CGRect {
+        let corners=[CGPoint(x:box.minX,y:box.minY),CGPoint(x:box.maxX,y:box.minY),CGPoint(x:box.minX,y:box.maxY),CGPoint(x:box.maxX,y:box.maxY)]
+            .map{SpatialHandMath.rawPoint($0,orientation:orientation).applying(transform)}
+        guard let x=corners.map(\.x).min(),let y=corners.map(\.y).min(),let right=corners.map(\.x).max(),let bottom=corners.map(\.y).max() else { return .zero }
+        return CGRect(x:x,y:y,width:right-x,height:bottom-y).intersection(CGRect(x:0,y:0,width:1,height:1))
+    }
+    private static func bodyColor(_ image:CGImage)->String? {
+        let band=CGRect(x:CGFloat(image.width)*0.15,y:CGFloat(image.height)*0.45,width:CGFloat(image.width)*0.70,height:CGFloat(image.height)*0.25)
+        guard let body=image.cropping(to:band) else { return nil }
+        var data=[UInt8](repeating:0,count:32*16*4)
+        data.withUnsafeMutableBytes { p in
+            if let context=CGContext(data:p.baseAddress,width:32,height:16,bitsPerComponent:8,bytesPerRow:128,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) { context.draw(body,in:CGRect(x:0,y:0,width:32,height:16)) }
+        }
+        return RealLifeColor.dominant(stride(from:0,to:data.count,by:4).map{SIMD3(data[$0],data[$0+1],data[$0+2])})?.name
+    }
+    func reset() { queue.async { [self] in votes=[:];tracks=RealLifeTracks();detector=nil;modelError=nil } }
+}
+
+private final class RealLifeSignProcessor:@unchecked Sendable {
+    private let queue=DispatchQueue(label:"jarvis.real-life.signs",qos:.userInteractive)
+    private var recognizer=RealLifeLibrasRecognizer()
+    func reset() { queue.async { [self] in recognizer.reset() } }
+    func consume(_ hands:[[CGPoint?]],time:Double,completion:@escaping(RealLifeLibrasResult)->Void) {
+        queue.async { [self] in completion(recognizer.consume(hands:hands,timestamp:time)) }
+    }
+}
+
+@MainActor final class RealLifeEngine:ObservableObject {
+    @Published private(set) var mode=RealLifeMode.vision
+    @Published private(set) var detections:[RealLifeDetection]=[]
+    @Published private(set) var text:[RealLifeText]=[]
+    @Published var translated:[String:String]=[:]
+    @Published private(set) var status="A câmera AR também alimenta os modos Vida Real."
+    @Published private(set) var latencyMS:Double=0
+    @Published private(set) var paused=false
+    @Published private(set) var drawing=RealLifeDrawing()
+    @Published private(set) var note:String?
+    @Published private(set) var notePoint:CGPoint?
+    @Published private(set) var noteTime:Double=0
+    @Published private(set) var musicNotes=RealLifeMusicMap.standard.notes
+    @Published private(set) var sign:RealLifeLibrasResult?
+    @Published var signingText=""
+    @Published var targetLanguage="pt"
+    @Published var instrument=StudioInstrument.electricGuitar { didSet { if mode == .strings { _=player.configure(instrument) } } }
+    @Published var exportedFile:URL?
+    @Published var selectedCar:RealLifeDetection?
+    private let processor=RealLifeFrameProcessor()
+    private let player=InstrumentPlayer()
+    private let signs=RealLifeSignProcessor()
+    private var music=RealLifeMusicGesture()
+    private var musicMap=RealLifeMusicMap.standard
+    private var lastFrameTime = -Double.infinity
+    private var generation=UUID()
+    private var stopped=false
+    @Published private(set) var exporting=false
+    private var pixels:CVPixelBuffer?
+    private var orientation=CGImagePropertyOrientation.right
+    private var displayAspect:CGFloat=0.75
+    private let context=CIContext(options:[.cacheIntermediates:false])
+    var hasPrivateDetections:Bool { !detections.isEmpty || !text.isEmpty }
+    func setMode(_ value:RealLifeMode) {
+        guard mode != value else { return }
+        player.silence();music=RealLifeMusicGesture(map:musicMap);drawing.hand(nil,drawing:false)
+        generation=UUID();mode=value;paused=false;detections=[];text=[];translated=[:];sign=nil;note=nil;selectedCar=nil;lastFrameTime = -.infinity
+        signs.reset()
+        if value == .strings { player.sharesVoiceSession=true;_=player.configure(instrument) }
+        status = value == .libras ? "Datilologia local · mostre uma letra estática suportada." : value == .strings ? "Una indicador e polegar para tocar; abra para soltar. A altura escolhe a nota." : value == .sketch ? "Indicador estendido desenha. Abra a mão para interromper o traço." : value == .camera ? "Captura protegida na mesma câmera. Imagens exportadas têm fundo borrado." : "Modo \(value.title) · a câmera continua aberta."
+    }
+    func togglePause() { setPaused(!paused) }
+    func setPaused(_ value:Bool) {
+        paused=value
+        if paused { player.silence();drawing.hand(nil,drawing:false) }
+        status=paused ? "Análise pausada · câmera continua ao vivo." : "Análise retomada."
+    }
+    func frame(_ frame:ARFrame,view:ARSCNView) {
+        guard !stopped else { return }
+        pixels=frame.capturedImage
+        let face=view.window?.windowScene?.interfaceOrientation ?? .portrait
+        displayAspect=view.bounds.width/max(1,view.bounds.height)
+        orientation=face == .landscapeLeft ? .down : face == .landscapeRight ? .up : face == .portraitUpsideDown ? .left : .right
+        guard !paused,[.vision,.cars,.translate].contains(mode),frame.timestamp-lastFrameTime>=(ProcessInfo.processInfo.thermalState == .serious ? 0.8 : mode == .translate ? 0.6 : 0.35) else { return }
+        lastFrameTime=frame.timestamp
+        let own=generation,selected=mode
+        let transform=frame.displayTransform(for:face,viewportSize:view.bounds.size)
+        processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:selected) { [weak self] result in
+            Task { @MainActor in
+                guard let self,!self.stopped,self.generation==own,self.mode==selected,!self.paused else { return }
+                self.detections=result.detections;self.text=result.text;self.status=result.message;self.latencyMS=result.milliseconds
+            }
+        }
+    }
+    func hand(_ sample:SpatialHandSample?,size:CGSize) {
+        guard !stopped,!paused else { return }
+        let point=sample.map{CGPoint(x:$0.point.x/max(1,size.width),y:$0.point.y/max(1,size.height))}
+        if mode == .strings {
+            let event=music.update(point:point,ratio:sample?.ratio ?? .nan)
+            if let stop=event.stop { player.release(stop);note=nil }
+            if let start=event.start {
+                player.press(start);note=RealLifeMusicGesture.name(start);notePoint=point;noteTime=ProcessInfo.processInfo.systemUptime
+                if let error=player.error { status=error }
+            }
+        } else if mode == .sketch { drawing.hand(point,drawing:sample?.pointing == true) }
+    }
+    func landmarks(_ hands:[[CGPoint?]],time:Double) {
+        guard !stopped,!paused,mode == .libras else { return }
+        let own=generation
+        signs.consume(hands,time:time) { [weak self] result in
+            Task { @MainActor [weak self] in
+                guard let self,!self.stopped,self.mode == .libras,self.generation==own,!self.paused else { return }
+                self.sign=result;self.status=result.status;self.latencyMS=result.processingMS
+            }
+        }
+    }
+    func undoDrawing() { drawing.undo() }
+    func showStatus(_ text:String) { status=String(text.prefix(500)) }
+    func clearDrawing() { drawing.clear() }
+    func setBrush(color:String,width:CGFloat) { drawing.color=color;drawing.width=max(1,min(24,width)) }
+    func importMusicMap(_ data:Data)throws {
+        guard data.count<=65536 else { throw CocoaError(.fileReadTooLarge) }
+        let map=try JSONDecoder().decode(RealLifeMusicMap.self,from:data);try map.validate()
+        player.silence();musicMap=map;musicNotes=map.notes;music=RealLifeMusicGesture(map:map);status="Mapa de notas atualizado."
+    }
+    func handleAction(_ command:String)->String? {
+        let value=PhoneVoiceControl.words(command)
+        if value.hasPrefix("soletrar ") { signingText=String(command.dropFirst(9).prefix(80));return nil }
+        if value.contains("desfazer") { undoDrawing();return "Último traço desfeito." }
+        if value.contains("limpar") || value.contains("apagar desenho") { clearDrawing();return "Desenho limpo." }
+        if value.contains("pausar") { setPaused(true);return status }
+        if value.contains("retomar") { setPaused(false);return status }
+        if value.contains("ingles") { targetLanguage="en";return "Destino: inglês." }
+        if value.contains("espanhol") { targetLanguage="es";return "Destino: espanhol." }
+        if value.contains("portugues") { targetLanguage="pt";return "Destino: português." }
+        if value.contains("foto") || value.contains("captura") { captureProtectedPhoto();return nil }
+        if value.contains("video") { status="Gravação de vídeo ainda não disponível nesta integração. A câmera e a captura de foto continuam ativas.";return nil }
+        if value.contains("carro") { status="Scanner local ativo. Toque numa caixa para ver os campos confirmados.";return nil }
+        if value.contains("sinal") || value.contains("libras") { status=sign?.status ?? "Mostre uma das letras suportadas; ainda não confirmei um sinal.";return nil }
+        if value.contains("vendo") { status=detections.isEmpty ? "Ainda não confirmei objetos na imagem." : detections.prefix(4).map(\.title).joined(separator:", ");return nil }
+        return nil
+    }
+    func captureProtectedPhoto() {
+        guard !exporting else { status="Aguarde a captura atual terminar.";return }
+        guard let pixels else { status="A câmera ainda não entregou um quadro. Aguarde e tente novamente.";return }
+        exporting=true
+        let source=CIImage(cvPixelBuffer:pixels).oriented(orientation),own=generation,strokes=drawing.strokes
+        let e=source.extent,r=e.width/e.height
+        let crop=r>displayAspect ? CGRect(x:e.midX-e.height*displayAspect/2,y:e.minY,width:e.height*displayAspect,height:e.height) : CGRect(x:e.minX,y:e.midY-e.width/displayAspect/2,width:e.width,height:e.width/displayAspect)
+        let image=source.cropped(to:crop)
+        status="Preparando captura com fundo borrado…"
+        Task.detached(priority:.userInitiated) { [weak self] in
+            let context=CIContext(options:[.cacheIntermediates:false])
+            // Strongly blur the entire background, including unreadable/unconfirmed plates.
+            let safe=image.clampedToExtent().applyingFilter("CIGaussianBlur",parameters:[kCIInputRadiusKey:max(image.extent.width,image.extent.height)*0.09]).cropped(to:image.extent)
+            guard let cg=context.createCGImage(safe,from:image.extent) else { await self?.exportFailed(own);return }
+            let rendered=UIGraphicsImageRenderer(size:CGSize(width:cg.width,height:cg.height)).image { ctx in
+                UIImage(cgImage:cg).draw(in:CGRect(x:0,y:0,width:cg.width,height:cg.height))
+                for stroke in strokes {
+                    guard let first=stroke.points.first else { continue }
+                    let path=UIBezierPath();path.lineWidth=stroke.width*CGFloat(cg.width)/400;path.lineCapStyle = .round
+                    path.move(to:CGPoint(x:first.x*CGFloat(cg.width),y:first.y*CGFloat(cg.height)))
+                    for p in stroke.points.dropFirst() { path.addLine(to:CGPoint(x:p.x*CGFloat(cg.width),y:p.y*CGFloat(cg.height))) }
+                    UIColor.cyan.setStroke();path.stroke()
+                }
+            }
+            do {
+                guard let data=rendered.pngData() else { throw CocoaError(.fileWriteUnknown) }
+                let file=FileManager.default.temporaryDirectory.appendingPathComponent("Jarvis-captura-"+UUID().uuidString+".png")
+                try data.write(to:file,options:.atomic)
+                await MainActor.run {
+                    self?.exporting=false
+                    guard let self,self.generation==own,!self.stopped else { try? FileManager.default.removeItem(at:file);return }
+                    self.exportedFile=file;self.status="Captura protegida pronta para salvar ou compartilhar."
+                }
+            } catch { await self?.exportFailed(own) }
+        }
+    }
+    private func exportFailed(_ own:UUID) { exporting=false;guard generation==own else { return };status="Não consegui preparar a captura. Libere espaço e tente novamente." }
+    func stop() {
+        stopped=true;generation=UUID();player.stop();pixels=nil;detections=[];text=[];translated=[:];sign=nil;selectedCar=nil
+        signs.reset();processor.reset()
+    }
+}
