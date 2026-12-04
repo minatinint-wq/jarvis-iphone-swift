@@ -63,6 +63,17 @@ enum WallARCommand: Equatable {
     case roomSetup,roomWall(String),roomClear,effects,calibrate,portal,closePortal
     case roomForest(Bool),roomCyberpunk(Bool),doorPortal,registerForest,forestGame(String)
 
+    /// Selecting a world tool exits an image-only lens, without replacing its ARSession.
+    var requiresSpatialWorkspace:Bool {
+        switch self {
+        case .roomCyberpunk,.roomForest,.theme,.model,.doorPortal,.portal,.registerForest,.calibrate,
+             .roomSetup,.roomWall,.roomClear,.effects,.forestGame,.desktop,.panel,.measure,.select,
+             .point,.opening,.approve,.finish,.interact,.removeObject,.resizeObject,.moveObject,.character:
+            return true
+        default:return false
+        }
+    }
+
     /// Only navigation-like speech enters the spatial interpreter; ordinary tools stay available.
     static func needsInterpretation(_ input: String) -> Bool {
         let s=PhoneIntentPhrases.normalized(input)

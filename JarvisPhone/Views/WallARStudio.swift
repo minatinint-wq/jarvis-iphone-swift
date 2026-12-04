@@ -149,12 +149,17 @@ enum WallMeasureMode { case none, outline, opening }
     private var portalGunArmed=false
     private var portalTrigger=SpatialPortalTrigger()
     private var roomRegistering=false
+    private var roomAlignmentInProgress=false
+    private var roomRegistrationID=UUID()
+    private var roomRecovery=SpatialRoomRecoveryCycle()
+    private var projectionContinuity=SpatialProjectionContinuity()
     private var roomMeshes:[UUID:ARMeshAnchor]=[:]
     private var registrationRestarted=false
     private func setRoomForest(_ value:Bool,announce:Bool=true) {
+        if !value { cancelRoomRecovery() }
         _=roomWall.setKitchen(false)
         forestWanted=value;hands?.setSkeletonVisible(value || !panel.immersive)
-        if value,!roomWall.aligned { beginForestRegistration();return }
+        if value,(!roomWall.aligned || !projectionContinuity.localizedOnce) { beginForestRegistration();return }
         guard roomWall.forestActive != value else { return }
         if roomWall.setForest(value) {
             panel.setRoomConsoleEnabled(value)
@@ -170,30 +175,58 @@ enum WallMeasureMode { case none, outline, opening }
         if !scanning { toggleScan() } else { run() }
         feedback("Mostre a porta. Faça uma arma com indicador estendido e os outros três dedos dobrados. Segure o polegar levantado e abaixe para disparar.")
     }
+    func cancelRoomRecovery() {
+        guard roomRecovery.active || roomRegistering || roomAlignmentInProgress else { return }
+        roomRecovery.cancel();roomRegistrationID=UUID();scanTask?.cancel();scanTask=nil
+        roomRegistering=false;roomAlignmentInProgress=false;roomMeshes=[:];scanning=false;run()
+    }
+    func resumeRoomRecoveryIfNeeded() {
+        guard realLife.mode == .vision,environmentRequested,!roomWall.aligned,!roomRecovery.active else { return }
+        beginForestRegistration()
+    }
     private func beginForestRegistration(force:Bool=false) {
         guard started,foreground,!stopped,!recoveryBusy,!fatal else { return }
         guard roomWall.sourceCapture() != nil else { feedback(roomWall.status);return }
-        scanTask?.cancel();liveWall.cancel();roomWall.cancelPaint();roomMeshes=[:];roomRegistering=true;scanning=true;run()
-        feedback("Vou reconhecer o quarto em oito segundos. Mostre o piso, duas paredes formando um canto e um móvel. Não precisa marcar pontos.")
+        scanTask?.cancel();liveWall.cancel();roomWall.cancelPaint();roomMeshes=[:];roomRegistrationID=UUID();roomAlignmentInProgress=false
+        let registrationID=roomRegistrationID
+        roomRecovery.start()
+        feedback("Vou reconhecer o quarto em leituras de oito segundos. Continuo procurando até confirmar o encaixe. Mostre piso e cantos devagar.")
         scanTask=Task { @MainActor [weak self] in
-            try? await Task.sleep(for:.seconds(8))
-            guard !Task.isCancelled,let self,!self.stopped else { return }
-            let frame=self.view.session.currentFrame
-            let capture=RoomForestScene.live(meshes:Array(self.roomMeshes.values),planes:Array(self.planes.values))
-            self.roomRegistering=false;self.scanning=false;self.roomMeshes=[:];self.run()
-            if self.roomWall.aligned,!force {
-                if self.forestWanted { self.setRoomForest(true) };return
+            guard let self else { return }
+            defer {
+                if self.roomRegistrationID==registrationID {
+                    self.roomRecovery.cancel();self.roomRegistering=false;self.roomAlignmentInProgress=false;self.scanning=false;self.scanTask=nil;self.run()
+                }
             }
-            guard let frame,case .normal=frame.camera.trackingState else {
-                if !self.registrationRestarted { self.registrationRestarted=true;self.releaseUnlocalizedMap() }
-                else { self.feedback("Não obtive posição estável. Diga calibrar floresta para repetir com a câmera livre.") }
-                return
+            while !Task.isCancelled,self.foreground,!self.stopped,self.roomRegistrationID==registrationID,
+                  let attempt=self.roomRecovery.nextAttempt() {
+                if self.roomWall.aligned,self.projectionContinuity.localizedOnce,!force { if self.forestWanted { self.setRoomForest(true) };return }
+                self.roomRegistering=true;self.scanning=true;self.run()
+                self.status="Reconhecendo o quarto · leitura \(attempt) · 8 s."
+                do { try await Task.sleep(for:.seconds(8)) } catch { return }
+                guard !Task.isCancelled,self.roomRegistrationID==registrationID else { return }
+                let frame=self.view.session.currentFrame
+                let meshCount=self.roomMeshes.count,verticalPlanes=self.planes.values.filter{$0.alignment == .vertical}.count
+                let capture=RoomForestScene.live(meshes:Array(self.roomMeshes.values),planes:Array(self.planes.values))
+                self.roomRegistering=false;self.roomAlignmentInProgress=true;self.scanning=false;self.run()
+                if let frame,case .limited(.relocalizing)=frame.camera.trackingState,
+                   self.initialMap != nil,!self.savedMapSuspended,!self.projectionContinuity.localizedOnce {
+                    self.releaseUnlocalizedMap();return
+                }
+                if let frame,case .normal=frame.camera.trackingState,let capture {
+                    self.status="Comparando a geometria com o quarto salvo · tentativa \(attempt)."
+                    if await self.roomWall.registerAutomatically(capture) {
+                        self.roomRecovery.matched();self.spatial.approveLiveMapReplacement();self.spatial.markDirty();self.spatial.saveMap(force:true);return
+                    }
+                }
+                guard !Task.isCancelled,self.roomRegistrationID==registrationID else { return }
+                // Keep the accumulated anchors in this coordinate frame. A new
+                // observation window must not discard the last eight seconds.
+                self.roomAlignmentInProgress=false;self.updateRecognitionPriority()
+                self.status="Ainda procurando o encaixe · \(meshCount) trechos LiDAR, \(verticalPlanes) planos verticais. Próxima leitura automática."
+                if attempt==1 || attempt%3==0 { self.feedback("Ainda não confirmei o encaixe. Continuo a leitura automaticamente; mostre o piso e outro canto devagar.") }
+                do { try await Task.sleep(for:.seconds(2)) } catch { return }
             }
-            guard let capture else { self.feedback("Não li piso e paredes suficientes. Diga calibrar floresta e mostre mais um canto.");return }
-            self.status="Comparando a geometria atual com sua captura…"
-            if await self.roomWall.registerAutomatically(capture) {
-                self.spatial.approveLiveMapReplacement();self.spatial.markDirty();self.spatial.saveMap(force:true)
-            } else if !Task.isCancelled { self.feedback(self.roomWall.status) }
         }
     }
     @Published var handStatus="Mostre a mão à câmera traseira."
@@ -234,6 +267,7 @@ enum WallMeasureMode { case none, outline, opening }
         roomWall.onChange = { [weak self] in self?.spatial.markDirty() }
         roomWall.onRegistered = { [weak self] in
             guard let self else { return }
+            _=self.projectionContinuity.update(localized:true)
             self.scanTask?.cancel();self.scanTask=nil;self.scanning=false;self.run()
             self.portal.rebindRoom()
             if self.forestWanted { self.setRoomForest(true);if self.roomWall.cyberpunkSelected,let door=self.roomWall.cyberDoorway { _=self.portal.placeDoorway(door) };if self.gameRequested { self.forestGame.start(room:self.roomWall);self.run() } }
@@ -398,7 +432,7 @@ enum WallMeasureMode { case none, outline, opening }
             if hint.valid { self.spatial.locationHint=hint }
             self.refreshSavedMaps()
         }
-        do { initialMap = try await spatial.loadMap(mappingOnly:true) }
+        do { initialMap = try await spatial.loadMap(mappingOnly:true,resumeRememberedScene:true) }
         catch {
             status="Não consegui ler o mapa salvo. Ele foi preservado. Escolha outro mapa ou inicie um novo."
             localizationTimedOut=true;refreshSavedMaps()
@@ -422,8 +456,12 @@ enum WallMeasureMode { case none, outline, opening }
         }
     }
 
+    private func updateRecognitionPriority() {
+        realLife.setSpatialCapturePriority(roomRegistering || roomAlignmentInProgress || roomWall.matching || (scanning && environmentRequested))
+    }
     private func run(reset: Bool = false) {
         guard foreground, !stopped, !fatal else { return }
+        updateRecognitionPriority()
         let shouldReset=reset || pendingMapReset
         let config = SpatialCaptureProfile.configuration(scanning:scanning)
         if (liveWall.capturing || roomRegistering),ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) { config.sceneReconstruction = .meshWithClassification }
@@ -464,7 +502,7 @@ enum WallMeasureMode { case none, outline, opening }
         if ultra && !ARWorldTrackingConfiguration.supportedVideoFormats.contains(where:{$0.captureDeviceType == .builtInUltraWideCamera && $0.captureDevicePosition == .back}) {
             notice="O iOS não disponibilizou 0,5× para esta sessão AR.";return
         }
-        prefersUltraWide=ultra;activeVideoFormat=nil;spatial.stopMoving();hands.reset();spatial.requireSurfaceConfirmation();run()
+        prefersUltraWide=ultra;activeVideoFormat=nil;spatial.stopMoving();hands.reset();if !projectionContinuity.localizedOnce { spatial.requireSurfaceConfirmation() };run()
     }
 
     func toggleScan() {
@@ -553,12 +591,16 @@ enum WallMeasureMode { case none, outline, opening }
         feedback("Aponte para uma área livre da parede por dois segundos. Vou abrir um portal para um bosque.")
     }
     private func releaseUnlocalizedMap() {
+        if projectionContinuity.localizedOnce {
+            localizationTimedOut=true;status="Cena preservada. Recuperando as referências sem reiniciar o mapa.";return
+        }
         // A saved coordinate frame is never transplanted to a guessed camera pose.
         let resumePortal=portalRequested
         let resumeForest=forestWanted || portalGunArmed
-        scanTask?.cancel();scanTask=nil;scanning=false
+        cancelRoomRecovery();scanTask?.cancel();scanTask=nil;scanning=false;projectionContinuity.reset()
         panel.close(recordChange:false);desktop.close(recordChange:false);portal.clear(recordChange:false)
         roomWall.clear();liveWall.clear();spatial.suspendSavedMap()
+        spatial.rememberScene=resumeForest || resumePortal
         savedMapSuspended=true;initialMap=nil;mapStarted=false;planes.removeAll();occluders.values.forEach{$0.removeFromParentNode()};occluders.removeAll()
         poseStability.reset();tracking=false;interactionReady=false;run(reset:true)
         if resumePortal { beginPortal() } else if resumeForest { beginForestRegistration() } else { calibrateCurrentRoom() }
@@ -633,7 +675,8 @@ enum WallMeasureMode { case none, outline, opening }
                 self.panel.close(recordChange:false);self.desktop.close(recordChange:false);self.roomWall.clear();self.liveWall.clear();self.portal.clear(recordChange:false);self.clear(silent:true)
                 self.spatial.resetLiveScene(newWorld:source == nil)
                 self.occluders.values.forEach { $0.removeFromParentNode() };self.occluders.removeAll();self.planes.removeAll();self.meshUpdated.removeAll()
-                self.initialMap=source == nil ? nil : try await self.spatial.loadMap(mappingOnly:true)
+                self.projectionContinuity.reset()
+                self.initialMap=source == nil ? nil : try await self.spatial.loadMap(mappingOnly:true,resumeRememberedScene:true)
                 self.desktopResume.prepare(wasOpen:hadDesktop,savedWindow:self.spatial.restoredDesktop != nil)
                 self.desktopResumeScale=savedScale
                 self.mapStarted=false;self.pendingMapReset=true;self.fatal=false;self.recoveryBusy=false;self.spatial.finishMapChange()
@@ -662,17 +705,18 @@ enum WallMeasureMode { case none, outline, opening }
     func setForeground(_ active: Bool) {
         foreground = active
         if active && started && !recoveryBusy {
-            if liveWall.capturing { if portalRequested { beginPortal() } else { calibrateCurrentRoom() } }
+            if realLife.mode == .vision,environmentRequested,!roomWall.aligned { beginForestRegistration() }
+            else if liveWall.capturing { if portalRequested { beginPortal() } else { calibrateCurrentRoom() } }
             else { run() }
         }
         else if !active {
             SpatialCreatureAudio.shared.stop()
             frameLink?.isPaused=true
-            scanTask?.cancel();scanTask=nil;scanning=false
+            cancelRoomRecovery();scanTask?.cancel();scanTask=nil;scanning=false
             recoveryTimer?.cancel();recoveryTimer=nil
             spatial.stopMoving()
             spatial.saveMap(force:true)
-            spatial.requireSurfaceConfirmation()
+            if !projectionContinuity.localizedOnce { spatial.requireSurfaceConfirmation() }
             desktop.setTracking(false)
             videoRunning=false;view.session.pause(); view.isPlaying = false;view.rendersContinuously=false
             tracking = false;interactionReady=false;poseStability.reset(); _ = gate.update(normal:false, at:0); setVisible(false)
@@ -818,6 +862,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
     func apply(_ command: WallARCommand) {
         guard !recoveryBusy else { return }
+        if command.requiresSpatialWorkspace { realLife.setMode(.vision);spatial.rememberScene=true;spatial.markDirty() }
         switch command {
         case .forestGame(let action):
             switch action {
@@ -924,7 +969,7 @@ enum WallMeasureMode { case none, outline, opening }
         painted?.isHidden = !visible
         spatial.setVisible(visible)
         panel.setTracking(visible)
-        roomWall.setTracking(visible)
+        roomWall.setTracking(visible,preserveProjection:foreground && projectionContinuity.localizedOnce && !comparing)
         liveWall.setTracking(visible)
         if !visible { hands.showProgress(0) }
     }
@@ -948,10 +993,11 @@ enum WallMeasureMode { case none, outline, opening }
         }
         let pose=frame.camera.transform
         let stablePose=poseStability.update(position:SIMD3(pose.columns.3.x,pose.columns.3.y,pose.columns.3.z),forward:SIMD3(pose.columns.2.x,pose.columns.2.y,pose.columns.2.z),time:frame.timestamp)
-        let good = gate.update(normal:normal && stablePose,at:frame.timestamp,transient:transient && stablePose)
+        let good = gate.update(normal:normal,at:frame.timestamp,transient:transient)
         nearFieldOcclusion.update(frame,enabled:good && !comparing)
         interactionReady=good && normal && stablePose
         let readiness=spatial.readiness(cameraStable:good),worldReady=readiness.localized
+        let projected=projectionContinuity.update(localized:worldReady || (good && roomWall.aligned))
         if desktopResume.consume(cameraStable:interactionReady,savedWindowPending:spatial.restoredDesktop != nil) {
             desktop.open(tracking:true);desktop.resize(desktopResumeScale/0.7)
             notice="Esse mapa antigo não tinha a janela do PC. Ela foi reaberta à sua frente."
@@ -962,7 +1008,7 @@ enum WallMeasureMode { case none, outline, opening }
         // Extend the visual map once after walking into another area and stopping.
         // This does not restart surface reconstruction or update meshes per frame.
         spatial.persistenceTick(frame,allowExpansion:interactionReady)
-        spatial.setVisible(good && !comparing)
+        spatial.setVisible(projected && !comparing)
         if good && normal && !comparing {
             if scanning { spatial.validateSupports(frame) }
             else { spatial.reuseLocalizedSupports() }
@@ -970,7 +1016,7 @@ enum WallMeasureMode { case none, outline, opening }
         if good && !comparing { spatial.stepSimulation(frame.timestamp);roomWall.frameCyberpunk(frame) }
         panel.setTracking(panel.wristMenu ? interactionReady : readiness.panelReady)
         desktop.setTracking(readiness.desktopReady)
-        roomWall.setTracking(good)
+        roomWall.setTracking(good,preserveProjection:projected && !comparing)
         liveWall.setTracking(good)
         portal.frame(frame,stable:interactionReady)
         forestGame.frame(time:frame.timestamp,stable:interactionReady && roomWall.forestActive && !panel.visible && !spatial.placing)
@@ -981,8 +1027,8 @@ enum WallMeasureMode { case none, outline, opening }
         if headset { onHeadsetFrame?(frame) }
         hands.update(frame,view:view,enabled:!webWindowVisible && !fatal && !roomWall.matching && !roomSetupPresented)
         if tracking != worldReady {
-            if !good { spatial.requireSurfaceConfirmation() }
-            tracking = worldReady;painted?.isHidden = !worldReady || comparing
+            if !good && !projectionContinuity.localizedOnce { spatial.requireSurfaceConfirmation() }
+            tracking = worldReady;painted?.isHidden = !projected || comparing
             if !worldReady { armRecoveryTimer() }
             status = worldReady ? (selected ? "Parede fixada. Pode mudar o material por voz." : scanning ? "Lendo novas superfícies." : "Mapa localizado e referências recuperadas.") : "Recuperando as referências do mapa. Mostre o ambiente salvo."
         }
@@ -1393,11 +1439,16 @@ struct WallCameraView: UIViewRepresentable {
             .onChange(of:model.desktopResponse) { _,data in if let data { controller.desktop.receive(data) } }
             .onChange(of:model.message) { _,text in controller.panel.showResult(text) }
             .onChange(of:model.realLifeMode) { _,mode in
+                if mode != .vision { controller.cancelRoomRecovery() }
                 controller.hands.reset();controller.spatial.stopMoving()
                 controller.panel.hand(nil);_=controller.desktop.hand(nil);controller.spatial.hand(nil)
                 controller.realLife.setMode(mode)
                 controller.hands.setSkeletonVisible(mode != .camera && (!immersive || mode != .vision))
                 if mode != .vision { controller.panel.close(recordChange:false) }
+                else { controller.resumeRoomRecoveryIfNeeded() }
+            }
+            .onChange(of:controller.realLife.mode) { _,mode in
+                if model.realLifeMode != mode { model.realLifeMode=mode }
             }
             .onChange(of:model.realLifeAction,initial:true) { _,action in
                 guard let action else { return };model.realLifeAction=nil

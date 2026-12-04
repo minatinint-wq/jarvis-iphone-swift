@@ -32,8 +32,9 @@ struct SpatialScannedRoomRecord:Codable {
     var style:String = "white"
     var forest:Bool? = nil
     var kitchen:Bool? = nil
+    var cyberpunk:Bool? = nil
     var mappingOnly:Self {
-        var copy=self;copy.plane=nil;copy.forest=false;copy.kitchen=false;return copy
+        var copy=self;copy.plane=nil;copy.forest=false;copy.kitchen=false;copy.cyberpunk=false;return copy
     }
 }
 
@@ -145,11 +146,16 @@ struct SpatialArchive: Codable {
     var location:SpatialMapLocation? = nil
     var scannedRoom:SpatialScannedRoomRecord? = nil
     var portal:SpatialPortalRecord? = nil
+    var rememberScene:Bool? = nil
+
+    /// Legacy forest preferences alone cannot reactivate a scene. Only an
+    /// explicitly remembered scene written by revision 48 resumes its contents.
+    var entryState:Self { rememberScene == true ? self : mappingOnly }
 
     /// Keep the measured coordinate frame; a new visit starts with the real camera.
     /// The stored archive is not modified by this in-memory projection.
     var mappingOnly:Self {
-        var copy=self;copy.objects=[];copy.panel=nil;copy.desktop=nil;copy.portal=nil
+        var copy=self;copy.objects=[];copy.panel=nil;copy.desktop=nil;copy.portal=nil;copy.rememberScene=false
         copy.scannedRoom=scannedRoom?.mappingOnly;return copy
     }
 

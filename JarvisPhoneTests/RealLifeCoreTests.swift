@@ -7,6 +7,67 @@ import SwiftUI
 @testable import JarvisPhone
 
 final class RealLifeCoreTests:XCTestCase {
+    func testRoomRecoveryContinuesObservationWindowsUntilMatchedOrCancelled() {
+        var cycle=SpatialRoomRecoveryCycle();XCTAssertNil(cycle.nextAttempt())
+        cycle.start()
+        XCTAssertEqual(cycle.nextAttempt(),1)
+        XCTAssertEqual(cycle.nextAttempt(),2,"Missing geometry must trigger another window, not stop recovery")
+        XCTAssertEqual(cycle.nextAttempt(),3,"An ambiguous fit must keep collecting references")
+        cycle.matched();XCTAssertNil(cycle.nextAttempt())
+        cycle.start();XCTAssertEqual(cycle.nextAttempt(),1);cycle.cancel();XCTAssertNil(cycle.nextAttempt())
+        XCTAssertEqual(SpatialCaptureProfile.scanSeconds,8)
+    }
+    func testProjectionKeepsTheConfirmedWorldAcrossTrackingDipsUntilExplicitReset() {
+        var projection=SpatialProjectionContinuity()
+        XCTAssertFalse(projection.update(localized:false),"A fresh unresolved map is not a located room")
+        XCTAssertTrue(projection.update(localized:true))
+        for _ in 0..<120 { XCTAssertTrue(projection.update(localized:false),"Keep already loaded scene nodes while references recover") }
+        projection.reset();XCTAssertFalse(projection.update(localized:false))
+    }
+    func testRememberedScenePreservesRoomObjectsAndPanelsButLegacyMapsStayNeutral() throws {
+        let room=SpatialRoom(id:UUID(),name:"Quarto",origin:SpatialArchive.values(matrix_identity_float4x4))
+        let object=SpatialObjectRecord(id:UUID(),model:"animated_robot",room:room.id,anchor:UUID(),localTransform:room.origin,scale:0.4,updated:Date())
+        let scanned=SpatialScannedRoomRecord(anchor:UUID(),transform:room.origin,sourceSHA256:String(repeating:"a",count:64),forest:true,kitchen:false,cyberpunk:true)
+        var archive=SpatialArchive(world:UUID(),rooms:[room],objects:[object],panel:.init(anchor:UUID(),module:"spotify",scale:0.5),desktop:.init(anchor:UUID(),scale:0.7),map:Data([1,2,3]),saved:Date(),scannedRoom:scanned)
+        XCTAssertTrue(archive.entryState.objects.isEmpty);XCTAssertEqual(archive.entryState.scannedRoom?.forest,false)
+        archive.rememberScene=true
+        let decoded=try JSONDecoder().decode(SpatialArchive.self,from:JSONEncoder().encode(archive)),restored=decoded.entryState
+        XCTAssertEqual(restored.map,archive.map);XCTAssertEqual(restored.objects.first?.anchor,object.anchor)
+        XCTAssertEqual(restored.panel?.module,"spotify");XCTAssertNotNil(restored.desktop)
+        XCTAssertEqual(restored.scannedRoom?.cyberpunk,true);XCTAssertEqual(restored.scannedRoom?.forest,true)
+        XCTAssertEqual(restored.scannedRoom?.transform,room.origin)
+        XCTAssertTrue(restored.mappingOnly.objects.isEmpty);XCTAssertEqual(restored.mappingOnly.rememberScene,false)
+    }
+    @MainActor func testCyberpunkSelectionReturnsFromImageLensWithoutReplacingWorld() {
+        let cyberKey="jarvis.room.cyberpunk.v43",before=UserDefaults.standard.object(forKey:cyberKey)
+        defer { if let before { UserDefaults.standard.set(before,forKey:cyberKey) } else { UserDefaults.standard.removeObject(forKey:cyberKey) } }
+        let controller=WallARController(),session=controller.view.session,scene=controller.view.scene
+        let existing=SCNNode();scene.rootNode.addChildNode(existing)
+        controller.realLife.setMode(.cars);controller.apply(.roomCyberpunk(true))
+        XCTAssertEqual(controller.realLife.mode,.vision);XCTAssertTrue(controller.environmentRequested)
+        XCTAssertTrue(controller.view.session === session);XCTAssertTrue(controller.view.scene === scene);XCTAssertTrue(existing.parent === scene.rootNode)
+        XCTAssertTrue(controller.spatial.rememberScene)
+        XCTAssertFalse(WallARCommand.headset(true).requiresSpatialWorkspace,"Putting on VR must not close Libras or strings")
+        controller.stop()
+    }
+    @MainActor func testIdentificationWaitsForLidarPriorityThenResumesItsOwnDeadline() async throws {
+        let engine=RealLifeEngine();defer { engine.stop() }
+        engine.setSpatialCapturePriority(true);engine.requestIdentification()
+        try await Task.sleep(for:.milliseconds(4150))
+        XCTAssertNil(engine.identificationReply);XCTAssertTrue(engine.identification.contains("quarto"))
+        engine.setSpatialCapturePriority(false)
+        try await Task.sleep(for:.milliseconds(4150))
+        XCTAssertNotNil(engine.identificationReply,"Recognition must resume after the room reading finishes")
+    }
+    func testCroppedIndexCanKeepAnObservedPointerWithoutInventingACompleteHand() {
+        var confidence=[Float](repeating:0,count:21)
+        for index in [5,6,8] { confidence[index]=0.9 }
+        XCTAssertTrue(HandPoseInput.partialPointer(confidence));XCTAssertFalse(HandPoseInput.recognizable(confidence))
+        confidence[8]=0.2;XCTAssertFalse(HandPoseInput.partialPointer(confidence))
+        XCTAssertFalse(HandPoseInput.partialPointer([0.9,0.9,0.9]))
+        let points:[CGPoint?]=(0..<21).map{index in [5,6,8].contains(index) ? CGPoint(x:100,y:CGFloat(200-index*10)) : nil}
+        XCTAssertFalse(SpatialHandMath.pointing(points));XCTAssertFalse(SpatialHandMath.openPalm(points));XCTAssertFalse(SpatialHandMath.closedFist(points))
+    }
     func testIdentificationSpeaksOnlyRecognizedClassesAndFiltersRequestedCategory() {
         func row(_ label:String,_ confidence:Float)->RealLifeDetection {
             var value=RealLifeDetection(label:label,box:CGRect(x:0.2,y:0.3,width:0.2,height:0.3),confidence:confidence)

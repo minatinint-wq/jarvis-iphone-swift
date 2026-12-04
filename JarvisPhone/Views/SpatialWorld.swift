@@ -437,10 +437,12 @@ enum SpatialTheme: String, CaseIterable {
         }
     }
 
-    func loadMap(mappingOnly:Bool=false) async throws -> ARWorldMap? {
+    var rememberScene=false
+    func loadMap(mappingOnly:Bool=false,resumeRememberedScene:Bool=false) async throws -> ARWorldMap? {
         let saved = try await Task.detached(priority:.utility) { try SpatialArchive.load() }.value
         guard let saved else { return nil }
-        let archive=mappingOnly ? saved.mappingOnly : saved
+        let archive=resumeRememberedScene ? saved.entryState : mappingOnly ? saved.mappingOnly : saved
+        rememberScene=archive.rememberScene == true
         let map = try NSKeyedUnarchiver.unarchivedObject(ofClass:ARWorldMap.self,from:archive.map)
         guard let map, archive.objects.allSatisfy({ record in map.anchors.contains { $0.identifier == record.anchor && $0.name == "JarvisObject:" + record.id.uuidString } }),
               archive.panel.map({ panel in map.anchors.contains { $0.identifier == panel.anchor && $0.name == "JarvisControlPanel" } }) ?? true,
@@ -507,7 +509,7 @@ enum SpatialTheme: String, CaseIterable {
         guard force || revision != lastSavedRevision else { return }
         lastSaveAttempt=frame.timestamp;saving=true
         let savedPosition=SIMD3(frame.camera.transform.columns.3.x,frame.camera.transform.columns.3.y,frame.camera.transform.columns.3.z),savedTime=frame.timestamp
-        let epoch=persistenceEpoch,savedRevision=revision, snapshot=Array(records.values), roomSnapshot=rooms, world=worldID, panel=panelSnapshot?(),desktop=desktopSnapshot?(),location=locationHint ?? savedLocation,scannedRoom=scannedRoomSnapshot?(),portal=portalSnapshot?()
+        let epoch=persistenceEpoch,savedRevision=revision, snapshot=Array(records.values), roomSnapshot=rooms, world=worldID, panel=panelSnapshot?(),desktop=desktopSnapshot?(),location=locationHint ?? savedLocation,scannedRoom=scannedRoomSnapshot?(),portal=portalSnapshot?(),remembered=rememberScene
         view.session.getCurrentWorldMap { [self] map,error in
             Task { @MainActor in
                 guard epoch == self.persistenceEpoch else { return }
@@ -522,7 +524,7 @@ enum SpatialTheme: String, CaseIterable {
                 self.storageQueue.async {
                     do {
                         let bytes=try NSKeyedArchiver.archivedData(withRootObject:map,requiringSecureCoding:true)
-                        let archive=SpatialArchive(world:world,rooms:roomSnapshot,objects:snapshot,panel:panel,desktop:desktop,map:bytes,saved:Date(),location:location,scannedRoom:scannedRoom,portal:portal)
+                        let archive=SpatialArchive(world:world,rooms:roomSnapshot,objects:snapshot,panel:panel,desktop:desktop,map:bytes,saved:Date(),location:location,scannedRoom:scannedRoom,portal:portal,rememberScene:remembered)
                         try archive.write(singleMap:true)
                         Task { @MainActor in guard epoch == self.persistenceEpoch else { return };self.saving=false;self.lastSavedRevision=savedRevision;self.areaSaveGate.record(position:savedPosition,time:savedTime);self.persistenceStatus="Salvo no iPhone: \(snapshot.count) objetos e \(roomSnapshot.count) ambientes." }
                     } catch {
@@ -556,6 +558,7 @@ enum SpatialTheme: String, CaseIterable {
 
 
     func resetLiveScene(newWorld: Bool) {
+        rememberScene=false
         stopMoving();player?.stop();playingID=nil
         objects.values.forEach { $0.removeFromParentNode() }
         objects.removeAll();anchors.removeAll();supports.removeAll();planes.removeAll();radii.removeAll();records.removeAll();restored.removeAll();supportProofs.removeAll()

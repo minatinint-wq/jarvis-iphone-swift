@@ -1,5 +1,26 @@
 import ARKit
 
+/// A failed capture is another observation window, never a new coordinate frame.
+struct SpatialRoomRecoveryCycle {
+    private(set) var attempt=0
+    private(set) var active=false
+    mutating func start() { attempt=0;active=true }
+    mutating func nextAttempt()->Int? { guard active else { return nil };attempt+=1;return attempt }
+    mutating func matched() { active=false }
+    mutating func cancel() { active=false }
+}
+
+/// Projection and interaction have different requirements. Retain loaded nodes
+/// through tracking dips, but never manufacture localization for a fresh map.
+struct SpatialProjectionContinuity {
+    private(set) var localizedOnce=false
+    mutating func update(localized:Bool)->Bool {
+        if localized { localizedOnce=true }
+        return localizedOnce
+    }
+    mutating func reset() { localizedOnce=false }
+}
+
 /// Dynamic people occlusion stays active without rebuilding the room mesh.
 /// Acquiring new static surfaces remains an explicit, short-lived operation.
 enum SpatialCaptureProfile {

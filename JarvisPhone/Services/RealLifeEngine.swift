@@ -24,16 +24,20 @@ private final class RealLifeFrameProcessor:@unchecked Sendable {
     private let queue=DispatchQueue(label:"jarvis.real-life.inference",qos:.userInitiated)
     private let lock=NSLock()
     private var busy=false
+    private var suspended=false
+    func setSuspended(_ value:Bool) { lock.lock();suspended=value;lock.unlock() }
+    private func isSuspended()->Bool { lock.lock();defer { lock.unlock() };return suspended }
     private var detector:VNCoreMLModel?
     private var modelError:String?
     private var tracks=RealLifeTracks()
     private var votes:[UUID:RealLifePlateVote]=[:]
     private let context=CIContext(options:[.cacheIntermediates:false])
     func submit(_ pixels:CVPixelBuffer,orientation:CGImagePropertyOrientation,transform:CGAffineTransform,time:Double,mode:RealLifeMode,completion:@escaping(RealLifeFrameResult)->Void) {
-        lock.lock();guard !busy else { lock.unlock();return };busy=true;lock.unlock()
+        lock.lock();guard !busy,!suspended else { lock.unlock();return };busy=true;lock.unlock()
         queue.async { [self] in
             defer { lock.lock();busy=false;lock.unlock() }
             autoreleasepool {
+                guard !isSuspended() else { return }
                 let start=ProcessInfo.processInfo.systemUptime
                 var result=RealLifeFrameResult()
                 do {
@@ -84,7 +88,7 @@ private final class RealLifeFrameProcessor:@unchecked Sendable {
                             result.message=vehicles.isEmpty ? "Nenhum veículo confirmado na imagem." : "\(vehicles.count) veículos · placa por votação local · modelo específico não identificado."
                         }
                     }
-                    if mode == .translate || mode == .vision {
+                    if mode == .translate && !isSuspended() {
                         let request=VNRecognizeTextRequest();request.recognitionLevel = mode == .translate ? .accurate : .fast
                         request.automaticallyDetectsLanguage=true;request.usesLanguageCorrection=true
                         try VNImageRequestHandler(cvPixelBuffer:pixels,orientation:orientation).perform([request])
@@ -136,6 +140,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     @Published private(set) var status="A câmera AR também alimenta os modos Vida Real."
     @Published private(set) var latencyMS:Double=0
     @Published private(set) var paused=false
+    @Published private(set) var spatialCapturePriority=false
     @Published private(set) var drawing=RealLifeDrawing()
     @Published private(set) var note:String?
     @Published private(set) var notePoint:CGPoint?
@@ -177,6 +182,18 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         status = value == .libras ? "Datilologia local · mostre uma letra estática suportada." : value == .strings ? "Una indicador e polegar para tocar; abra para soltar. A altura escolhe a nota." : value == .sketch ? "Indicador estendido desenha. Abra a mão para interromper o traço." : value == .camera ? "Captura protegida na mesma câmera. Imagens exportadas têm fundo borrado." : "Modo \(value.title) · a câmera continua aberta."
     }
     func togglePause() { setPaused(!paused) }
+    func setSpatialCapturePriority(_ value:Bool) {
+        guard spatialCapturePriority != value else { return }
+        spatialCapturePriority=value;processor.setSuspended(value)
+        if value {
+            generation=UUID();identificationTimeout?.cancel();lastDetectionArrival = -.infinity
+            detections=[];text=[]
+            if identificationPending { identification="Reconhecendo o quarto. A identificação volta quando a leitura terminar." }
+        } else {
+            lastFrameTime = -.infinity
+            if identificationPending { armIdentificationTimeout() }
+        }
+    }
     func setPaused(_ value:Bool) {
         paused=value
         if paused { player.silence();drawing.hand(nil,drawing:false) }
@@ -188,13 +205,13 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         let face=view.window?.windowScene?.interfaceOrientation ?? .portrait
         displayAspect=view.bounds.width/max(1,view.bounds.height)
         orientation=face == .landscapeLeft ? .down : face == .landscapeRight ? .up : face == .portraitUpsideDown ? .left : .right
-        guard !paused,[.vision,.cars,.translate].contains(mode),frame.timestamp-lastFrameTime>=(ProcessInfo.processInfo.thermalState == .serious ? 0.8 : mode == .translate ? 0.6 : 0.35) else { return }
+        guard !paused,!spatialCapturePriority,[.vision,.cars,.translate].contains(mode),frame.timestamp-lastFrameTime>=(ProcessInfo.processInfo.thermalState == .serious ? 0.8 : mode == .translate ? 0.6 : 0.35) else { return }
         lastFrameTime=frame.timestamp
         let own=generation,selected=mode
         let transform=frame.displayTransform(for:face,viewportSize:view.bounds.size)
         processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:selected) { [weak self] result in
             Task { @MainActor in
-                guard let self,!self.stopped,self.generation==own,self.mode==selected,!self.paused else { return }
+                guard let self,!self.stopped,self.generation==own,self.mode==selected,!self.paused,!self.spatialCapturePriority else { return }
                 self.detections=result.detections;self.text=result.text;self.status=result.message;self.latencyMS=result.milliseconds
                 self.lastDetectionArrival=ProcessInfo.processInfo.systemUptime
                 if self.identificationPending { self.finishIdentification() }
@@ -256,10 +273,15 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         if paused { setPaused(false) }
         identificationTimeout?.cancel();identificationReply=nil
         identificationKind=kind;identificationPending=true;identification="Identificando animais e objetos…"
+        if spatialCapturePriority { identification="Reconhecendo o quarto. A identificação volta quando a leitura terminar.";return }
         if ProcessInfo.processInfo.systemUptime-lastDetectionArrival<1.2 { finishIdentification();return }
+        armIdentificationTimeout()
+    }
+    private func armIdentificationTimeout() {
+        identificationTimeout?.cancel()
         identificationTimeout=Task { [weak self] in
             do { try await Task.sleep(for:.seconds(4)) } catch { return }
-            guard let self,self.identificationPending,!self.stopped else { return }
+            guard let self,self.identificationPending,!self.stopped,!self.spatialCapturePriority else { return }
             self.identificationPending=false
             self.identification="A câmera ainda não confirmou uma identificação. Aponte e tente novamente."
             self.identificationReply=self.identification

@@ -1,4 +1,4 @@
-# Vida Real — revisão 47
+# Vida Real — revisão 48
 
 ## Direção da entrega
 
@@ -6,7 +6,23 @@ A especificação importada descrevia uma revisão antiga. A revisão 46 já tin
 voz, ARKit, óculos com duas vistas, ponte e instrumentos. Esses caminhos foram
 preservados. Vida Real mantém `studioMode=wallAR` como host compatível: trocar a
 lente não cria outra câmera nem reinicia o ARWorldMap. O início continua neutro,
-sem abrir bosque ou outro ambiente automaticamente.
+sem abrir bosque por preferências legadas. A partir da revisão 48, uma seleção
+espacial explícita passa a lembrar ambiente, objetos e painéis junto do mapa.
+Um arquivo antigo sem essa marca ainda abre neutro. Alternar lentes não desmonta
+a cena; a cena já localizada permanece carregada durante oscilações de tracking.
+
+O Cyberpunk repete leituras de 8 segundos, com uma pausa de 2 segundos entre
+tentativas, acumulando geometria até confirmar um encaixe único. Trocar para
+outro módulo, desligar o ambiente ou sair do app cancela a captura. O detector
+e OCR cedem prioridade durante leitura/encaixe; voltam nas pausas e ao terminar.
+OCR só roda no tradutor ou no scanner de placas, não junto do detector genérico.
+Uma cena confirmada não sofre reset automático do mapa por perda de tracking.
+Um mapa inicial ainda não localizado pode dar lugar a uma sessão de recuperação,
+preservando o arquivo salvo; não se projeta uma posição física inventada.
+
+O indicador parcialmente enquadrado pode manter o cursor quando três pontos
+reais forem detectados. Mão incompleta não ativa pinça, clique ou letra Libras.
+A profundidade normal da sessão é usada quando a suavizada não está disponível.
 
 | Lente | Execução no iPhone | Limite desta revisão |
 |---|---|---|

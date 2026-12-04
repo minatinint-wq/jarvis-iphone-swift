@@ -2,6 +2,21 @@
 
 Base: revisão 46, commit `798959a552748f4173dd62d23a23d0c3c38386f9`.
 
+Revisão 48: base verificada `aee9f782f913f6a1a23bb9cc30b66dad4ec25119`
+(71 XCTest aprovados; usuário confirmou reconhecimento, relatou recuperação do
+Cyberpunk parada após a primeira leitura). TEST-AR-RECOVERY-048 cobre repetição
+automática; TEST-AR-CONTINUITY-048 cobre estado lembrado e projeção retida;
+TEST-HAND-CROP-048 cobre indicador parcialmente enquadrado sem gesto inventado.
+
+Propagação desta correção: WallARController → RoomForestRegistration,
+SpatialArchive/ScannedRoomWall → sala/porta/cozinha, RealLifeEngine → voz/HUD,
+SpatialHands/HandPoseInput → gestos/cordas/Libras. Evidência: `rg
+"roomRecovery|projectionContinuity|rememberScene|setSpatialCapturePriority|partialPointer"
+JarvisPhone`. Aceitação: `ios-build.yml` com `scripts/vida-real-tests.txt`
+(77 casos selecionados) e `xtool-phone.yml` com `ui_only=true`, no projeto Swift,
+limites de 20/25 minutos. O runner usa fixtures públicas e os testes reais do
+detector; alinhamento físico e foco da câmera continuam exigindo o iPhone.
+
 | Módulo alterado | Consumidores | Evidência de dependência | Aceitação |
 |---|---|---|---|
 | PhoneMedia/PhoneWakeListener | RemoteAssistant, áudio, Vida Real | `rg "WakeConversationWindow|wake\." JarvisPhone` | RealLifeVoiceTests + testes de mute e mídia existentes |

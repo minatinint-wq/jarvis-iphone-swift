@@ -99,7 +99,7 @@ enum SpatialHandMath {
     /// Scene depth is in captured-image coordinates. Require a coherent patch
     /// with high confidence, rather than reading a single mixed edge pixel.
     static func worldPoint(_ point: CGPoint, frame: ARFrame) -> SIMD3<Float>? {
-        guard let depth=frame.smoothedSceneDepth,let confidence=depth.confidenceMap else { return nil }
+        guard let depth=frame.smoothedSceneDepth ?? frame.sceneDepth,let confidence=depth.confidenceMap else { return nil }
         let map=depth.depthMap
         CVPixelBufferLockBaseAddress(map,.readOnly);CVPixelBufferLockBaseAddress(confidence,.readOnly)
         defer { CVPixelBufferUnlockBaseAddress(map,.readOnly);CVPixelBufferUnlockBaseAddress(confidence,.readOnly) }
@@ -250,6 +250,7 @@ enum SpatialHandMath {
             autoreleasepool {
             let luminance=Self.luminance(pixels)
             var positions:[CGPoint?]=[];var ratio:Double?;var rawTip:CGPoint?;var rawPalm:CGPoint?;var detectorError=false
+            var partialPointer=false
             var dualPinch:[CGPoint]?
             var landmarks:[[CGPoint?]]=[]
             do {
@@ -257,7 +258,9 @@ enum SpatialHandMath {
                 try VNImageRequestHandler(ciImage:image,orientation:imageOrientation).perform([request])
                 let keys:[VNHumanHandPoseObservation.JointName]=[.wrist,.thumbCMC,.thumbMP,.thumbIP,.thumbTip,.indexMCP,.indexPIP,.indexDIP,.indexTip,.middleMCP,.middlePIP,.middleDIP,.middleTip,.ringMCP,.ringPIP,.ringDIP,.ringTip,.littleMCP,.littlePIP,.littleDIP,.littleTip]
                 let candidates=(request.results ?? []).compactMap { hand -> [VNHumanHandPoseObservation.JointName:VNRecognizedPoint]? in
-                    guard let joints=try? hand.recognizedPoints(.all),HandPoseInput.recognizable(joints.values.map(\.confidence)) else { return nil };return joints
+                    guard let joints=try? hand.recognizedPoints(.all) else { return nil }
+                    let confidence=keys.map{joints[$0]?.confidence ?? 0}
+                    guard HandPoseInput.recognizable(confidence) || HandPoseInput.partialPointer(confidence) else { return nil };return joints
                 }
                 let orientedSize=(imageOrientation == .left || imageOrientation == .right) ? CGSize(width:resolution.height,height:resolution.width) : resolution
                 landmarks=candidates.map { joints in keys.map { key -> CGPoint? in
@@ -265,6 +268,7 @@ enum SpatialHandMath {
                     return CGPoint(x:point.location.x*orientedSize.width,y:(1-point.location.y)*orientedSize.height)
                 } }
                 let pinches=candidates.compactMap { joints -> CGPoint? in
+                    guard HandPoseInput.recognizable(keys.map{joints[$0]?.confidence ?? 0}) else { return nil }
                     guard let a=joints[.thumbTip],let b=joints[.indexTip],min(a.confidence,b.confidence)>=HandPoseInput.pinchConfidence else { return nil }
                     let raw=keys.map { key -> CGPoint? in
                         guard let joint=joints[key],joint.confidence>=HandPoseInput.jointConfidence else { return nil }
@@ -286,6 +290,7 @@ enum SpatialHandMath {
                     return score(a)<score(b)
                 }
                 if let joints {
+                    partialPointer = !HandPoseInput.recognizable(keys.map{joints[$0]?.confidence ?? 0}) && HandPoseInput.partialPointer(keys.map{joints[$0]?.confidence ?? 0})
                     let raw=keys.map { key -> CGPoint? in
                         guard let p=joints[key],p.confidence>=HandPoseInput.jointConfidence else { return nil }
                         return SpatialHandMath.rawPoint(p.location,orientation:imageOrientation)
@@ -301,7 +306,7 @@ enum SpatialHandMath {
                     }
                 }
             } catch { detectorError=true }
-            let result=positions,amount=ratio,tip=rawTip,palm=rawPalm,failed=detectorError,both=dualPinch,landmarkResult=landmarks
+            let result=positions,amount=partialPointer ? nil : ratio,tip=rawTip,palm=rawPalm,failed=detectorError,both=partialPointer ? nil : dualPinch,landmarkResult=landmarks,partial=partialPointer
             Task { @MainActor [weak self] in
                 guard let self else { return };self.busy=false
                 defer { self.syncMirror() }
@@ -310,7 +315,7 @@ enum SpatialHandMath {
                 self.onLandmarks?(now-stamp<0.45 ? landmarkResult : [],stamp)
                 self.latencyMS=(now-stamp)*1000;self.hasHand=false;self.hasDepth=false
                 guard now-stamp<0.9 else { self.cursor.isHidden=true;if now-self.lastSeen>0.45 { self.bones.path=nil };self.onSample?(nil);self.report("Detector atrasado. Retomando a mão…");return }
-                guard result.count==21,result.compactMap({$0}).count>=5 else {
+                guard result.count==21,result.compactMap({$0}).count>=5 || partial else {
                     if now-self.lastSeen>0.45 { self.cursor.isHidden=true;self.bones.path=nil;self.smoothed=nil }
                     self.report(failed ? "O detector não processou a imagem. Toque nos cartões enquanto ele retoma." : luminance<0.10 ? "Pouca luz na imagem. Mostre indicador e polegar à câmera." : "Indicador ainda não localizado. Afaste um pouco a mão da lente.")
                     self.onSample?(nil);return
@@ -334,9 +339,9 @@ enum SpatialHandMath {
                 self.smoothed=p;self.lastSeen=now;self.lastRawTip=tip;self.cursor.center=p;self.cursor.isHidden=closed
                 self.hasHand=true
                 self.cursor.layer.borderColor=(amount == nil ? UIColor.yellow : amount!<0.28 ? UIColor.orange : .cyan).cgColor
-                let pointing = SpatialHandMath.pointing(result)
+                let pointing = !partial && SpatialHandMath.pointing(result)
                 let gun=SpatialHandMath.portalGun(result)
-                self.report(closed ? "Mão fechada · abrir catálogo de efeitos" : pointing ? "Indicador · mantenha sobre o alvo por 2 segundos" : amount == nil ? "Mostre indicador e polegar para usar pinça." : amount! < 0.28 ? "Pinça · arrastar" : "Mão livre")
+                self.report(partial ? "Indicador acompanhado · mostre a mão inteira para clicar, fazer pinça ou sinais." : closed ? "Mão fechada · abrir catálogo de efeitos" : pointing ? "Indicador · mantenha sobre o alvo por 2 segundos" : amount == nil ? "Mostre indicador e polegar para usar pinça." : amount! < 0.28 ? "Pinça · arrastar" : "Mão livre")
                 let world=tip.flatMap { SpatialHandMath.worldPoint($0,frame:frame) },palmWorld=palm.flatMap { SpatialHandMath.worldPoint($0,frame:frame) }
                 self.hasDepth=world != nil
                 self.smoothedWorld=world.map { value in self.smoothedWorld.map { $0+(value-$0)*Float(alpha) } ?? value }

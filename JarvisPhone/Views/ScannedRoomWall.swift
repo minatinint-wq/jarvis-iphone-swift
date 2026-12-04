@@ -362,15 +362,15 @@ struct ScannedRoomManifest:Decodable {
     }
     func clearPaint() { patch?.removeFromParentNode();patch=nil;chosen=nil;armed=false;onChange?() }
     func cancelPaint() { armed=false;dwell.reset() }
-    func setTracking(_ value:Bool) { tracking=value;root?.isHidden = !value }
+    func setTracking(_ value:Bool,preserveProjection:Bool=false) { tracking=value;root?.isHidden = !(value || (preserveProjection && aligned)) }
     func update(_ anchor:ARAnchor) { if anchor.identifier==self.anchor?.identifier { self.anchor=anchor;root?.simdTransform=anchor.transform } }
     func snapshot()->SpatialScannedRoomRecord? {
         guard let anchor,let m=manifest else { return nil }
-        return SpatialScannedRoomRecord(anchor:anchor.identifier,transform:SpatialArchive.values(anchor.transform),sourceSHA256:m.sourceSHA256,plane:chosen,style:style,forest:forestActive,kitchen:kitchenActive)
+        return SpatialScannedRoomRecord(anchor:anchor.identifier,transform:SpatialArchive.values(anchor.transform),sourceSHA256:m.sourceSHA256,plane:chosen,style:style,forest:forestActive,kitchen:kitchenActive,cyberpunk:cyberpunkSelected)
     }
     @discardableResult func restore(_ saved:SpatialScannedRoomRecord,anchor:ARAnchor)->Bool {
         guard prepare(),manifest?.sourceSHA256==saved.sourceSHA256 else { return false }
-        clear();style=saved.style;install(anchor);if let id=saved.plane { paint(id) };_ = setForest(saved.forest ?? false);_ = setKitchen(saved.kitchen ?? false);return true
+        clear();if let cyberpunk=saved.cyberpunk { selectCyberpunk(cyberpunk) };style=saved.style;install(anchor);if let id=saved.plane { paint(id) };_ = setForest(saved.forest ?? false);_ = setKitchen(saved.kitchen ?? false);return true
     }
     func clear(preserveAnchor:Bool=false) {
         if !preserveAnchor,let anchor { view.session.remove(anchor:anchor) }
