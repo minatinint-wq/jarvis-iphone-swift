@@ -13,7 +13,7 @@ SpatialArchive/ScannedRoomWall → sala/porta/cozinha, RealLifeEngine → voz/HU
 SpatialHands/HandPoseInput → gestos/cordas/Libras. Evidência: `rg
 "roomRecovery|projectionContinuity|rememberScene|setSpatialCapturePriority|partialPointer"
 JarvisPhone`. Aceitação: `ios-build.yml` com `scripts/vida-real-tests.txt`
-(77 casos selecionados) e `xtool-phone.yml` com `ui_only=true`, no projeto Swift,
+(78 casos selecionados) e `xtool-phone.yml` com `ui_only=true`, no projeto Swift,
 limites de 20/25 minutos. O runner usa fixtures públicas e os testes reais do
 detector; alinhamento físico e foco da câmera continuam exigindo o iPhone.
 

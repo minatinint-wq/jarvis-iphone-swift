@@ -7,6 +7,18 @@ import SwiftUI
 @testable import JarvisPhone
 
 final class RealLifeCoreTests:XCTestCase {
+    @MainActor func testRestoredOldForestCannotOverwriteANewCyberpunkRequest() {
+        let key="jarvis.room.cyberpunk.v43",previous=UserDefaults.standard.object(forKey:key)
+        defer { if let previous { UserDefaults.standard.set(previous,forKey:key) } else { UserDefaults.standard.removeObject(forKey:key) } }
+        let controller=WallARController()
+        let saved=SpatialScannedRoomRecord(anchor:UUID(),transform:SpatialArchive.values(matrix_identity_float4x4),sourceSHA256:String(repeating:"a",count:64),forest:true,kitchen:false,cyberpunk:false)
+        controller.apply(.roomCyberpunk(true))
+        let current=controller.roomRecordForRestoration(saved)
+        XCTAssertEqual(current.cyberpunk,true);XCTAssertEqual(current.forest,true)
+        XCTAssertEqual(current.anchor,saved.anchor);XCTAssertEqual(current.transform,saved.transform)
+        controller.apply(.roomCyberpunk(false));XCTAssertEqual(controller.roomRecordForRestoration(saved).forest,false)
+        controller.stop()
+    }
     func testRoomRecoveryContinuesObservationWindowsUntilMatchedOrCancelled() {
         var cycle=SpatialRoomRecoveryCycle();XCTAssertNil(cycle.nextAttempt())
         cycle.start()

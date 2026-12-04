@@ -153,9 +153,12 @@ enum WallMeasureMode { case none, outline, opening }
     private var roomRegistrationID=UUID()
     private var roomRecovery=SpatialRoomRecoveryCycle()
     private var projectionContinuity=SpatialProjectionContinuity()
+    private var explicitEnvironmentSelection:Bool?
+    private var desiredCyberpunk:Bool?
     private var roomMeshes:[UUID:ARMeshAnchor]=[:]
     private var registrationRestarted=false
     private func setRoomForest(_ value:Bool,announce:Bool=true) {
+        explicitEnvironmentSelection=value
         if !value { cancelRoomRecovery() }
         _=roomWall.setKitchen(false)
         forestWanted=value;hands?.setSkeletonVisible(value || !panel.immersive)
@@ -866,7 +869,7 @@ enum WallMeasureMode { case none, outline, opening }
         switch command {
         case .forestGame(let action):
             switch action {
-            case "start": roomWall.selectCyberpunk(false);panel.close();spatial.placing=false;gameRequested=true;portalGunArmed=false;setRoomForest(true);if roomWall.aligned { forestGame.start(room:roomWall);run() }
+            case "start": desiredCyberpunk=false;roomWall.selectCyberpunk(false);panel.close();spatial.placing=false;gameRequested=true;portalGunArmed=false;setRoomForest(true);if roomWall.aligned { forestGame.start(room:roomWall);run() }
             case "pause": forestGame.pause(true);feedback("Jogo pausado.")
             case "resume": portalGunArmed=false;portalTrigger.reset();forestGame.pause(false);feedback("Jogo retomado.")
             case "score": forestGame.showScore()
@@ -874,9 +877,10 @@ enum WallMeasureMode { case none, outline, opening }
             }
         case .doorPortal: armDoorPortal()
         case .roomCyberpunk(let value):
+            desiredCyberpunk=true
             if value { panel.close(recordChange:false);roomWall.selectCyberpunk(true);setRoomForest(true);if roomWall.aligned,let door=roomWall.cyberDoorway { _=portal.placeDoorway(door) } }
             else { setRoomForest(false) }
-        case .roomForest(let value): if value { roomWall.selectCyberpunk(false) };setRoomForest(value)
+        case .roomForest(let value): if value { desiredCyberpunk=false;roomWall.selectCyberpunk(false) };setRoomForest(value)
         case .registerForest: registrationRestarted=false;beginForestRegistration(force:true)
         case .portal: beginPortal()
         case .closePortal: portalGunArmed=false;portalTrigger.reset();cancelLiveWallCapture();portal.clear();setRoomForest(false,announce:false);run();feedback("Portal fechado.")
@@ -1080,6 +1084,15 @@ enum WallMeasureMode { case none, outline, opening }
 
     func session(_ session: ARSession, didAdd anchors: [ARAnchor]) { update(anchors) }
     func session(_ session: ARSession, didUpdate anchors: [ARAnchor]) { update(anchors) }
+    func roomRecordForRestoration(_ saved:SpatialScannedRoomRecord)->SpatialScannedRoomRecord {
+        var current=saved
+        if let explicitEnvironmentSelection {
+            current.forest=explicitEnvironmentSelection
+            if let desiredCyberpunk { current.cyberpunk=desiredCyberpunk }
+            if !explicitEnvironmentSelection { current.kitchen=false }
+        }
+        return current
+    }
     func receiveTrackedAnchors(_ anchors:[ARAnchor]) { update(anchors) }
     private func update(_ anchors: [ARAnchor]) {
         guard !stopped else { return }
@@ -1106,7 +1119,7 @@ enum WallMeasureMode { case none, outline, opening }
             }
             roomWall.update(anchor)
             if let saved=spatial.restoredScannedRoom,saved.anchor==anchor.identifier {
-                if !roomWall.restore(saved,anchor:anchor) { notice=roomWall.status } else { portal.rebindRoom() }
+                if !roomWall.restore(roomRecordForRestoration(saved),anchor:anchor) { notice=roomWall.status } else { portal.rebindRoom() }
                 spatial.restoredScannedRoom=nil
             }
             if let saved=spatial.restoredDesktop,saved.anchor==anchor.identifier {
