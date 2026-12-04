@@ -198,7 +198,8 @@ enum WallMeasureMode { case none, outline, opening }
             guard let self else { return }
             defer {
                 if self.roomRegistrationID==registrationID {
-                    self.roomRecovery.cancel();self.roomRegistering=false;self.roomAlignmentInProgress=false;self.scanning=false;self.scanTask=nil;self.run()
+                    self.roomRecovery.cancel();self.roomRegistering=false;self.roomAlignmentInProgress=false;self.scanning=false;self.scanTask=nil
+                    if !self.recoveryBusy { self.run() } else { self.updateRecognitionPriority() }
                 }
             }
             while !Task.isCancelled,self.foreground,!self.stopped,self.roomRegistrationID==registrationID,
@@ -510,6 +511,7 @@ enum WallMeasureMode { case none, outline, opening }
 
     func toggleScan() {
         guard started,foreground,!stopped,!recoveryBusy,!fatal else { return }
+        cancelRoomRecovery()
         scanTask?.cancel();scanTask=nil
         if scanning { scanning=false;run();status="Leitura desligada. Ambiente fixo.";return }
         scanning=true;run();status="Lendo superfícies por 8 segundos. Depois a leitura será desligada."
@@ -522,6 +524,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
 
     func beginRoomMatching() {
+        cancelRoomRecovery()
         roomSetupPresented=false;roomWall.beginMatching()
         guard roomWall.matching else { return }
         scanTask?.cancel();scanning=true;run()
@@ -533,6 +536,7 @@ enum WallMeasureMode { case none, outline, opening }
         }
     }
     func beginHandsFreeWall(_ style:String) {
+        cancelRoomRecovery()
         guard ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) else {
             notice="Este teste automático precisa do LiDAR e de classificação da malha.";feedback(notice);return
         }
@@ -547,6 +551,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
     func calibrateCurrentRoom() {
         guard started,foreground,!stopped,!recoveryBusy,!fatal else { return }
+        cancelRoomRecovery()
         scanTask?.cancel();endManualWallInput();liveWall.beginCalibration();scanning=true;entryScanFinished=false;entryReadiness=SpatialEntryReadiness()
         status=liveWall.status;run();feedback(status)
         scanTask=Task { [weak self] in
@@ -1006,7 +1011,7 @@ enum WallMeasureMode { case none, outline, opening }
             desktop.open(tracking:true);desktop.resize(desktopResumeScale/0.7)
             notice="Esse mapa antigo não tinha a janela do PC. Ela foi reaberta à sua frente."
         }
-        if realLife.mode != .vision { if coaching.isActive { coaching.setActive(false,animated:false) } }
+        if realLife.mode != .vision || projected { if coaching.isActive { coaching.setActive(false,animated:false) } }
         else if coaching.isActive == good { coaching.setActive(!good,animated:true) }
         if good && !spatial.recovering { recoveryTimer?.cancel();recoveryTimer=nil;localizationTimedOut=false }
         // Extend the visual map once after walking into another area and stopping.
