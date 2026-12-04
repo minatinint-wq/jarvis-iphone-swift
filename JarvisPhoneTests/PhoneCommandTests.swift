@@ -2164,8 +2164,8 @@ final class PhoneCommandTests: XCTestCase {
     }
 
     func testAllNineteenActionsHaveUniqueIDs() {
-        XCTAssertEqual(PhoneAction.allCases.count, 30)
-        XCTAssertEqual(Set(PhoneAction.allCases.map(\.rawValue)).count, 30)
+        XCTAssertEqual(PhoneAction.allCases.count, 32)
+        XCTAssertEqual(Set(PhoneAction.allCases.map(\.rawValue)).count, 32)
     }
 
     func testDeepLinkRoutesKnownAction() throws {

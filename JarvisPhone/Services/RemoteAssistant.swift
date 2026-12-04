@@ -60,7 +60,9 @@ import ActivityKit
         }
     }
     private func updateRealLifeSigningReply(_ text:String) {
-        guard !quietUntilCalled,studioMode == "wallAR",realLifeMode == .libras else { return }
+        guard !quietUntilCalled,studioMode == "wallAR" else { return }
+        realLifeReply=String(text.prefix(450))
+        guard realLifeMode == .libras else { return }
         // This is the actual response text, not a claimed grammatical Libras
         // translation. The local avatar spells only its supported letters.
         realLifeSigningText=String(text.prefix(240))
@@ -312,15 +314,16 @@ import ActivityKit
     @Published var cameraAvailable = false
     @Published var studioMode: String? {
         didSet {
-            if studioMode != "wallAR" { realLifeAction=nil;realLifeSigningText="" }
+            if studioMode != "wallAR" { realLifeAction=nil;realLifeSigningText="";realLifeReply="" }
             updateWake()
         }
     }
     @Published var realLifeMode=RealLifeMode.vision {
-        didSet { if realLifeMode != .libras { realLifeSigningText="" } }
+        didSet { realLifeReply="";if realLifeMode != .libras { realLifeSigningText="" } }
     }
     @Published var realLifeAction:String?
     @Published private(set) var realLifeSigningText=""
+    @Published private(set) var realLifeReply=""
     @Published var spatialPanelResponse: Data?
     @Published var desktopResponse: Data?
     @Published var wallARRequest: WallARRequest?
@@ -757,6 +760,7 @@ import ActivityKit
         }
         if let action=Self.realLifeLocalAction(value),studioMode == "wallAR" {
             if action.hasPrefix("soletrar ") { _=openRealLife(mode:.libras) }
+            if action.hasPrefix("identificar ") { _=openRealLife(mode:action == "identificar veiculo" ? .cars : .vision) }
             realLifeAction=action;return
         }
         if value.contains("gere uma imagem") { studioMode=nil;await Task.yield() }
@@ -789,9 +793,13 @@ import ActivityKit
             if openRealLife(mode:.libras) { realLifeAction=action }
             return
         }
+        if let action=Self.realLifeLocalAction(localWords),action.hasPrefix("identificar ") || action == "o que estou vendo" {
+            if openRealLife(mode:action == "identificar veiculo" ? .cars : .vision) { realLifeAction=action }
+            return
+        }
         if studioMode == "wallAR",let action=Self.realLifeLocalAction(localWords) {
             realLifeAction=action
-            return // Frame-derived text, plates and signs never enter remote TTS/history here.
+            return // Explicit identification can speak generic classes; plates, OCR and signs stay local.
         }
         if Self.realLifeLocalAction(localWords) == "escanear carro" {
             if openRealLife(mode:.cars) { realLifeAction="escanear carro" }
@@ -874,6 +882,10 @@ import ActivityKit
             return content.isEmpty ? nil : "soletrar "+String(content.prefix(80))
         }
         let actions:[String:[String]]=[
+            "identificar cena":["identifica","identifique","identificar","identifica isso","identifique isso","o que e isso","oque e isso","que e isso","o que e aquilo","que objeto e esse"],
+            "identificar objeto":["identifica esse objeto","identifique esse objeto","qual e esse objeto","qual esse objeto"],
+            "identificar animal":["identifica esse animal","identifique esse animal","qual e esse bicho","qual esse bicho","que bicho e esse","qual e esse animal","qual esse animal"],
+            "identificar veiculo":["qual e esse carro","qual esse carro","que carro e esse","identifica esse carro","identifique esse carro"],
             "o que estou vendo":["o que estou vendo","oque estou vendo","o que eu estou vendo","o que eu to vendo","o que to vendo","o que voce ve","descreva o que estou vendo"],
             "escanear carro":["escaneia esse carro pra mim","escaneie esse carro","escanear carro","escaneia esse carro","identificar esse carro"],
             "tirar foto":["tirar foto","tira uma foto","tirar uma foto","capture uma foto","capturar foto"],

@@ -102,6 +102,15 @@ import UniformTypeIdentifiers
                 if engine.mode != .vision {
                     VStack { Spacer();Text(engine.status).font(.caption).padding(9).background(.black.opacity(0.75),in:RoundedRectangle(cornerRadius:10)).padding(.bottom,clean || headset ? 10 : 110) }.frame(maxWidth:.infinity)
                 }
+                let reply=assistant.realLifeReply.isEmpty ? engine.identification : assistant.realLifeReply
+                if !reply.isEmpty {
+                    VStack { Spacer()
+                        Label(reply,systemImage:"viewfinder")
+                            .font(.system(size:headset ? 13 : 15,weight:.medium)).fixedSize(horizontal:false,vertical:true)
+                            .padding(10).background(.black.opacity(0.84),in:RoundedRectangle(cornerRadius:12))
+                            .padding(.bottom,headset || clean ? 34 : 150)
+                    }.padding(.horizontal,14).frame(maxWidth:.infinity).allowsHitTesting(false)
+                }
             }
         }
     }

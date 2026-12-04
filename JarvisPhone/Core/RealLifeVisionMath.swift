@@ -52,9 +52,22 @@ struct RealLifeDetection:Identifiable {
         ["motorbike":"motorcycle","sofa":"couch","diningtable":"dining table","tvmonitor":"tv","aeroplane":"airplane","pottedplant":"potted plant"][label] ?? label
     }
     var isVehicle:Bool { ["car","truck","bus","motorcycle"].contains(Self.canonical(label)) }
+    var isAnimal:Bool { ["bird","cat","dog","horse","sheep","cow","elephant","bear","zebra","giraffe"].contains(Self.canonical(label)) }
     var title:String {
-        let names=["car":"Carro","truck":"Caminhão","bus":"Ônibus","motorcycle":"Moto","person":"Pessoa","chair":"Cadeira","tv":"Monitor","laptop":"Notebook","cell phone":"Celular","bottle":"Garrafa","dining table":"Mesa","bed":"Cama","couch":"Sofá","door":"Porta"]
-        return names[label] ?? label
+        let names=["person":"Pessoa","bicycle":"Bicicleta","car":"Carro","motorcycle":"Moto","airplane":"Avião","bus":"Ônibus","train":"Trem","truck":"Caminhão","boat":"Barco","traffic light":"Semáforo","fire hydrant":"Hidrante","stop sign":"Placa de pare","parking meter":"Parquímetro","bench":"Banco","bird":"Pássaro","cat":"Gato","dog":"Cachorro","horse":"Cavalo","sheep":"Ovelha","cow":"Vaca","elephant":"Elefante","bear":"Urso","zebra":"Zebra","giraffe":"Girafa","backpack":"Mochila","umbrella":"Guarda-chuva","handbag":"Bolsa","tie":"Gravata","suitcase":"Mala","frisbee":"Frisbee","skis":"Esquis","snowboard":"Snowboard","sports ball":"Bola","kite":"Pipa","baseball bat":"Taco de beisebol","baseball glove":"Luva de beisebol","skateboard":"Skate","surfboard":"Prancha de surfe","tennis racket":"Raquete","bottle":"Garrafa","wine glass":"Taça","cup":"Copo","fork":"Garfo","knife":"Faca","spoon":"Colher","bowl":"Tigela","banana":"Banana","apple":"Maçã","sandwich":"Sanduíche","orange":"Laranja","broccoli":"Brócolis","carrot":"Cenoura","hot dog":"Cachorro-quente","pizza":"Pizza","donut":"Rosquinha","cake":"Bolo","chair":"Cadeira","couch":"Sofá","potted plant":"Planta em vaso","bed":"Cama","dining table":"Mesa","toilet":"Vaso sanitário","tv":"Monitor ou televisão","laptop":"Notebook","mouse":"Mouse","remote":"Controle remoto","keyboard":"Teclado","cell phone":"Celular","microwave":"Micro-ondas","oven":"Forno","toaster":"Torradeira","sink":"Pia","refrigerator":"Geladeira","book":"Livro","clock":"Relógio","vase":"Vaso","scissors":"Tesoura","teddy bear":"Urso de pelúcia","hair drier":"Secador","toothbrush":"Escova de dentes"]
+        return names[Self.canonical(label)] ?? "Objeto não identificado"
+    }
+    static func spokenSummary(_ detections:[Self],kind:String="cena")->String {
+        var names:[String]=[]
+        for row in detections.sorted(by:{$0.confidence>$1.confidence}) where row.confidence>=0.5 {
+            if kind == "animal" && !row.isAnimal { continue }
+            if kind == "veiculo" && !row.isVehicle { continue }
+            if kind == "objeto" && (row.isAnimal || row.label == "person") { continue }
+            let name=row.title
+            if name != "Objeto não identificado",!names.contains(name) { names.append(name) }
+            if names.count==6 { break }
+        }
+        return names.isEmpty ? "Ainda não consegui identificar com confiança. Aponte a câmera e tente novamente." : "Identifiquei: "+names.joined(separator:", ")+"."
     }
 }
 

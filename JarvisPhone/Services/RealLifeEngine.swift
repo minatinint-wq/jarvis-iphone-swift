@@ -147,6 +147,12 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     @Published var instrument=StudioInstrument.electricGuitar { didSet { if mode == .strings { _=player.configure(instrument) } } }
     @Published var exportedFile:URL?
     @Published var selectedCar:RealLifeDetection?
+    @Published private(set) var identification=""
+    @Published var identificationReply:String?
+    private var identificationPending=false
+    private var identificationKind="cena"
+    private var identificationTimeout:Task<Void,Never>?
+    private var lastDetectionArrival = -Double.infinity
     private let processor=RealLifeFrameProcessor()
     private let player=InstrumentPlayer()
     private let signs=RealLifeSignProcessor()
@@ -163,6 +169,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     var hasPrivateDetections:Bool { !detections.isEmpty || !text.isEmpty }
     func setMode(_ value:RealLifeMode) {
         guard mode != value else { return }
+        identificationTimeout?.cancel();identificationPending=false;identification="";identificationReply=nil;lastDetectionArrival = -.infinity
         player.silence();music=RealLifeMusicGesture(map:musicMap);drawing.hand(nil,drawing:false)
         generation=UUID();mode=value;paused=false;detections=[];text=[];translated=[:];sign=nil;note=nil;selectedCar=nil;lastFrameTime = -.infinity
         signs.reset()
@@ -189,6 +196,8 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
             Task { @MainActor in
                 guard let self,!self.stopped,self.generation==own,self.mode==selected,!self.paused else { return }
                 self.detections=result.detections;self.text=result.text;self.status=result.message;self.latencyMS=result.milliseconds
+                self.lastDetectionArrival=ProcessInfo.processInfo.systemUptime
+                if self.identificationPending { self.finishIdentification() }
             }
         }
     }
@@ -225,6 +234,9 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     }
     func handleAction(_ command:String)->String? {
         let value=PhoneVoiceControl.words(command)
+        if value.hasPrefix("identificar ") || value == "o que estou vendo" {
+            requestIdentification(kind:value.hasPrefix("identificar ") ? String(value.dropFirst(12)) : "cena");return nil
+        }
         if value.hasPrefix("soletrar ") { signingText=String(command.dropFirst(9).prefix(80));return nil }
         if value.contains("desfazer") { undoDrawing();return "Último traço desfeito." }
         if value.contains("limpar") || value.contains("apagar desenho") { clearDrawing();return "Desenho limpo." }
@@ -237,8 +249,26 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         if value.contains("video") { status="Gravação de vídeo ainda não disponível nesta integração. A câmera e a captura de foto continuam ativas.";return nil }
         if value.contains("carro") { status="Scanner local ativo. Toque numa caixa para ver os campos confirmados.";return nil }
         if value.contains("sinal") || value.contains("libras") { status=sign?.status ?? "Mostre uma das letras suportadas; ainda não confirmei um sinal.";return nil }
-        if value.contains("vendo") { status=detections.isEmpty ? "Ainda não confirmei objetos na imagem." : detections.prefix(4).map(\.title).joined(separator:", ");return nil }
         return nil
+    }
+    func requestIdentification(kind:String="cena") {
+        if mode != .vision && mode != .cars { setMode(.vision) }
+        if paused { setPaused(false) }
+        identificationTimeout?.cancel();identificationReply=nil
+        identificationKind=kind;identificationPending=true;identification="Identificando animais e objetos…"
+        if ProcessInfo.processInfo.systemUptime-lastDetectionArrival<1.2 { finishIdentification();return }
+        identificationTimeout=Task { [weak self] in
+            do { try await Task.sleep(for:.seconds(4)) } catch { return }
+            guard let self,self.identificationPending,!self.stopped else { return }
+            self.identificationPending=false
+            self.identification="A câmera ainda não confirmou uma identificação. Aponte e tente novamente."
+            self.identificationReply=self.identification
+        }
+    }
+    private func finishIdentification() {
+        identificationPending=false;identificationTimeout?.cancel()
+        identification=RealLifeDetection.spokenSummary(detections,kind:identificationKind)
+        identificationReply=identification
     }
     func captureProtectedPhoto() {
         guard !exporting else { status="Aguarde a captura atual terminar.";return }
@@ -278,6 +308,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     }
     private func exportFailed(_ own:UUID) { exporting=false;guard generation==own else { return };status="Não consegui preparar a captura. Libere espaço e tente novamente." }
     func stop() {
+        identificationTimeout?.cancel();identificationPending=false;identification="";identificationReply=nil
         stopped=true;generation=UUID();player.stop();pixels=nil;detections=[];text=[];translated=[:];sign=nil;selectedCar=nil
         signs.reset();processor.reset()
     }

@@ -39,6 +39,14 @@ Exemplos: “Jarvis, abrir modo visão”, “modo Libras”, “modo desenho”
 “modo cordas no ar”, “modo traduzir”, “modo scanner de carros”,
 “desfazer desenho”, “soletrar ABC”, “Jarvis, muta”, “fechar modo visão”.
 
+“Jarvis, identifica”, “Jarvis, o que é isso?”, “qual é esse bicho?” e
+“qual esse carro?” consultam o detector local. Animais e objetos usam as 80
+classes COCO suportadas, com nomes em português e confiança na caixa; não
+identificam qualquer espécie, raça ou modelo específico. O resumo aparece em
+cada vista do VR e é falado sob pedido. A consulta “como tá o tempo hoje?” segue
+a previsão Open-Meteo/localização existente e também aparece no HUD; não usa a
+imagem para inventar o clima. Consultar a previsão requer conexão.
+
 ## Arquitetura e privacidade
 
 `WallARController` continua sendo o dono da ARSession. `RealLifeEngine` recebe
@@ -54,7 +62,10 @@ multas ou situação de roubo. Rastreamento por caixa pode perder identidade em
 oclusões/cruzamentos; não é prova de identidade do veículo.
 
 Frames, OCR, placas e sinais ficam na memória do módulo. O pipeline novo não os
-envia à ponte, à nuvem, a Obsidian nem ao histórico. Perguntas normais endereçadas
+envia à ponte, à nuvem, a Obsidian nem ao histórico. Sob pedido explícito, somente
+nomes genéricos de objetos/animais reconhecidos seguem a voz Jarvis já conectada
+à ponte e aparecem na conversa; nenhuma imagem ou placa acompanha esse resumo.
+Perguntas normais endereçadas
 ao assistente seguem a integração já existente. A captura exportada borra todo o
 fundo antes de disponibilizar o arquivo, inclusive regiões sem OCR confirmado;
 o overlay exportado inclui apenas traços, sem etiquetas de placas.
@@ -90,7 +101,7 @@ antigo foi apagado.
    Simulator não executa a tradução Apple; no iOS 17 a limitação deve ser visível.
 6. Carros: use um veículo próximo, parado e bem iluminado. Confira caixa, cor e
    placa antes/depois de três leituras. Modelo específico deve continuar não
-   identificado. Não use o HUD como instrumento de direção nem consulta oficial.
+   identificado.
 7. Câmera: capture uma imagem; o arquivo compartilhável deve ter o fundo
    borrado, sem placa/rosto/texto legível. Tentativas repetidas não podem criar
    exportações concorrentes ilimitadas.

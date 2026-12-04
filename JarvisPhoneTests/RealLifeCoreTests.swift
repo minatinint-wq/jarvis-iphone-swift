@@ -3,9 +3,57 @@ import ARKit
 import SceneKit
 import Vision
 import CoreML
+import SwiftUI
 @testable import JarvisPhone
 
 final class RealLifeCoreTests:XCTestCase {
+    func testIdentificationSpeaksOnlyRecognizedClassesAndFiltersRequestedCategory() {
+        func row(_ label:String,_ confidence:Float)->RealLifeDetection {
+            var value=RealLifeDetection(label:label,box:CGRect(x:0.2,y:0.3,width:0.2,height:0.3),confidence:confidence)
+            value.plate="ABC1234";return value
+        }
+        let values=[row("dog",0.9),row("chair",0.8),row("truck",0.85),row("cat",0.2),row("imaginary species",0.99)]
+        XCTAssertEqual(RealLifeDetection.spokenSummary(values,kind:"animal"),"Identifiquei: Cachorro.")
+        XCTAssertEqual(RealLifeDetection.spokenSummary(values,kind:"veiculo"),"Identifiquei: Caminhão.")
+        let summary=RealLifeDetection.spokenSummary(values)
+        XCTAssertTrue(summary.contains("Cadeira"));XCTAssertFalse(summary.contains("ABC1234"));XCTAssertFalse(summary.contains("Gato"));XCTAssertFalse(summary.contains("imaginary"))
+        XCTAssertTrue(RealLifeDetection.spokenSummary([]).contains("não consegui"))
+        for value in ["Jarvis, o que é isso?","Jarvis, identifica","Oi Jarvis, qual é esse bicho?","Jarvis, qual esse carro?"] {
+            XCTAssertNotNil(PhoneVoiceControl.wakeBody(value))
+        }
+    }
+    func testRequestedWeatherAliasesRemainForecastQueriesAndNeverCameraCommands() {
+        for text in ["Jarvis, como tá o tempo hoje?","Jarvis, como está o clima hoje?","Jarvis, vai chover amanhã?"] {
+            let words=PhoneVoiceControl.wakeBody(text) ?? ""
+            guard case .weather = PhoneAlmanac.request(words) else { XCTFail(text);continue }
+            XCTAssertNil(RealLifeMode.command(words))
+        }
+    }
+    @MainActor func testUnifiedOverlayRendersModesAndSigningWithoutStartingAnotherCamera() async throws {
+        let engine=RealLifeEngine(),assistant=RemoteAssistant()
+        let scene=try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let previous=scene.windows.first(where: \.isKeyWindow)
+        let window=UIWindow(windowScene:scene);window.frame=CGRect(x:0,y:0,width:428,height:850)
+        let host=UIHostingController(rootView:ZStack {
+            Color(red:0.07,green:0.10,blue:0.12)
+            RealLifeOverlay(engine:engine,assistant:assistant,headset:false,clean:false)
+        })
+        window.rootViewController=host;window.makeKeyAndVisible()
+        defer { engine.stop();window.isHidden=true;previous?.makeKeyAndVisible() }
+        for mode in [RealLifeMode.vision,.libras,.strings,.sketch] {
+            engine.setMode(mode)
+            if mode == .vision { engine.requestIdentification() }
+            if mode == .libras { engine.signingText="ABC" }
+            host.view.frame=window.bounds;host.view.layoutIfNeeded()
+            try await Task.sleep(for:.milliseconds(450))
+            let image=UIGraphicsImageRenderer(size:window.bounds.size).image { _ in
+                host.view.drawHierarchy(in:window.bounds,afterScreenUpdates:true)
+            }
+            let bytes=try XCTUnwrap(image.cgImage?.dataProvider?.data)
+            XCTAssertGreaterThan(Set(Data(bytes:CFDataGetBytePtr(bytes)!,count:CFDataGetLength(bytes))).count,30)
+            let attachment=XCTAttachment(image:image);attachment.name="VidaReal-47-\(mode.rawValue)";attachment.lifetime = .keepAlways;add(attachment)
+        }
+    }
     func testBrazilianPlateFormatsAndPositionSpecificOcrCorrections() {
         for (raw,expected) in [("ABC-1234","ABC1234"),("abc1d23","ABC1D23"),("A8C1D23","ABC1D23"),("ABCID2O","ABC1D20"),("ABC-I234","ABC1234")] {
             XCTAssertEqual(RealLifePlate.normalized(raw),expected,raw)
@@ -57,7 +105,7 @@ final class RealLifeCoreTests:XCTestCase {
         drawing.clear();XCTAssertTrue(drawing.strokes.isEmpty)
     }
     @MainActor func testChangingRealLifeModesKeepsTheSameArSessionAndWorldScene() {
-        let controller=WallARController(),session=controller.view.session,scene=controller.view.scene!
+        let controller=WallARController(),session=controller.view.session,scene=controller.view.scene
         let marker=SCNNode();marker.name="Existing room anchor content";scene.rootNode.addChildNode(marker)
         for mode in RealLifeMode.allCases {
             controller.realLife.setMode(mode)
@@ -88,6 +136,7 @@ final class RealLifeCoreTests:XCTestCase {
         try VNImageRequestHandler(url:fixture).perform([request])
         let rows=request.results as? [VNRecognizedObjectObservation] ?? []
         XCTAssertTrue(rows.contains{row in row.labels.contains{["car","truck"].contains($0.identifier) && $0.confidence>0.15}},"Actual bundled model must detect a vehicle, not only load")
+        XCTAssertTrue(rows.contains{row in row.labels.contains{$0.identifier == "dog" && $0.confidence>0.15}},"Actual bundled model must also recognize an animal")
         XCTAssertTrue(rows.allSatisfy{!$0.boundingBox.isNull && $0.boundingBox.width>0 && $0.boundingBox.height>0})
     }
     @MainActor func testPauseAndResumeAreIdempotentAndNeverReplaceTheCamera() {

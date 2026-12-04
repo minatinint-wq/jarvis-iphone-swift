@@ -1404,6 +1404,10 @@ struct WallCameraView: UIViewRepresentable {
                 if let reply=controller.realLife.handleAction(action) { model.wallARFeedback(reply) }
             }
             .onChange(of:model.realLifeSigningText) { _,text in controller.realLife.signingText=text }
+            .onChange(of:controller.realLife.identificationReply) { _,text in
+                guard let text else { return };controller.realLife.identificationReply=nil
+                model.wallARFeedback(text)
+            }
             .onChange(of:scenePhase) { _,phase in controller.setForeground(phase == .active) }
             .onDisappear { controller.stop() }
     }

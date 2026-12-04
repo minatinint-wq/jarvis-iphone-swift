@@ -64,6 +64,10 @@ final class RealLifeVoiceTests:XCTestCase {
     }
 
     @MainActor func testSharedCameraActionsHaveAClosedLocalVocabulary() {
+        XCTAssertEqual(RemoteAssistant.realLifeLocalAction("Jarvis, o que é isso?"),"identificar cena")
+        XCTAssertEqual(RemoteAssistant.realLifeLocalAction("Jarvis, qual é esse bicho?"),"identificar animal")
+        XCTAssertEqual(RemoteAssistant.realLifeLocalAction("Jarvis, qual esse carro?"),"identificar veiculo")
+        XCTAssertNil(RemoteAssistant.realLifeLocalAction("não identifica esse bicho"))
         XCTAssertEqual(RemoteAssistant.realLifeLocalAction("Jarvis, o que estou vendo?"),"o que estou vendo")
         XCTAssertEqual(RemoteAssistant.realLifeLocalAction("escaneia esse carro pra mim"),"escanear carro")
         XCTAssertEqual(RemoteAssistant.realLifeLocalAction("desfazer o último traço"),"desfazer desenho")
