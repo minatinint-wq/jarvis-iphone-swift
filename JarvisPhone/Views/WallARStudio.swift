@@ -511,9 +511,10 @@ enum WallMeasureMode { case none, outline, opening }
 
     func toggleScan() {
         guard started,foreground,!stopped,!recoveryBusy,!fatal else { return }
+        let wasScanning=scanning
         cancelRoomRecovery()
         scanTask?.cancel();scanTask=nil
-        if scanning { scanning=false;run();status="Leitura desligada. Ambiente fixo.";return }
+        if wasScanning { scanning=false;run();status="Leitura desligada. Ambiente fixo.";return }
         scanning=true;run();status="Lendo superfícies por 8 segundos. Depois a leitura será desligada."
         scanTask=Task { [weak self] in
             try? await Task.sleep(for:.seconds(SpatialCaptureProfile.scanSeconds))
@@ -1457,7 +1458,11 @@ struct WallCameraView: UIViewRepresentable {
             .onChange(of:model.desktopResponse) { _,data in if let data { controller.desktop.receive(data) } }
             .onChange(of:model.message) { _,text in controller.panel.showResult(text) }
             .onChange(of:model.realLifeMode) { _,mode in
-                if mode != .vision { controller.cancelRoomRecovery() }
+                if mode != .vision {
+                    controller.cancelRoomRecovery()
+                    if controller.roomWall.matching { controller.cancelRoomMatching() }
+                    controller.roomSetupPresented=false
+                }
                 controller.hands.reset();controller.spatial.stopMoving()
                 controller.panel.hand(nil);_=controller.desktop.hand(nil);controller.spatial.hand(nil)
                 controller.realLife.setMode(mode)
