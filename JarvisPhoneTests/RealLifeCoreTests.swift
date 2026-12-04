@@ -54,6 +54,28 @@ final class RealLifeCoreTests:XCTestCase {
             let attachment=XCTAttachment(image:image);attachment.name="VidaReal-47-\(mode.rawValue)";attachment.lifetime = .keepAlways;add(attachment)
         }
     }
+    @MainActor func testIdentificationHudIsRepeatedInBothVrEyeViewports() async throws {
+        let engine=RealLifeEngine(),assistant=RemoteAssistant()
+        let scene=try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let previous=scene.windows.first(where: \.isKeyWindow)
+        let window=UIWindow(windowScene:scene);window.frame=CGRect(x:0,y:0,width:1440,height:700)
+        let host=UIHostingController(rootView:ZStack { Color.black;RealLifeOverlay(engine:engine,assistant:assistant,headset:true,clean:true) }.ignoresSafeArea())
+        window.rootViewController=host;window.makeKeyAndVisible()
+        defer { engine.stop();window.isHidden=true;previous?.makeKeyAndVisible() }
+        engine.requestIdentification();host.view.frame=window.bounds;host.view.layoutIfNeeded()
+        try await Task.sleep(for:.milliseconds(450))
+        let format=UIGraphicsImageRendererFormat();format.scale=1
+        let image=UIGraphicsImageRenderer(size:window.bounds.size,format:format).image { _ in host.view.drawHierarchy(in:window.bounds,afterScreenUpdates:true) }
+        let cg=try XCTUnwrap(image.cgImage),eyes=SpatialEyeLayout.frames(size:window.bounds.size)
+        for eye in eyes {
+            let crop=UIGraphicsImageRenderer(size:eye.size,format:format).image { _ in
+                UIImage(cgImage:cg).draw(at:CGPoint(x:-eye.minX,y:-eye.minY))
+            }
+            let bytes=try XCTUnwrap(crop.cgImage?.dataProvider?.data)
+            XCTAssertGreaterThan(Set(Data(bytes:CFDataGetBytePtr(bytes)!,count:CFDataGetLength(bytes))).count,30,"Each eye must actually contain the identification HUD")
+        }
+        let attachment=XCTAttachment(image:image);attachment.name="VidaReal-47-VR-identification-both-eyes";attachment.lifetime = .keepAlways;add(attachment)
+    }
     func testBrazilianPlateFormatsAndPositionSpecificOcrCorrections() {
         for (raw,expected) in [("ABC-1234","ABC1234"),("abc1d23","ABC1D23"),("A8C1D23","ABC1D23"),("ABCID2O","ABC1D20"),("ABC-I234","ABC1234")] {
             XCTAssertEqual(RealLifePlate.normalized(raw),expected,raw)

@@ -13,7 +13,14 @@ import UniformTypeIdentifiers
     var body:some View {
         ZStack {
             if headset {
-                HStack(spacing:4) { ForEach(0..<2,id:\.self) { _ in content.padding(10).clipped() } }.allowsHitTesting(false)
+                GeometryReader { bounds in
+                    let eyes=SpatialEyeLayout.frames(size:bounds.size)
+                    ForEach(eyes.indices,id:\.self) { index in
+                        let eye=eyes[index]
+                        content.frame(width:eye.width,height:eye.height).clipped()
+                            .position(x:eye.midX,y:eye.midY)
+                    }
+                }.allowsHitTesting(false)
             } else { content }
             if !headset && !clean {
                 VStack {
