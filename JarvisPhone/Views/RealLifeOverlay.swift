@@ -43,6 +43,10 @@ import UniformTypeIdentifiers
                 }.padding(12)
             }
             if #available(iOS 18.0, *) { RealLifeTranslationTask(engine:engine).allowsHitTesting(false) }
+            else if engine.mode == .translate {
+                Text("Tradução local requer iOS 18 ou posterior; o reconhecimento de texto continua ativo.")
+                    .font(.caption).padding(8).background(.black.opacity(0.8),in:Capsule()).padding(.top,80).frame(maxHeight:.infinity,alignment:.top)
+            }
         }.foregroundStyle(.white)
         .fileImporter(isPresented:$importNotes,allowedContentTypes:[.json]) { result in
             do {
@@ -193,6 +197,7 @@ import UniformTypeIdentifiers
 @MainActor private struct RealLifeTranslationTask:View {
     @ObservedObject var engine:RealLifeEngine
     @State private var configuration:TranslationSession.Configuration?
+    @State private var configuredTarget:String?
     @State private var generation=0
     var body:some View {
         Color.clear.frame(width:1,height:1)
@@ -216,7 +221,10 @@ import UniformTypeIdentifiers
         guard engine.mode == .translate,!engine.text.isEmpty,engine.text.contains(where:{engine.translated[$0.text]==nil}) else { return }
         generation+=1
         let wanted=TranslationSession.Configuration(source:nil,target:Locale.Language(identifier:engine.targetLanguage))
-        if configuration == nil { configuration=wanted } else { configuration?.invalidate() }
+        if configuration == nil || configuredTarget != engine.targetLanguage {
+            configuredTarget=engine.targetLanguage
+            configuration=wanted
+        } else { configuration?.invalidate() }
     }
 }
 
