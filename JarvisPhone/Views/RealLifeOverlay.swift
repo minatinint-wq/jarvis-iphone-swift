@@ -10,6 +10,7 @@ import UniformTypeIdentifiers
     @State private var showModes=false
     @State private var importNotes=false
     @State private var selectedText:RealLifeText?
+    @State private var showSignCatalog=false
     var body:some View {
         ZStack {
             if headset {
@@ -90,9 +91,11 @@ import UniformTypeIdentifiers
                 if engine.mode == .strings { strings(size:bounds.size).allowsHitTesting(false) }
                 if engine.mode == .libras {
                     VStack(alignment:.leading,spacing:6) {
-                        Text(engine.sign?.label ?? "Não confirmei a letra").font(.largeTitle.weight(.semibold)).foregroundStyle(.cyan)
-                        Text("Datilologia local · 15 letras estáticas").font(.caption)
-                        if let result=engine.sign { Text(result.supported.joined(separator:" ")).font(.caption2.monospaced()).foregroundStyle(.secondary) }
+                        Text(engine.sign?.label ?? "Mostre uma letra ou gesto").font(.title2.weight(.semibold)).foregroundStyle(.cyan)
+                        Text(engine.sign?.category == .gesture ? "Gesto convencional · reconhecimento local" : "Datilologia local · 15 letras estáticas").font(.caption)
+                        if let result=engine.sign,result.progress>0,result.label==nil { ProgressView(value:result.progress).tint(.cyan) }
+                        Text(engine.signProfile == .letters ? "A B C D E I L M N O R S U V W" : "🤟  🤘  👍  👎  ✌️  👌  ✋  🤙").font(.caption2)
+                        if !engine.signHistory.isEmpty { Text(engine.signHistory.suffix(4).joined(separator:" · ")).font(.caption2).lineLimit(2) }
                     }.padding(12).background(.black.opacity(0.75),in:RoundedRectangle(cornerRadius:14)).padding(.top,86).padding(.leading,12)
                     if !engine.signingText.isEmpty {
                         VStack {
@@ -186,7 +189,26 @@ import UniformTypeIdentifiers
         case .translate:
             Picker("Traduzir para",selection:$engine.targetLanguage) { Text("Português").tag("pt");Text("Inglês").tag("en");Text("Espanhol").tag("es") }.pickerStyle(.segmented).padding(8).background(.black.opacity(0.8),in:Capsule())
         case .libras:
-            VStack {
+            VStack(spacing:7) {
+                Picker("Reconhecer",selection:Binding(get:{engine.signProfile},set:{engine.setSignProfile($0)})) {
+                    ForEach(RealLifeSignProfile.allCases) { profile in Text(profile.title).tag(profile) }
+                }.pickerStyle(.segmented)
+                HStack {
+                    Button("Catálogo de gestos") { showSignCatalog.toggle() }
+                    Spacer()
+                    Button("Limpar") { engine.clearSignHistory() }
+                }.font(.caption)
+                if showSignCatalog {
+                    ScrollView {
+                        VStack(alignment:.leading,spacing:8) {
+                            ForEach(RealLifeSimpleGesture.allCases) { gesture in
+                                Text(gesture.emoji+" "+gesture.title).bold()
+                                Text(gesture.instruction).font(.caption2)
+                            }
+                            Text("Gestos convencionais não são um dicionário de Libras. Em Automático, V e outras formas ambíguas priorizam letras; selecione Gestos para ler Paz ou Pare.").font(.caption2).foregroundStyle(.secondary)
+                        }.frame(maxWidth:.infinity,alignment:.leading)
+                    }.frame(maxHeight:150)
+                }
                 TextField("Soletrar com a mão 3D",text:$engine.signingText).textFieldStyle(.roundedBorder).autocorrectionDisabled()
             }.padding(9).background(.black.opacity(0.85),in:RoundedRectangle(cornerRadius:14)).frame(maxWidth:360)
         case .camera: Text("Foto protegida · fundo borrado antes de salvar").font(.caption).padding(8).background(.black.opacity(0.8),in:Capsule())

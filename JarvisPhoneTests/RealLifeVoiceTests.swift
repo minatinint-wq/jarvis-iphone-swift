@@ -2,6 +2,16 @@ import XCTest
 @testable import JarvisPhone
 
 final class RealLifeVoiceTests:XCTestCase {
+    @MainActor func testQuickGestureAndLetterProfilesRouteByVoiceWithoutTheBridge() {
+        for command in ["modo gestos","modo palavras","sinais rápidos","reconhecer gestos","modo letras","letras e gestos"] {
+            let words=PhoneVoiceControl.words(command)
+            XCTAssertEqual(RealLifeMode.command(command),.libras)
+            XCTAssertEqual(RemoteAssistant.realLifeLocalAction("Jarvis, "+command),words)
+            XCTAssertNotNil(RealLifeSignProfile.command(words))
+        }
+        XCTAssertNil(RealLifeSignProfile.command("não modo gestos"))
+        XCTAssertNil(RemoteAssistant.realLifeLocalAction("ele disse modo gestos"))
+    }
     func testSpatialWindowDoesNotExpireAfterSilenceOrLongReplies() {
         var window=WakeConversationWindow()
         window.setContinuous(true,at:0)

@@ -1,8 +1,131 @@
 import XCTest
 import CoreGraphics
+import SwiftUI
+import UIKit
 @testable import JarvisPhone
 
 final class RealLifeLibrasTests:XCTestCase {
+    /// Kinematic test fixture, NOT a claim of camera recognition accuracy.
+    private func gestureHand(_ gesture:RealLifeSimpleGesture)->[CGPoint?] {
+        var p=[CGPoint](repeating:.zero,count:21);p[0]=CGPoint(x:0,y:1.3)
+        let bases=[CGPoint(x:-0.55,y:0),CGPoint(x:0,y:-0.1),CGPoint(x:0.45,y:0),CGPoint(x:0.8,y:0.15)]
+        let extended:[Bool]
+        switch gesture {
+        case .love,.rock:extended=[true,false,false,true]
+        case .shaka:extended=[false,false,false,true]
+        case .positive,.negative:extended=[false,false,false,false]
+        case .peace:extended=[true,true,false,false]
+        case .okay:extended=[false,true,true,true]
+        case .stop:extended=[true,true,true,true]
+        }
+        for finger in 0..<4 {
+            let m=5+finger*4,b=bases[finger];p[m]=b
+            p[m+1]=CGPoint(x:b.x,y:b.y-0.40)
+            p[m+2]=CGPoint(x:b.x,y:b.y+(extended[finger] ? -0.8 : 0.25))
+            p[m+3]=CGPoint(x:b.x+(gesture == .peace && finger==0 ? -0.15 : 0),y:b.y+(extended[finger] ? -1.15 : 0.5))
+        }
+        p[1]=CGPoint(x:-0.5,y:0.8)
+        if [.rock,.peace].contains(gesture) {
+            p[2]=CGPoint(x:-0.55,y:0.6);p[3]=CGPoint(x:-0.30,y:0.30);p[4]=CGPoint(x:-0.25,y:0.05)
+        } else if [.positive,.negative].contains(gesture) {
+            let direction:CGFloat=gesture == .positive ? -1 : 1
+            p[2]=CGPoint(x:-1.5,y:0.65);p[3]=CGPoint(x:-1.5,y:0.65+direction*0.7);p[4]=CGPoint(x:-1.5,y:0.65+direction*1.65)
+        } else if gesture == .okay {
+            p[2]=CGPoint(x:-0.95,y:0.7);p[3]=CGPoint(x:-0.8,y:0.6);p[4]=p[8]
+        } else {
+            p[2]=CGPoint(x:-0.95,y:0.55);p[3]=CGPoint(x:-1.45,y:0.3);p[4]=CGPoint(x:-1.95,y:0.05)
+        }
+        return p.map{CGPoint(x:$0.x*100+350,y:$0.y*100+300)}
+    }
+
+    func testSimpleGestureCatalogDistinguishesLoveFromRockAndAllEightShapes() {
+        XCTAssertEqual(RealLifeSimpleGesture.allCases.count,8)
+        for gesture in RealLifeSimpleGesture.allCases {
+            XCTAssertEqual(RealLifeSimpleGesture.match(gestureHand(gesture)),gesture,gesture.rawValue)
+        }
+        XCTAssertNotEqual(RealLifeSimpleGesture.love.title,RealLifeSimpleGesture.rock.title)
+    }
+
+    func testSimpleGesturesAreScaleAndMirrorInvariantWithoutReversingThumbDirection() {
+        for gesture in RealLifeSimpleGesture.allCases {
+            for mirror:CGFloat in [-1,1] {
+                let moved=gestureHand(gesture).map{$0.map{CGPoint(x:$0.x*mirror*1.8+40,y:$0.y*1.8-75)}}
+                XCTAssertEqual(RealLifeSimpleGesture.match(moved),gesture)
+            }
+        }
+        // A sideways thumb is not a yes/no response.
+        let sideways=gestureHand(.positive).map{$0.map{CGPoint(x:-$0.y,y:$0.x)}}
+        XCTAssertNil(RealLifeSimpleGesture.match(sideways))
+    }
+
+    func testGestureConsensusNeedsThreeFramesAndTwoHundredMillisecondsAndRearmsAfterRelease() {
+        var reader=RealLifeGestureRecognizer();let hand=gestureHand(.love)
+        XCTAssertNil(reader.consume(hands:[hand],timestamp:0).label)
+        XCTAssertNil(reader.consume(hands:[hand],timestamp:0.1).label)
+        let found=reader.consume(hands:[hand],timestamp:0.21)
+        XCTAssertEqual(found.label,"Eu te amo");XCTAssertEqual(found.category,.gesture);XCTAssertTrue(found.isNew)
+        XCTAssertFalse(reader.consume(hands:[hand],timestamp:0.24).isNew)
+        _=reader.consume(hands:[],timestamp:0.25)
+        XCTAssertNil(reader.consume(hands:[hand],timestamp:0.26).label)
+        _=reader.consume(hands:[hand],timestamp:0.36)
+        XCTAssertTrue(reader.consume(hands:[hand],timestamp:0.47).isNew)
+    }
+
+    func testGesturesRejectCroppedDegenerateAndTwoHandsAndDoNotBridgeAFrameGap() {
+        let hand=gestureHand(.rock)
+        var missing=hand;missing[4]=nil
+        var bad=hand;bad[8]=CGPoint(x:CGFloat.nan,y:0)
+        for input in [missing,bad,[CGPoint?](repeating:.zero,count:21),Array(hand.prefix(20))] {
+            XCTAssertNil(RealLifeSimpleGesture.match(input))
+        }
+        var reader=RealLifeGestureRecognizer()
+        XCTAssertNil(reader.consume(hands:[hand,hand],timestamp:0).label)
+        _=reader.consume(hands:[hand],timestamp:1);_=reader.consume(hands:[hand],timestamp:1.1)
+        XCTAssertNil(reader.consume(hands:[hand],timestamp:1.8).label)
+        XCTAssertNil(reader.consume(hands:[hand],timestamp:1.7).label)
+        XCTAssertNil(reader.consume(hands:[hand],timestamp:.nan).label)
+    }
+
+    func testCombinedGesturesWorkWithoutAlphabetModelAndKeepLettersExplicit() throws {
+        var noModel=RealLifeSignReader(model:nil);let gesture=gestureHand(.love)
+        _=noModel.consume(hands:[gesture],timestamp:0,profile:.combined)
+        _=noModel.consume(hands:[gesture],timestamp:0.1,profile:.combined)
+        XCTAssertEqual(noModel.consume(hands:[gesture],timestamp:0.21,profile:.combined).label,"Eu te amo")
+        let m=try model(),raw=try hand("V",model:m)
+        var reader=RealLifeSignReader(model:m)
+        _=reader.consume(hands:[raw],timestamp:0,profile:.letters)
+        _=reader.consume(hands:[raw],timestamp:0.1,profile:.letters)
+        let letter=reader.consume(hands:[raw],timestamp:0.21,profile:.letters)
+        XCTAssertEqual(letter.label,"V");XCTAssertEqual(letter.category,.letter)
+        XCTAssertNil(reader.consume(hands:[gesture],timestamp:0.22,profile:.gestures).label,"A profile switch must begin a new consensus")
+    }
+
+    @MainActor func testGestureProfileAndHistoryStayLocalAndReuseTheLibrasWorkspace() async throws {
+        let engine=RealLifeEngine();engine.setMode(.libras)
+        XCTAssertEqual(engine.signProfile,.combined)
+        XCTAssertEqual(engine.handleAction("modo palavras"),"Reconhecimento: Gestos.")
+        XCTAssertEqual(engine.mode,.libras);XCTAssertEqual(engine.signProfile,.gestures)
+        let hand=gestureHand(.positive)
+        for time in [0.0,0.1,0.21,0.24] {
+            engine.landmarks([hand],time:time)
+            try await Task.sleep(for:.milliseconds(35))
+        }
+        XCTAssertEqual(engine.sign?.label,"Positivo");XCTAssertEqual(engine.signHistory,["Positivo"])
+        let scene=try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let previous=scene.windows.first(where: \.isKeyWindow)
+        let window=UIWindow(windowScene:scene);window.frame=CGRect(x:0,y:0,width:390,height:844)
+        let assistant=RemoteAssistant()
+        let host=UIHostingController(rootView:RealLifeOverlay(engine:engine,assistant:assistant,headset:false,clean:false).background(Color.black))
+        window.rootViewController=host;window.makeKeyAndVisible()
+        defer { window.isHidden=true;previous?.makeKeyAndVisible() }
+        try await Task.sleep(for:.milliseconds(250))
+        host.view.layoutIfNeeded()
+        let image=UIGraphicsImageRenderer(size:window.bounds.size).image { _ in host.view.drawHierarchy(in:window.bounds,afterScreenUpdates:true) }
+        let attachment=XCTAttachment(image:image);attachment.name="VidaReal-49-gestos-positivo";attachment.lifetime = .keepAlways;add(attachment)
+        engine.setSignProfile(.letters);XCTAssertNil(engine.sign)
+        engine.clearSignHistory();XCTAssertTrue(engine.signHistory.isEmpty)
+        engine.stop()
+    }
     private func model() throws -> RealLifeLibrasModel { try RealLifeLibrasModel.load() }
     private func hand(_ letter:String,model:RealLifeLibrasModel) throws -> [CGPoint?] {
         let pose=try XCTUnwrap(model.poses.first{$0.letter==letter})

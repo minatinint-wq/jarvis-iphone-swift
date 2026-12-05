@@ -33,3 +33,21 @@ de desenvolvimento. O workflow executa `xcodebuild ... test`, exporta o xcresult
 e as capturas. O pacote físico é compilado separadamente com `xtool-phone.yml`.
 Não há aprovação automática apenas porque o diff parece correto. Teste físico
 de câmera, microfone, timbre, idioma e alinhamento permanece separado.
+
+## Revisão 49 — catálogo de gestos rápidos
+
+Base aprovada e instalada: `0bb39bd27e3f0faddcad9195a2aa03f508d7e6eb` (48).
+Mudança: RealLifeSimpleGesture/RealLifeSignReader → RealLifeSignProcessor →
+RealLifeEngine → HUD dos dois olhos e catálogo; RealLifeSignProfile →
+RemoteAssistant/RealLifeMode → comandos locais. Evidência reproduzível:
+`rg "RealLifeSignProfile|RealLifeSimpleGesture|RealLifeSignReader|signHistory" JarvisPhone`.
+TEST-SIGN-CATALOG-049 cobre oito configurações, lateralidade, diferença ILY/rock,
+três observações em 200 ms, lacunas, dados inválidos e troca de perfil.
+TEST-SIGN-VOICE-049 cobre roteamento fechado por voz, sem rede nem segunda câmera.
+Aceitação: `ios-build.yml` com os 85 identificadores de `scripts/vida-real-tests.txt`
+e `xtool-phone.yml` com `ui_only=true`, mesmo SHA. Máximos 20/25 minutos,
+macOS/SDK e rede GitHub já autorizados pela atualização. Execução nativa pendente.
+As poses geométricas dos testes são fixtures cinemáticas, não imagens de usuários:
+acurácia com câmera, luz e diferentes mãos permanece teste físico separado.
+Os pesos/quinze letras de Libras permanecem intactos. Os gestos convencionais
+não se apresentam como novas palavras de um tradutor de Libras.

@@ -877,6 +877,7 @@ import ActivityKit
     /// No image/plate/sign is serialized here or sent through the bridge.
     static func realLifeLocalAction(_ text:String)->String? {
         let words=PhoneVoiceControl.wakeBody(text) ?? PhoneVoiceControl.words(text)
+        if RealLifeSignProfile.command(words) != nil { return words }
         for prefix in ["soletrar ","soletre ","soletra "] where words.hasPrefix(prefix) {
             let content=String(words.dropFirst(prefix.count)).trimmingCharacters(in:.whitespacesAndNewlines)
             return content.isEmpty ? nil : "soletrar "+String(content.prefix(80))

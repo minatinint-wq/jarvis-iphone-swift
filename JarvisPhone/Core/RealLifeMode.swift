@@ -34,7 +34,7 @@ enum RealLifeMode:String,CaseIterable,Identifiable,Codable {
             .strings:["modo cordas","modo cordas no ar","cordas no ar","abrir cordas no ar","modo instrumentos","abrir instrumentos","modo harpa"],
             .sketch:["modo desenho","desenho no ar","abrir desenho no ar","modo desenhar"],
             .translate:["modo traduzir","modo tradutor","traduzir pela camera","tradutor pela camera","modo traducao"],
-            .libras:["modo libras","abrir libras","abrir modo libras","libras"],
+            .libras:["modo libras","abrir libras","abrir modo libras","libras","modo gestos","reconhecer gestos","modo palavras","sinais rapidos","modo letras","reconhecer letras","somente letras","letras e gestos","reconhecimento automatico"],
             .camera:["modo camera","camera normal","modo foto"]]
         return allCases.first { aliases[$0]?.contains(words)==true }
     }

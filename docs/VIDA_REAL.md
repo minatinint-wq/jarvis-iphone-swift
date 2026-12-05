@@ -138,3 +138,43 @@ antigo foi apagado.
 
 As evidências de compilação e XCTest são registradas no pacote de entrega;
 esta documentação não substitui o resultado dos testes nem a validação física.
+
+
+## Revisão 49 — palavras curtas e gestos convencionais
+
+Diga **Jarvis, modo Libras** para letras e gestos automáticos, ou
+**Jarvis, modo gestos** / **modo palavras** para priorizar o catálogo.
+**Modo letras** preserva a datilologia; **letras e gestos** volta ao automático.
+O seletor local também permite trocar sem voz. O reconhecimento é local,
+na mesma câmera do AR, sem enviar os pontos ou o histórico para a ponte.
+
+| Gesto | Resultado | Como mostrar |
+|---|---|---|
+| 🤟 | Eu te amo | Indicador, mínimo e polegar abertos; médio e anelar dobrados. |
+| 🤘 | Rock | Indicador e mínimo abertos; polegar recolhido. |
+| 👍 | Positivo | Quatro dedos dobrados e polegar para cima. |
+| 👎 | Negativo | Quatro dedos dobrados e polegar para baixo. |
+| ✌️ | Paz | Indicador e médio estendidos e separados. |
+| 👌 | OK | Indicador toca o polegar; outros três dedos abertos. |
+| ✋ | Pare | Palma com os cinco dedos abertos. |
+| 🤙 | Hang loose | Polegar e mínimo abertos, outros três dobrados. |
+
+São necessárias três observações concordantes por pelo menos 200 ms, após os
+21 pontos ficarem legíveis. O tempo da câmera é adicional; não é garantia de
+latência total. O gesto contínuo só é acrescentado uma vez ao histórico local
+(até oito resultados). Solte e refaça para repeti-lo. Em Automático, as formas
+ambíguas V/Paz ou B/Pare priorizam uma letra elegível; use Gestos para ler o gesto.
+Uma mão parcial serve para apontar no AR, mas não para inventar um sinal.
+
+O ILY (🤟) é uma expressão da ASL, distinta de rock (🤘):
+https://www.lifeprint.com/asl101/topics/sign-language.htm
+Os demais rótulos são sentidos convencionais do catálogo do Jarvis.
+Não são oito palavras novas de um modelo lexical de Libras. A leitura de sinais
+que dependem de movimento, corpo, rosto ou duas mãos continua fora deste catálogo.
+Não existe neste pacote um tradutor completo de Libras. As 15 letras e seus
+pesos anteriores continuam inalterados.
+
+Teste no iPhone: modo gestos → mostre cada pose e depois tire a mão → repita;
+confira ILY/rock, positivo/negativo, com ambas as mãos individualmente. Depois
+modo letras → V, L, A → modo AR → teste clique, pinça e portal: o catálogo só
+interpreta significado em Libras/Gestos, sem executar comandos de ambiente.

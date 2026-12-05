@@ -125,10 +125,10 @@ private final class RealLifeFrameProcessor:@unchecked Sendable {
 
 private final class RealLifeSignProcessor:@unchecked Sendable {
     private let queue=DispatchQueue(label:"jarvis.real-life.signs",qos:.userInteractive)
-    private var recognizer=RealLifeLibrasRecognizer()
+    private var recognizer=RealLifeSignReader()
     func reset() { queue.async { [self] in recognizer.reset() } }
-    func consume(_ hands:[[CGPoint?]],time:Double,completion:@escaping(RealLifeLibrasResult)->Void) {
-        queue.async { [self] in completion(recognizer.consume(hands:hands,timestamp:time)) }
+    func consume(_ hands:[[CGPoint?]],time:Double,profile:RealLifeSignProfile,completion:@escaping(RealLifeLibrasResult)->Void) {
+        queue.async { [self] in completion(recognizer.consume(hands:hands,timestamp:time,profile:profile)) }
     }
 }
 
@@ -147,6 +147,8 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     @Published private(set) var noteTime:Double=0
     @Published private(set) var musicNotes=RealLifeMusicMap.standard.notes
     @Published private(set) var sign:RealLifeLibrasResult?
+    @Published private(set) var signProfile=RealLifeSignProfile.combined
+    @Published private(set) var signHistory:[String]=[]
     @Published var signingText=""
     @Published var targetLanguage="pt"
     @Published var instrument=StudioInstrument.electricGuitar { didSet { if mode == .strings { _=player.configure(instrument) } } }
@@ -179,7 +181,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         generation=UUID();mode=value;paused=false;detections=[];text=[];translated=[:];sign=nil;note=nil;selectedCar=nil;lastFrameTime = -.infinity
         signs.reset()
         if value == .strings { player.sharesVoiceSession=true;_=player.configure(instrument) }
-        status = value == .libras ? "Datilologia local · mostre uma letra estática suportada." : value == .strings ? "Una indicador e polegar para tocar; abra para soltar. A altura escolhe a nota." : value == .sketch ? "Indicador estendido desenha. Abra a mão para interromper o traço." : value == .camera ? "Captura protegida na mesma câmera. Imagens exportadas têm fundo borrado." : "Modo \(value.title) · a câmera continua aberta."
+        status = value == .libras ? "Letras e gestos locais · mostre uma mão inteira por um instante." : value == .strings ? "Una indicador e polegar para tocar; abra para soltar. A altura escolhe a nota." : value == .sketch ? "Indicador estendido desenha. Abra a mão para interromper o traço." : value == .camera ? "Captura protegida na mesma câmera. Imagens exportadas têm fundo borrado." : "Modo \(value.title) · a câmera continua aberta."
     }
     func togglePause() { setPaused(!paused) }
     func setSpatialCapturePriority(_ value:Bool) {
@@ -232,14 +234,22 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     }
     func landmarks(_ hands:[[CGPoint?]],time:Double) {
         guard !stopped,!paused,mode == .libras else { return }
-        let own=generation
-        signs.consume(hands,time:time) { [weak self] result in
+        let own=generation,profile=signProfile,start=ProcessInfo.processInfo.systemUptime
+        signs.consume(hands,time:time,profile:profile) { [weak self] result in
             Task { @MainActor [weak self] in
-                guard let self,!self.stopped,self.mode == .libras,self.generation==own,!self.paused else { return }
-                self.sign=result;self.status=result.status;self.latencyMS=result.processingMS
+                guard let self,!self.stopped,self.mode == .libras,self.generation==own,self.signProfile==profile,!self.paused else { return }
+                self.sign=result;self.status=result.status;self.latencyMS=(ProcessInfo.processInfo.systemUptime-start)*1000
+                if result.isNew,let label=result.label {
+                    self.signHistory.append(label);self.signHistory=Array(self.signHistory.suffix(8))
+                }
             }
         }
     }
+    func setSignProfile(_ value:RealLifeSignProfile) {
+        guard signProfile != value else { return }
+        signProfile=value;sign=nil;signs.reset();status="Reconhecimento: "+value.title+". Mostre uma mão inteira."
+    }
+    func clearSignHistory() { signHistory=[] }
     func undoDrawing() { drawing.undo() }
     func showStatus(_ text:String) { status=String(text.prefix(500)) }
     func clearDrawing() { drawing.clear() }
@@ -251,6 +261,9 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     }
     func handleAction(_ command:String)->String? {
         let value=PhoneVoiceControl.words(command)
+        if let profile=RealLifeSignProfile.command(value) {
+            setMode(.libras);setSignProfile(profile);return "Reconhecimento: "+profile.title+"."
+        }
         if value.hasPrefix("identificar ") || value == "o que estou vendo" {
             requestIdentification(kind:value.hasPrefix("identificar ") ? String(value.dropFirst(12)) : "cena");return nil
         }
