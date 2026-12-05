@@ -36,4 +36,17 @@ final class SpatialRemoteTests:XCTestCase {
         XCTAssertEqual(restored.signHand,.left);XCTAssertFalse(restored.enabled)
         remote.stop();XCTAssertFalse(remote.active)
     }
+    @MainActor func testMediaKeyboardAloneDoesNotTakeOverTheHands() {
+        XCTAssertFalse(SpatialRemoteInput.pointerReady(mouse:false,gamepad:false,keyboard:true,keyboardPointer:false),"Volume/play remote must keep free gestures")
+        XCTAssertFalse(SpatialRemoteInput.pointerReady(mouse:false,gamepad:false,keyboard:false,keyboardPointer:true))
+        XCTAssertTrue(SpatialRemoteInput.pointerReady(mouse:true,gamepad:false,keyboard:false,keyboardPointer:false))
+        XCTAssertTrue(SpatialRemoteInput.pointerReady(mouse:false,gamepad:true,keyboard:true,keyboardPointer:false))
+        XCTAssertTrue(SpatialRemoteInput.pointerReady(mouse:false,gamepad:false,keyboard:true,keyboardPointer:true))
+        let suite="jarvis-remote-kbd-"+UUID().uuidString,defaults=UserDefaults(suiteName:suite)!
+        defer { defaults.removePersistentDomain(forName:suite) }
+        let remote=SpatialRemoteInput(defaults:defaults)
+        XCTAssertFalse(remote.keyboardPointer);remote.keyboardPointer=true
+        XCTAssertTrue(SpatialRemoteInput(defaults:defaults).keyboardPointer)
+        remote.stop()
+    }
 }

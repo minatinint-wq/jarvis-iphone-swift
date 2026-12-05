@@ -1,5 +1,17 @@
 # Regressão entre módulos — Vida Real
 
+## Revisão 52 — controle só de mídia não assume as mãos, sem instalação
+
+Base verde: `49742867f90f425b8e2b2e95a0f9c44c2e9fb80a` (51, 88 XCTest).
+SpatialRemoteInput.connected agora exige perfil com ponteiro (mouse/gamepad);
+teclado sozinho só conta com a opção explícita `keyboardPointer` (padrão off).
+Consumidores: WallARController.remote.onChange → SpatialHands.preferredHand e
+o bloqueio de gestos do painel; ambos dependem de `remote.active`.
+TEST-REMOTE-052 (`testMediaKeyboardAloneDoesNotTakeOverTheHands`) cobre a
+regra e a persistência. Executar os 89 identificadores de
+`scripts/vida-real-tests.txt` no mesmo SHA (ios-build verification_only,
+xtool-phone ui_only). Modelo real do controle do VR Box ainda pendente.
+
 ## Revisão 51 — entrada híbrida, sem instalação
 
 Base verde: `321c22e6e5c23540c3bdc126fdf3186001f95bf1` (50, 85 XCTest).

@@ -42,6 +42,9 @@ struct SpatialRemotePointer {
     enum Action { case click,menu,keyboard,recenter,scroll(Int) }
     @Published var enabled:Bool { didSet { defaults.set(enabled,forKey:"jarvis.remote.enabled");reconfigure() } }
     @Published var signHand:SpatialSignHand { didSet { defaults.set(signHand.rawValue,forKey:"jarvis.remote.signHand");onChange?() } }
+    /// Off by default: many VR remotes expose only media keys as a keyboard, which
+    /// must not switch the hands to one side without giving a usable pointer.
+    @Published var keyboardPointer:Bool { didSet { defaults.set(keyboardPointer,forKey:"jarvis.remote.keyboardPointer");reconfigure() } }
     @Published private(set) var status="Aguardando controle reconhecido pelo iOS"
     @Published private(set) var connected=false
     var onAction:((Action,CGPoint)->Void)?
@@ -63,6 +66,12 @@ struct SpatialRemotePointer {
         self.defaults=defaults
         enabled=defaults.object(forKey:"jarvis.remote.enabled") as? Bool ?? true
         signHand=SpatialSignHand(rawValue:defaults.string(forKey:"jarvis.remote.signHand") ?? "right") ?? .right
+        keyboardPointer=defaults.object(forKey:"jarvis.remote.keyboardPointer") as? Bool ?? false
+    }
+    /// Hybrid mode starts only with a profile that can move the cursor.
+    /// A keyboard alone counts only when the user explicitly allows it.
+    nonisolated static func pointerReady(mouse:Bool,gamepad:Bool,keyboard:Bool,keyboardPointer:Bool)->Bool {
+        mouse || gamepad || (keyboard && keyboardPointer)
     }
     func start() {
         guard !running else { return };running=true
@@ -160,9 +169,11 @@ struct SpatialRemotePointer {
             default:break
             }
         } }
-        connected=mouse != nil || pad != nil || keyboard != nil
+        connected=Self.pointerReady(mouse:mouse != nil,gamepad:pad != nil,keyboard:keyboard != nil,keyboardPointer:keyboardPointer)
         let profiles=[mouse != nil ? "mouse":nil,pad?.extendedGamepad != nil ? "gamepad":pad != nil ? "microgamepad":nil,keyboard != nil ? "teclado":nil].compactMap{$0}
-        status=connected ? "Conectado: "+profiles.joined(separator:" + ") : "Nenhum mouse/teclado/gamepad reconhecido pelo iOS"
+        if connected { status="Conectado: "+profiles.joined(separator:" + ") }
+        else if keyboard != nil { status="Só teclado/mídia reconhecido · gestos livres. Se o controle enviar setas, ative “Teclado move o cursor”." }
+        else { status="Nenhum mouse/teclado/gamepad reconhecido pelo iOS" }
         onChange?()
     }
     private func tick(dt:Double) {
@@ -192,6 +203,7 @@ struct SpatialRemoteControls:View {
         DisclosureGroup("Controle Bluetooth + sinais") {
             VStack(alignment:.leading,spacing:8) {
                 Toggle("Usar controle no espaço AR",isOn:$remote.enabled)
+                Toggle("Teclado move o cursor",isOn:$remote.keyboardPointer)
                 Picker("Mão dos sinais",selection:$remote.signHand) {
                     ForEach(SpatialSignHand.allCases) { Text($0.title).tag($0) }
                 }.pickerStyle(.segmented)

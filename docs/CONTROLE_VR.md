@@ -9,6 +9,11 @@ Pareie em Ajustes → Bluetooth e volte ao Jarvis. O campo de status informa os
 perfis que o iOS realmente expôs. Um controle que só envia volume/play não é
 necessariamente mouse ou gamepad. O modelo do VR Box ainda não foi testado.
 
+Revisão 52: o modo híbrido só liga com mouse ou gamepad. Um controle que o iOS
+vê apenas como teclado (volume/play) não filtra a mão nem tira os gestos do
+painel; o status avisa "Só teclado/mídia reconhecido". Se o controle mandar
+setas, ligue "Teclado move o cursor" (padrão desligado, preferência salva).
+
 | Entrada | Cursor | Selecionar | Menu | Rolagem | Teclado projetado |
 |---|---|---|---|---|---|
 | Mouse | Movimento | Soltar esquerdo | Soltar direito | Roda | Soltar botão central |
