@@ -208,11 +208,16 @@ struct SpatialDesktopRecord: Codable {
         }
     }
     func tap(_ point:CGPoint)->Bool {
-        guard visible,tracking else { return false }
+        guard visible,tracking,!inputBlocked else { return false }
         if let node=control(point) { if let key=node.name.flatMap({projectedKeys[$0]}) { activate(key) };return true }
         guard let p=local(point) else { return false };input(["action":"click","x":Double(p.x),"y":Double(p.y)]);return true
     }
     func showKeyboard(_ value:Bool) { keyboardVisible=value;automaticKeyboard=false;autoFocusHandled=focusToken;keyGesture.reset();renderControls() }
+    @discardableResult func remoteScroll(_ delta:Int,at point:CGPoint)->Bool {
+        guard visible,tracking,!inputBlocked,delta != 0,let p=local(point) else { return false }
+        input(["action":"scroll","delta":min(5,max(-5,delta)),"x":Double(p.x),"y":Double(p.y)])
+        return true
+    }
     func toggleKeyboard() { showKeyboard(!keyboardVisible) }
     private func activate(_ key:ProjectedKey) {
         switch key {

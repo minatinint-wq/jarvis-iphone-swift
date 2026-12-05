@@ -140,6 +140,7 @@ enum WallMeasureMode { case none, outline, opening }
     var webWindowVisible = false
     var hands:SpatialHands!
     let realLife=RealLifeEngine()
+    let remote=SpatialRemoteInput()
     var forestGame:RoomForestGame!
     private var gameRequested=false
     private var forestWanted=false
@@ -287,6 +288,28 @@ enum WallMeasureMode { case none, outline, opening }
         panel.onChange = { [weak self] in self?.spatial.markDirty();self?.lastWindow="panel" }
         desktop.onChange = { [weak self] in self?.spatial.markDirty();self?.lastWindow="desktop" }
         hands=SpatialHands(view:view)
+        remote.onChange = { [weak self] in
+            guard let self else { return }
+            self.hands.preferredHand=self.remote.active ? self.remote.signHand.chirality:nil
+            self.hands.reset()
+        }
+        remote.onAction = { [weak self] action,normalized in
+            guard let self,self.foreground,self.interactionReady,!self.recoveryBusy,!self.webWindowVisible,!self.roomSetupPresented else { return }
+            let point=CGPoint(x:normalized.x*self.view.bounds.width,y:normalized.y*self.view.bounds.height)
+            switch action {
+            case .click:
+                if self.panel.hit(point) { return }
+                _=self.desktop.tap(point)
+            case .scroll(let amount):_=self.desktop.remoteScroll(amount,at:point)
+            case .menu:
+                if self.panel.visible { self.panel.close() }
+                else { self.panel.open(.dashboard,tracking:self.tracking) }
+            case .keyboard:if self.desktop.visible { self.desktop.toggleKeyboard() }
+            case .recenter:
+                if self.desktop.visible { self.desktop.recenter() }
+                else if self.panel.visible { self.panel.reposition() }
+            }
+        }
         hands.onLandmarks = { [weak self] hands,time in self?.realLife.landmarks(hands,time:time) }
         hands.onSample = { [weak self] sample in
             guard let self else { return }
@@ -301,7 +324,7 @@ enum WallMeasureMode { case none, outline, opening }
             // A closed hand can be a letter in Libras. Environment gestures do
             // not compete with the selected lens; an explicitly opened panel still works.
             if self.realLife.mode != .vision {
-                if self.panel.visible { self.panel.hand(sample);self.hands.showProgress(self.panel.dwellProgress) }
+                if self.panel.visible && !self.remote.active { self.panel.hand(sample);self.hands.showProgress(self.panel.dwellProgress) }
                 return
             }
             let dragging=self.desktop.isDragging || self.panel.isDragging || self.portal.isDragging || self.spatial.isDragging
@@ -454,6 +477,7 @@ enum WallMeasureMode { case none, outline, opening }
         }
         guard !stopped else { return }
         prepared=ready;started=true
+        if foreground { remote.start() }
         if foreground {
             if localizationTimedOut { spatial.suspendSavedMap();savedMapSuspended=true;initialMap=nil;localizationTimedOut=false }
             calibrateCurrentRoom()
@@ -712,6 +736,7 @@ enum WallMeasureMode { case none, outline, opening }
     #endif
 
     func setForeground(_ active: Bool) {
+        if active && started { remote.start() } else if !active { remote.stop() }
         foreground = active
         if active && started && !recoveryBusy {
             if realLife.mode == .vision,environmentRequested,!roomWall.aligned { beginForestRegistration() }
@@ -733,6 +758,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
 
     func stop() {
+        remote.stop()
         realLife.stop()
         nearFieldOcclusion.stop()
         locationTask?.cancel();locationTask=nil
@@ -1035,6 +1061,7 @@ enum WallMeasureMode { case none, outline, opening }
         // Vision's 2D skeleton does not need a mapped room or an active module.
         // Spatial actions remain gated in onSample above, separately from drawing.
         if headset { onHeadsetFrame?(frame) }
+        remote.render(in:view,enabled:interactionReady && !webWindowVisible && !fatal && !roomWall.matching && !roomSetupPresented)
         hands.update(frame,view:view,enabled:!webWindowVisible && !fatal && !roomWall.matching && !roomSetupPresented)
         if tracking != worldReady {
             if !good && !projectionContinuity.localizedOnce { spatial.requireSurfaceConfirmation() }
@@ -1509,6 +1536,7 @@ struct WallCameraView: UIViewRepresentable {
                         }
                     }.buttonStyle(.bordered).controlSize(.small)
                     SpatialControls(world:controller.spatial,onCommand:{ controller.apply($0) })
+                    SpatialRemoteControls(remote:controller.remote)
                     DisclosureGroup("Paredes e medidas",isExpanded:$surfaceTools) {
                         VStack(alignment:.leading,spacing:10) {
                             HStack {

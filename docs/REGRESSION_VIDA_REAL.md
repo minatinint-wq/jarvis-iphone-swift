@@ -1,5 +1,26 @@
 # Regressão entre módulos — Vida Real
 
+## Revisão 51 — entrada híbrida, sem instalação
+
+Base verde: `321c22e6e5c23540c3bdc126fdf3186001f95bf1` (50, 85 XCTest).
+SpatialRemoteInput → WallARController → SpatialPanel/SpatialDesktop; preferência
+de lateralidade → SpatialHands → RealLifeEngine/Libras/gestos. Dependências:
+`rg "remote\\.|preferredHand|SpatialRemoteControls|remoteScroll" JarvisPhone`.
+TEST-REMOTE-051 cobre limites do cursor, zona morta, pausa, clique único ao
+soltar, cancelamento na desconexão e preferência de mão persistida. Eventos
+antigos têm geração de vínculo; sair do app remove handlers e zera eixos.
+Entrada remota só atua com interação AR pronta; rolagem usa o protocolo já
+existente da ponte, sem inventar comandos de mouse. A mão escolhida usa a
+lateralidade observada pelo Vision; lado desconhecido não vira mão direita.
+
+Propagação: executar os 88 identificadores em `scripts/vida-real-tests.txt`
+no `ios-build.yml` (verification_only=true) e `xtool-phone.yml` (ui_only=true),
+mesmo SHA, limites 20/25 minutos. Rede/SDK/macOS dentro da compilação solicitada.
+Resultados devem ser registrados pelo empacotador; estado atual: execução pendente.
+Compatibilidade do controle ainda desconhecido, conforto VR, lateralidade real
+e lag da mão exigem aparelho/controle. Não instalar nesta entrega.
+
+
 Base: revisão 46, commit `798959a552748f4173dd62d23a23d0c3c38386f9`.
 
 Revisão 48: base verificada `aee9f782f913f6a1a23bb9cc30b66dad4ec25119`

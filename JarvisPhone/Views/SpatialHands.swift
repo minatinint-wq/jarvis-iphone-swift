@@ -193,6 +193,8 @@ enum SpatialHandMath {
         CATransaction.commit()
     }
     var onSample:((SpatialHandSample?)->Void)?
+    /// Assigned only in hybrid mode; never guess a side from screen position.
+    var preferredHand:VNChirality?
     var onLandmarks:(([[CGPoint?]],Double)->Void)?
     var onQuality:((String)->Void)?
     private var quality=""
@@ -241,7 +243,7 @@ enum SpatialHandMath {
         busy=true;busySince=now;cancellationRequested=false;lastFrame=now
         handRequest=VNDetectHumanHandPoseRequest();handRequest.maximumHandCount=2
         let ticket=generation,stamp=ProcessInfo.processInfo.systemUptime,size=view.bounds.size
-        let request=handRequest,previousTip=lastRawTip
+        let request=handRequest,previousTip=lastRawTip,preferredHand=self.preferredHand
         let orientation=view.window?.windowScene?.interfaceOrientation ?? .portrait
         let transform=frame.displayTransform(for:orientation,viewportSize:size)
         let imageOrientation:CGImagePropertyOrientation=orientation == .landscapeLeft ? .down : orientation == .landscapeRight ? .up : orientation == .portraitUpsideDown ? .left : .right
@@ -258,6 +260,7 @@ enum SpatialHandMath {
                 try VNImageRequestHandler(ciImage:image,orientation:imageOrientation).perform([request])
                 let keys:[VNHumanHandPoseObservation.JointName]=[.wrist,.thumbCMC,.thumbMP,.thumbIP,.thumbTip,.indexMCP,.indexPIP,.indexDIP,.indexTip,.middleMCP,.middlePIP,.middleDIP,.middleTip,.ringMCP,.ringPIP,.ringDIP,.ringTip,.littleMCP,.littlePIP,.littleDIP,.littleTip]
                 let candidates=(request.results ?? []).compactMap { hand -> [VNHumanHandPoseObservation.JointName:VNRecognizedPoint]? in
+                    guard preferredHand == nil || hand.chirality == preferredHand else { return nil }
                     guard let joints=try? hand.recognizedPoints(.all) else { return nil }
                     let confidence=keys.map{joints[$0]?.confidence ?? 0}
                     guard HandPoseInput.recognizable(confidence) || HandPoseInput.partialPointer(confidence) else { return nil };return joints
