@@ -20,6 +20,9 @@ import UIKit
     private var prepared=false
     private var lastTime = -Double.infinity
     private var generation=UUID()
+    /// Minimum seconds between offscreen passes. The room window lowers this rate so
+    /// the camera frames used for hands are not delayed by a second full scene.
+    var minimumInterval:Double=1.0/30
     let size:CGSize
     init?(device:MTLDevice?,size:CGSize=CGSize(width:576,height:768)) {
         guard size.width>=128,size.width<=2048,size.height>=128,size.height<=2048 else { return nil };self.size=size
@@ -92,7 +95,7 @@ import UIKit
     }
     func updateRoomTransform(_ pose:simd_float4x4) { mappedRoom?.simdTransform=pose }
     func frame(eye:SIMD3<Float>,width:Float,height:Float,time:Double) {
-        guard !busy,time-lastTime>=1/30,let projection=SpatialPortalMath.projection(eye:eye,width:width,height:height),let buffer=queue.makeCommandBuffer() else { return }
+        guard !busy,time-lastTime>=minimumInterval,let projection=SpatialPortalMath.projection(eye:eye,width:width,height:height),let buffer=queue.makeCommandBuffer() else { return }
         busy=true;lastTime=time;cursor=(cursor+1)%textures.count
         if cursor==displayed { cursor=(cursor+1)%textures.count }
         let slot=cursor,ticket=generation

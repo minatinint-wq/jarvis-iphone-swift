@@ -33,7 +33,9 @@ import Metal
             guard Self.safeFile(name),let url=Bundle.main.url(forResource:name,withExtension:nil),let object=try JSONSerialization.jsonObject(with:Data(contentsOf:url)) as? [String:Any] else { throw CocoaError(.fileReadCorruptFile) };return object
         }
         node=try Self.build(document(manifest.room));node.name="RoomCyberpunk";node.simdTransform=capture
-        guard let window=SpatialPortalRenderer(device:device,size:CGSize(width:1024,height:768)) else { throw CocoaError(.fileReadUnknown) };self.window=window;windowPose=capture*aperture
+        guard let window=SpatialPortalRenderer(device:device,size:CGSize(width:768,height:576)) else { throw CocoaError(.fileReadUnknown) }
+        // The distant city only needs a calm refresh; keep GPU time for the camera and hand passes.
+        window.minimumInterval=1.0/15;self.window=window;windowPose=capture*aperture
         let city=try Self.build(document(manifest.city)),bounds=city.boundingBox,height=max(0.01,bounds.max.y-bounds.min.y)
         let center=SIMD3<Float>((bounds.min.x+bounds.max.x)/2,(bounds.min.y+bounds.max.y)/2,(bounds.min.z+bounds.max.z)/2)
         let container=SCNNode();container.addChildNode(city);city.simdPosition -= center;container.simdScale=SIMD3(repeating:12/height);container.eulerAngles.y=0.5;container.position=SCNVector3(0,1.3,-13)
