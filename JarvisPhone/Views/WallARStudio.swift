@@ -1289,7 +1289,7 @@ struct WallCameraView: UIViewRepresentable {
     @State private var menuSheet: SpatialSheet?
     @State private var search = ""
     @State private var confirmAction: PhoneAction?
-    var body: some View {
+    private var cameraLayers: some View {
         ZStack {
             WallCameraView(controller:controller,headset:controller.headset).frame(maxWidth:.infinity,maxHeight:.infinity).ignoresSafeArea(edges:controller.headset || immersive ? .all : .bottom).allowsHitTesting(webModule == nil && !controller.recoveryBusy)
             if !controller.headset && !immersive && !panelVisible && (!controller.selected || controller.measureMode != .none) {
@@ -1365,6 +1365,9 @@ struct WallCameraView: UIViewRepresentable {
                 }
             }
         }.background(.black).foregroundStyle(.white)
+    }
+    private var presentedCamera: some View {
+        cameraLayers
             .toolbar(controller.headset || immersive ? .hidden : .visible,for:.navigationBar)
             .statusBarHidden(controller.headset || immersive)
             .task {
@@ -1442,6 +1445,9 @@ struct WallCameraView: UIViewRepresentable {
                 Button(action.title) { runPhoneAction(action) }
                 Button("Cancelar",role:.cancel) {}
             }
+    }
+    var body: some View {
+        presentedCamera
             .onChange(of:menuSheet) { _,_ in syncOverlay() }
             .onChange(of:confirmAction) { _,_ in syncOverlay() }
             .onChange(of:model.wallARRequest) { _,_ in consume() }
