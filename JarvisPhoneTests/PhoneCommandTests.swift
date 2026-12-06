@@ -1161,17 +1161,18 @@ final class PhoneCommandTests: XCTestCase {
             bytes.withUnsafeMutableBytes { target.getBytes($0.baseAddress!,bytesPerRow:820*4,from:MTLRegionMake2D(0,0,820,400),mipmapLevel:0) }
             var mismatch=0
             for row in 0..<400 { for x in 0..<400 {
-                let a=(row*820+x)*4,b=(row*820+420+x)*4
+                let a=(row*820+Int(eyes[0].minX)+x)*4,b=(row*820+Int(eyes[1].minX)+x)*4
                 if bytes[a..<a+4] != bytes[b..<b+4] { mismatch+=1 }
             } }
             XCTAssertEqual(mismatch,0,"Each eye must contain the same complete composite")
-            for x in 400..<420 { XCTAssertEqual(Array(bytes[(200*820+x)*4..<(200*820+x)*4+4]),[0,0,0,255]) }
+            for x in Array(0..<Int(eyes[0].minX))+Array(Int(eyes[1].maxX)..<820) { XCTAssertEqual(Array(bytes[(200*820+x)*4..<(200*820+x)*4+4]),[0,0,0,255]) }
+            XCTAssertEqual(eyes[0].maxX,eyes[1].minX,"Reserved black area must be outside, not between the two complete views")
             func rgb(_ x:Int,_ row:Int)->[UInt8] { let i=(row*820+x)*4;return [bytes[i+2],bytes[i+1],bytes[i]] }
             let expected=rotated ? [[1,1,0],[0,0,1],[0,1,0],[1,0,0]] : [[1,0,0],[0,1,0],[0,0,1],[1,1,0]]
-            for stripe in 0..<4 { let sample=rgb(stripe*100+50,360);for channel in 0..<3 {
+            for stripe in 0..<4 { let sample=rgb(Int(eyes[0].minX)+stripe*100+50,360);for channel in 0..<3 {
                 if expected[stripe][channel]==1 { XCTAssertGreaterThan(sample[channel],180) } else { XCTAssertLessThan(sample[channel],80) }
             } }
-            XCTAssertTrue(rgb(200,200).allSatisfy { $0>200 },"The 3D object must be composed over the camera in both eyes")
+            XCTAssertTrue(rgb(Int(eyes[0].minX)+200,200).allSatisfy { $0>200 },"The 3D object must be composed over the camera in both eyes")
             let info=CGBitmapInfo.byteOrder32Little.union(CGBitmapInfo(rawValue:CGImageAlphaInfo.premultipliedFirst.rawValue))
             let provider=try XCTUnwrap(CGDataProvider(data:Data(bytes) as CFData))
             let image=UIImage(cgImage:try XCTUnwrap(CGImage(width:820,height:400,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:820*4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:info,provider:provider,decode:nil,shouldInterpolate:false,intent:.defaultIntent)))
@@ -1179,6 +1180,16 @@ final class PhoneCommandTests: XCTestCase {
             let attachment=XCTAttachment(image:image);attachment.name=name;attachment.lifetime = .keepAlways;add(attachment)
             try image.pngData()?.write(to:URL(fileURLWithPath:NSTemporaryDirectory()).appendingPathComponent(name+".png"))
         }
+    }
+    @MainActor func testHeadsetKeepsEyeSizeWithoutACenterStripeAndMasksOnlyOuterCorners()throws {
+        let eyes=SpatialEyeLayout.frames(size:CGSize(width:820,height:400),gap:20)
+        XCTAssertEqual(eyes.map(\.width),[400,400]);XCTAssertEqual(eyes.map(\.height),[400,400])
+        XCTAssertEqual(eyes[0].minX,10);XCTAssertEqual(eyes[0].maxX,410);XCTAssertEqual(eyes[1].minX,410);XCTAssertEqual(eyes[1].maxX,810)
+        guard let device=MTLCreateSystemDefaultDevice() else { XCTFail("Metal required");return }
+        let eye=SpatialHeadsetEye(device:device);eye.outerCorners=[.topLeft,.bottomLeft];eye.frame=CGRect(x:0,y:0,width:400,height:400);eye.layoutIfNeeded()
+        let mask=try XCTUnwrap(eye.layer.mask as? CAShapeLayer),path=try XCTUnwrap(mask.path)
+        XCTAssertFalse(path.contains(CGPoint(x:1,y:1)))
+        XCTAssertTrue(path.contains(CGPoint(x:399,y:1)),"The central seam must stay square, without an inner dark corner")
     }
     func testHeadsetVoiceCommandsAndNegation() {
         XCTAssertEqual(WallARCommand.parse("recuperar sem apagar",inStudio:true),.recover)

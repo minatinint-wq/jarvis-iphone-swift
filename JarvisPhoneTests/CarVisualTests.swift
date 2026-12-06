@@ -112,6 +112,13 @@ final class CarVisualTests:XCTestCase {
         votes.observe(reading,time:2);XCTAssertEqual(votes.confirmed,reading)
         votes.observe(nil,time:3);XCTAssertNil(votes.confirmed)
     }
+    func testPlantAndAnimalGroupLabelsStayUncertainAboutExactSpecies() {
+        let rose=RealLifeSceneTag.read("rose",confidence:0.94),parrot=RealLifeSceneTag.read("parrot",confidence:0.91)
+        XCTAssertEqual(rose?.name,"Rosa");XCTAssertEqual(rose?.biological,true)
+        XCTAssertEqual(parrot?.name,"Papagaio");XCTAssertEqual(parrot?.biological,true)
+        XCTAssertNil(RealLifeSceneTag.read("rose",confidence:0.5))
+        XCTAssertNil(RealLifeSceneTag.read("unverified_latin_species",confidence:0.99))
+    }
     func testExtraSceneCategoriesUseSupportedNativeIdentifiersAndRejectUncertainLabels()throws {
         let supported=try VNClassifyImageRequest().supportedIdentifiers()
         let mapped=supported.compactMap{RealLifeSceneTag.read($0,confidence:0.95)}

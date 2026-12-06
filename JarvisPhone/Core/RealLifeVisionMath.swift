@@ -170,6 +170,25 @@ struct RealLifeSceneTag:Identifiable,Equatable {
     var id:String { name }
     let name:String
     let confidence:Float
+    let biological:Bool
+    static let plantNames:[String:String]=[
+        "rose":"Rosa","tulip":"Tulipa","sunflower":"Girassol","daisy":"Margarida",
+        "orchid":"Orquídea","lily":"Lírio","lavender":"Lavanda","hibiscus":"Hibisco",
+        "dandelion":"Dente-de-leão","lotus":"Lótus","water lily":"Ninféia",
+        "cactus":"Cacto","succulent":"Suculenta","fern":"Samambaia","bamboo":"Bambu",
+        "palm tree":"Palmeira","palm":"Palmeira","pine tree":"Pinheiro","pine":"Pinheiro",
+        "oak":"Carvalho","maple":"Bordo","willow":"Salgueiro","moss":"Musgo",
+        "ivy":"Hera","eucalyptus":"Eucalipto","aloe":"Aloe","aloe vera":"Aloe",
+        "monstera":"Costela-de-adão","tomato plant":"Tomateiro","banana plant":"Bananeira"]
+    static let animalNames:[String:String]=[
+        "parrot":"Papagaio","parakeet":"Periquito","macaw":"Arara","toucan":"Tucano",
+        "hummingbird":"Beija-flor","owl":"Coruja","pigeon":"Pombo","sparrow":"Pardal",
+        "duck":"Pato","goose":"Ganso","chicken":"Galinha","rooster":"Galo",
+        "ladybug":"Joaninha","dragonfly":"Libélula","mosquito":"Mosquito","beetle":"Besouro",
+        "snail":"Caracol","snake":"Cobra","gecko":"Lagartixa","iguana":"Iguana",
+        "goldfish":"Peixe-dourado","koi":"Carpa","guinea pig":"Porquinho-da-índia",
+        "hamster":"Hamster","labrador retriever":"Labrador","golden retriever":"Golden retriever",
+        "poodle":"Poodle","german shepherd":"Pastor-alemão","beagle":"Beagle"]
     static let names:[String:String]=[
         "guitar":"Guitarra ou violão","electric guitar":"Guitarra elétrica","acoustic guitar":"Violão",
         "piano":"Piano","violin":"Violino","drum":"Tambor","headphones":"Fones de ouvido","headphone":"Fones de ouvido",
@@ -184,8 +203,8 @@ struct RealLifeSceneTag:Identifiable,Equatable {
         "fish":"Peixe","frog":"Sapo","turtle":"Tartaruga","rabbit":"Coelho","squirrel":"Esquilo"]
     static func read(_ identifier:String,confidence:Float)->Self? {
         let key=identifier.lowercased().replacingOccurrences(of:"_",with:" ")
-        guard confidence.isFinite,confidence>=0.85,let name=names[key] else { return nil }
-        return Self(name:name,confidence:confidence)
+        guard confidence.isFinite,confidence>=0.85,let name=plantNames[key] ?? animalNames[key] ?? names[key] else { return nil }
+        return Self(name:name,confidence:confidence,biological:plantNames[key] != nil || animalNames[key] != nil || ["tree","flower","butterfly","bee","ant","spider","lizard","fish","frog","turtle","rabbit","squirrel"].contains(key))
     }
 }
 

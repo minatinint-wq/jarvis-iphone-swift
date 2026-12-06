@@ -2,7 +2,7 @@ name: Car detector diagnostic
 on:
   workflow_dispatch:
   push:
-    branches: [fix/automatic-ar-year-55-20261206]
+    branches: [fix/automatic-ar-year-55-20261206, fix/clean-ar-optics-56-20261206]
 permissions:
   contents: read
 jobs:

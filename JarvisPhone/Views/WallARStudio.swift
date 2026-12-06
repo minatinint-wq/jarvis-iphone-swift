@@ -1378,17 +1378,16 @@ struct WallCameraView: UIViewRepresentable {
             }
             RealLifeOverlay(engine:controller.realLife,assistant:model,headset:controller.headset,clean:immersive)
             if controller.headset && !immersive {
-                VStack {
-                    HStack(spacing:24) {
-                        ForEach(0..<2,id:\.self) { _ in
-                            HStack {
-                                Button("Sair VR") { controller.setHeadset(false) }.buttonStyle(.bordered)
-                                Spacer()
-                                Text(controller.headsetStatus).font(.caption2)
-                            }.padding(12).frame(maxWidth:.infinity)
-                        }
+                GeometryReader { bounds in
+                    let eyes=SpatialEyeLayout.frames(size:bounds.size)
+                    ForEach(eyes.indices,id:\.self) { index in
+                        let eye=eyes[index]
+                        HStack {
+                            Button("Sair VR") { controller.setHeadset(false) }.buttonStyle(.bordered)
+                            Spacer()
+                            Text(controller.headsetStatus).font(.caption2)
+                        }.padding(12).frame(width:eye.width,height:48).position(x:eye.midX,y:eye.minY+24)
                     }
-                    Spacer()
                 }
             }
         }.background(.black).foregroundStyle(.white)

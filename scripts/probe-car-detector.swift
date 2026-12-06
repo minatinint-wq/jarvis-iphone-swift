@@ -20,3 +20,6 @@ for name in ["civic_test","civic_calibration","corolla_test","tcross_test"] {
   }
  }
 }
+
+let labels=try VNClassifyImageRequest().supportedIdentifiers()
+print("BIOLOGICAL_LABELS",labels.filter{ value in ["flower","rose","plant","orchid","bird","parrot","fern","tree","palm","dog","labrador","butterfly"].contains(where:value.contains)})

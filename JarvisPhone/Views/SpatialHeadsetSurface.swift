@@ -70,8 +70,11 @@ import CoreMedia
 /// This remains monoscopic passthrough; optical lens calibration is separate.
 enum SpatialEyeLayout {
     static func frames(size:CGSize,gap:CGFloat=24)->[CGRect] {
-        let gutter=min(gap,max(0,size.width/5)),width=max(1,floor((size.width-gutter)/2))
-        return [CGRect(x:0,y:0,width:width,height:size.height),CGRect(x:size.width-width,y:0,width:width,height:size.height)]
+        // Preserve the previous eye size; move its reserved black area to the
+        // outside instead of enlarging the views or leaving a central stripe.
+        let reserved=min(max(0,gap),max(0,size.width/5)),width=max(1,floor((size.width-reserved)/2))
+        let outside=max(0,(size.width-width*2)/2)
+        return [CGRect(x:outside,y:0,width:width,height:size.height),CGRect(x:outside+width,y:0,width:width,height:size.height)]
     }
 }
 
@@ -258,6 +261,7 @@ final class SpatialEyeCompositor {
                 guard let device=MTLCreateSystemDefaultDevice() else { throw CocoaError(.coderInvalidValue) }
                 let compositor=try SpatialEyeCompositor(device:device)
                 let eyes=[SpatialHeadsetEye(device:device),SpatialHeadsetEye(device:device)]
+                eyes[0].outerCorners=[.topLeft,.bottomLeft];eyes[1].outerCorners=[.topRight,.bottomRight]
                 self.eyes=eyes
                 originalCamera=primary.pointOfView;originalBackground=primary.scene.background.contents;originalDelegate=primary.delegate
                 compositor.renderer.delegate=originalDelegate
@@ -340,6 +344,7 @@ final class SpatialEyeCompositor {
 /// Holo Comandos' two-host video layout, fed by the existing ARSession rather
 /// than a second AVCaptureSession. Both eyes get the entire same sample.
 @MainActor final class SpatialHeadsetEye:UIView {
+    var outerCorners:UIRectCorner=[]
     let video=AVSampleBufferDisplayLayer()
     let world=SpatialMetalSurface(frame:.zero)
     private(set) var cameraFrames=0
@@ -356,6 +361,10 @@ final class SpatialEyeCompositor {
     required init?(coder:NSCoder) { fatalError("init(coder:) has not been implemented") }
     override func layoutSubviews() {
         super.layoutSubviews();world.frame=bounds
+        let shape=CAShapeLayer()
+        let radius=min(28,bounds.height*0.07)
+        shape.path=UIBezierPath(roundedRect:bounds,byRoundingCorners:outerCorners,cornerRadii:CGSize(width:radius,height:radius)).cgPath
+        layer.mask=shape
         world.metalLayer.drawableSize=CGSize(width:bounds.width*world.contentScaleFactor,height:bounds.height*world.contentScaleFactor)
         let portrait=orientation == .portrait || orientation == .portraitUpsideDown
         let angle:CGFloat=orientation == .landscapeLeft ? .pi : orientation == .portrait ? .pi/2 : orientation == .portraitUpsideDown ? -.pi/2 : 0

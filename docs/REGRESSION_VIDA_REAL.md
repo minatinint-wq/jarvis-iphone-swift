@@ -1,5 +1,20 @@
 # Regressão entre módulos — Vida Real
 
+## Revisão 56 — HUD clean e óptica sem faixa central
+
+Base de código 55: `4147c69751aab42a46ae334e19abdaa1d6b18cf2` (verificação ainda em curso ao iniciar 56).
+SpatialEyeLayout.frames → vídeo físico/Metal → HUD e controles dos dois olhos.
+Mantém a largura/altura anteriores, une as janelas no centro e divide a área
+preta reservada entre as bordas externas. Máscara arredonda só cantos externos.
+Teste GPU agora verifica imagens completas iguais nas posições derivadas do
+layout, bordas externas pretas e ausência de intervalo central; não remove
+as verificações de orientação nem de composição 3D.
+HUD limitado a cinco caixas no headset, marcadores de canto e legendas curtas.
+Catálogo de grupos de plantas/animais ampliado por identificadores suportados
+pelo Vision, com limiar 0,85 e duas observações. Grupo visual não prova espécie.
+105 testes selecionados + xtool no mesmo SHA; alinhamento óptico físico pendente.
+
+
 ## Revisão 55 — consulta de ano somente por voz e detector sem distorção
 
 54 não entregue: 99/100 testes passaram; a foto completa do Civic não produzia

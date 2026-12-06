@@ -1,8 +1,8 @@
-# Identificação de carros pela câmera AR — revisão 55
+# Identificação de carros pela câmera AR — revisão 56
 
 O usuário corrigiu o escopo: quer reconhecer o carro pela aparência, sem consulta
 cadastral pela placa. A tentativa inicial de FipeAPI foi retirada do checkout
-antes da integração. Na revisão 55 a consulta remota de ano retorna somente quando o usuário pede “qual ano”; não há consulta pela simples leitura de uma placa nem nova câmera.
+antes da integração. Na revisão 56 a consulta remota de ano retorna somente quando o usuário pede “qual ano”; não há consulta pela simples leitura de uma placa nem nova câmera.
 
 Usa o classificador AutoVision v5.13.0 (bmoldo/carvision), EfficientNet-V2-S,
 897 classes (896 modelos/gerações e fundo), pacote Core ML FP16 de cerca de
@@ -71,3 +71,12 @@ usa chave SHA-256, não guarda a placa literal nem dados pessoais do retorno.
 Só saem a placa solicitada e a requisição HTTPS; não são enviados quadros.
 Sem placa confirmada ou sem ano retornado, não inventa ano pela aparência.
 Nenhuma consulta real é feita nos testes: transporte é injetado.
+
+## HUD e óculos (56)
+
+Até cinco caixas no VR, sem menu novo; marcadores de canto, nomes e cores.
+Grupos adicionais de plantas e animais dependem da taxonomia nativa do aparelho
+e de alta confiança repetida. Não prometem identificação científica de espécie.
+A faixa central foi transferida para as bordas externas, com a mesma dimensão
+de cada olho; câmera, mundo e HUD usam SpatialEyeLayout. Cantos externos
+mascarados; calibração óptica real do suporte ainda precisa ser conferida.

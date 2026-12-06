@@ -18,7 +18,9 @@ import UniformTypeIdentifiers
                     let eyes=SpatialEyeLayout.frames(size:bounds.size)
                     ForEach(eyes.indices,id:\.self) { index in
                         let eye=eyes[index]
-                        content.frame(width:eye.width,height:eye.height).clipped()
+                        let radius=min(28,eye.height*0.07)
+                        content.frame(width:eye.width,height:eye.height)
+                            .clipShape(UnevenRoundedRectangle(topLeadingRadius:index==0 ? radius:0,bottomLeadingRadius:index==0 ? radius:0,bottomTrailingRadius:index==1 ? radius:0,topTrailingRadius:index==1 ? radius:0))
                             .position(x:eye.midX,y:eye.midY)
                     }
                 }.allowsHitTesting(false)
@@ -79,7 +81,7 @@ import UniformTypeIdentifiers
         GeometryReader { bounds in
             ZStack(alignment:.topLeading) {
                 if [.vision,.cars].contains(engine.mode) {
-                    ForEach(engine.detections.filter{engine.mode != .cars || $0.isVehicle}) { detection in
+                    ForEach(Array(engine.detections.filter{engine.mode != .cars || $0.isVehicle}.sorted{$0.box.width*$0.box.height>$1.box.width*$1.box.height}.prefix(headset ? 5:7))) { detection in
                         detectionBox(detection,size:bounds.size)
                     }
                 }
@@ -116,9 +118,10 @@ import UniformTypeIdentifiers
                 }
                 if engine.mode == .vision,!engine.sceneTags.isEmpty {
                     VStack(alignment:.leading,spacing:3) {
-                        Text("No enquadramento").font(.caption2).foregroundStyle(.white.opacity(0.6))
+                        Label("NO ENQUADRAMENTO",systemImage:"viewfinder").font(.system(size:9,weight:.medium,design:.monospaced)).foregroundStyle(.white.opacity(0.55))
                         ForEach(engine.sceneTags) { tag in
-                            Text(tag.name+" · "+String(Int(tag.confidence*100))+"%").font(.caption.weight(.semibold)).foregroundStyle(.cyan)
+                            HStack(spacing:5) { Image(systemName:tag.biological ? "leaf":"cube");Text(tag.name);Text(String(Int(tag.confidence*100))+"%").foregroundStyle(.white.opacity(0.6)) }.font(.system(size:12,weight:.semibold)).foregroundStyle(.cyan)
+                            if tag.biological { Text("Grupo visual · espécie não confirmada").font(.system(size:9)).foregroundStyle(.white.opacity(0.6)) }
                         }
                     }.padding(8).background(.black.opacity(0.72),in:RoundedRectangle(cornerRadius:10)).padding(.top,60).padding(.leading,10)
                 }
@@ -141,15 +144,20 @@ import UniformTypeIdentifiers
         let rect=CGRect(x:row.box.minX*size.width,y:row.box.minY*size.height,width:row.box.width*size.width,height:row.box.height*size.height)
         return Button { if row.isVehicle { engine.selectedCar=row } } label: {
             ZStack(alignment:.topLeading) {
-                RoundedRectangle(cornerRadius:8).stroke(row.isVehicle ? Color.cyan : .white.opacity(0.6),lineWidth:1.5)
+                Path { path in
+                    let w=rect.width,h=rect.height,c=min(13,min(w,h)/4)
+                    for (x,y,sx,sy) in [(CGFloat(0),CGFloat(0),CGFloat(1),CGFloat(1)),(w,0,-1,1),(0,h,1,-1),(w,h,-1,-1)] {
+                        path.move(to:CGPoint(x:x+sx*c,y:y));path.addLine(to:CGPoint(x:x,y:y));path.addLine(to:CGPoint(x:x,y:y+sy*c))
+                    }
+                }.stroke(row.isVehicle ? Color.cyan.opacity(0.8) : .white.opacity(0.55),style:StrokeStyle(lineWidth:1.2,lineCap:.round))
                 VStack(alignment:.leading,spacing:2) {
-                    Text(row.title+" · "+String(Int(row.confidence*100))+"%").font(.caption.weight(.semibold))
+                    Label(row.title+" · "+String(Int(row.confidence*100))+"%",systemImage:row.isVehicle ? "car.side":row.isAnimal ? "pawprint":"cube").font(.system(size:11,weight:.semibold)).lineLimit(1)
                     if row.isVehicle {
                         if let match=row.carMatch {
                             Text(match.name).font(.system(size:14,weight:.semibold)).foregroundStyle(.cyan)
-                            Text("Visual · \(Int(match.confidence*100))% de confiança").font(.caption2)
+                            Text("Hipótese visual · \(Int(match.confidence*100))%").font(.system(size:10)).foregroundStyle(.white.opacity(0.6))
                         } else { Text("Identificando modelo pela aparência…").font(.caption2) }
-                        Text([row.color ?? "cor não identificada",row.type ?? "tipo não identificado"].joined(separator:" · ")).font(.caption2)
+                        if let color=row.color { Text("Cor predominante · "+color).font(.system(size:10)).foregroundStyle(.white.opacity(0.75)) }
                         if let plate=row.plate { Text("Placa lida · "+plate).font(.caption.monospaced()) }
                         if let record=row.registration { Text("Consulta pela placa · "+record.hudText).font(.caption.weight(.semibold)).foregroundStyle(.cyan) }
                     } else {
@@ -159,7 +167,7 @@ import UniformTypeIdentifiers
                             if row.device != nil { Text("Texto visível · não verifica hardware").font(.caption2) }
                         }
                     }
-                }.padding(5).background(.black.opacity(0.78),in:RoundedRectangle(cornerRadius:6))
+                }.padding(.horizontal,8).padding(.vertical,6).background(.black.opacity(0.66),in:RoundedRectangle(cornerRadius:8)).fixedSize(horizontal:false,vertical:true)
             }
         }.frame(width:rect.width,height:rect.height).position(x:rect.midX,y:rect.midY)
             .allowsHitTesting(engine.mode == .cars)
