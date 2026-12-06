@@ -3,6 +3,7 @@ import Foundation
 enum RealLifeMode:String,CaseIterable,Identifiable,Codable {
     case vision,cars,strings,sketch,translate,libras,camera
     var id:String { rawValue }
+    var identifiesObjects:Bool { self == .vision || self == .cars }
     var title:String {
         switch self {
         case .vision:return "AR"

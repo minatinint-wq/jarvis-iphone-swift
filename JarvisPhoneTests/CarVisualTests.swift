@@ -6,6 +6,61 @@ import SwiftUI
 @testable import JarvisPhone
 
 final class CarVisualTests:XCTestCase {
+    func testGeneralARClassifiesCarsFromAutomaticCameraFramesWithoutACommand()throws {
+        let folder=try XCTUnwrap(Bundle(for:Self.self).url(forResource:"CarVision",withExtension:nil))
+        let image=try XCTUnwrap(CIImage(contentsOf:folder.appendingPathComponent("civic_test.jpg")))
+        var pixels:CVPixelBuffer?
+        XCTAssertEqual(CVPixelBufferCreate(nil,Int(image.extent.width),Int(image.extent.height),kCVPixelFormatType_32BGRA,[kCVPixelBufferCGImageCompatibilityKey:true,kCVPixelBufferCGBitmapContextCompatibilityKey:true] as CFDictionary,&pixels),kCVReturnSuccess)
+        let buffer=try XCTUnwrap(pixels);CIContext().render(image,to:buffer)
+        let processor=RealLifeFrameProcessor()
+        var last:RealLifeFrameResult?
+        for time in [1.0,2.1,3.2] {
+            let done=expectation(description:"automatic frame")
+            processor.submit(buffer,orientation:.up,transform:.identity,time:time,mode:.vision) { value in last=value;done.fulfill() }
+            wait(for:[done],timeout:30)
+        }
+        let row=try XCTUnwrap(last?.detections.first{$0.label=="car"})
+        XCTAssertEqual(row.carMatch?.name,"Honda Civic","The default AR pipeline, not only scanner mode, must enrich the automatic car box")
+        XCTAssertNotNil(row.color)
+    }
+    @MainActor func testAutomaticARAnnouncesCarsWithoutOpeningScannerOrRequestingIdentification() {
+        let engine=RealLifeEngine();defer { engine.stop() }
+        XCTAssertEqual(engine.mode,.vision)
+        var row=RealLifeDetection(label:"car",box:CGRect(x:0.1,y:0.1,width:0.8,height:0.6),confidence:0.9)
+        row.carMatch=CarVisualMatch(key:"civic",brand:"Honda",model:"Civic",confidence:0.93,years:nil)
+        engine.receiveDetections([row],time:10)
+        XCTAssertEqual(engine.carAnnouncements.map(\.text),["Parece ser um Honda Civic."])
+        let id=engine.carAnnouncements[0].id;engine.finishCarAnnouncement(id)
+        engine.receiveDetections([row],time:11);XCTAssertTrue(engine.carAnnouncements.isEmpty)
+    }
+    @MainActor func testObjectColorsAndDeviceModelsComeFromVisibleEvidence()throws {
+        let format=UIGraphicsImageRendererFormat();format.scale=1;format.opaque=true
+        let solid=UIGraphicsImageRenderer(size:CGSize(width:240,height:160),format:format).image { _ in UIColor.red.setFill();UIBezierPath(rect:CGRect(x:0,y:0,width:240,height:160)).fill() }
+        XCTAssertEqual(RealLifeFrameProcessor.bodyColor(try XCTUnwrap(solid.cgImage),vehicle:false),"vermelho")
+        let label=UIGraphicsImageRenderer(size:CGSize(width:700,height:150),format:format).image { _ in
+            UIColor.white.setFill();UIBezierPath(rect:CGRect(x:0,y:0,width:700,height:150)).fill()
+            ("Samsung Galaxy A54" as NSString).draw(at:CGPoint(x:25,y:42),withAttributes:[.font:UIFont.systemFont(ofSize:46),.foregroundColor:UIColor.black])
+        }
+        let ocr=VNRecognizeTextRequest();ocr.recognitionLevel = .accurate;ocr.usesLanguageCorrection=false
+        try VNImageRequestHandler(cgImage:try XCTUnwrap(label.cgImage)).perform([ocr])
+        let reading=RealLifeDeviceText.read((ocr.results ?? []).compactMap{$0.topCandidates(1).first?.string})
+        XCTAssertEqual(reading?.name,"Samsung Galaxy A54")
+        XCTAssertEqual(RealLifeDeviceText.read(["iPhone 13 Pro Max"])?.name,"Apple iPhone 13 Pro Max")
+        XCTAssertNil(RealLifeDeviceText.read(["13 Pro","hello world"]))
+        XCTAssertNil(RealLifeDeviceText.read(["Samsung"])?.model,"Brand-only text must not invent a model")
+        var votes=RealLifeDeviceVote();votes.observe(reading,time:1);XCTAssertNil(votes.confirmed)
+        votes.observe(reading,time:2);XCTAssertEqual(votes.confirmed,reading)
+        votes.observe(nil,time:3);XCTAssertNil(votes.confirmed)
+    }
+    func testExtraSceneCategoriesUseSupportedNativeIdentifiersAndRejectUncertainLabels()throws {
+        let supported=try VNClassifyImageRequest().supportedIdentifiers()
+        let mapped=supported.compactMap{RealLifeSceneTag.read($0,confidence:0.95)}
+        XCTAssertGreaterThan(mapped.count,5,"Additional labels must exist in Apple's actual image classifier taxonomy")
+        XCTAssertNil(RealLifeSceneTag.read("guitar",confidence:0.4))
+        XCTAssertNil(RealLifeSceneTag.read("unverified_device_model",confidence:0.99))
+        let attachment=XCTAttachment(data:try JSONSerialization.data(withJSONObject:mapped.map(\.name),options:.prettyPrinted),uniformTypeIdentifier:"public.json")
+        attachment.name="SUPPORTED-EXTRA-OBJECTS";attachment.lifetime = .keepAlways;add(attachment)
+    }
     @MainActor func testAskedCarModelWaitsForVisualConsensusAndDoesNotSpeakGenericCarFirst() {
         let engine=RealLifeEngine();defer { engine.stop() };engine.setMode(.cars);engine.requestIdentification(kind:"veiculo")
         var row=RealLifeDetection(label:"car",box:CGRect(x:0.1,y:0.2,width:0.8,height:0.5),confidence:0.9)
@@ -75,7 +130,7 @@ final class CarVisualTests:XCTestCase {
         XCTAssertNil(classifier.image(source,box:CGRect(x:0,y:0,width:0.001,height:0.001)))
     }
     @MainActor func testCarHUDShowsTheVisualNameInBothVREyes() async throws {
-        let engine=RealLifeEngine(),assistant=RemoteAssistant();engine.setMode(.cars)
+        let engine=RealLifeEngine(),assistant=RemoteAssistant()
         var row=RealLifeDetection(label:"car",box:CGRect(x:0.1,y:0.2,width:0.8,height:0.55),confidence:0.9)
         row.carMatch=CarVisualMatch(key:"civic",brand:"Honda",model:"Civic",confidence:0.93,years:nil)
         engine.receiveDetections([row]);engine.finishCarAnnouncement(engine.carAnnouncements[0].id)

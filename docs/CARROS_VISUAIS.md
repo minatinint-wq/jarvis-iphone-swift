@@ -1,4 +1,4 @@
-# Identificação de carros pela câmera AR — revisão 53
+# Identificação de carros pela câmera AR — revisão 54
 
 O usuário corrigiu o escopo: quer reconhecer o carro pela aparência, sem consulta
 cadastral pela placa. A tentativa inicial de FipeAPI foi retirada do checkout
@@ -18,7 +18,8 @@ carros do mercado brasileiro (por exemplo, a taxonomia não tem Onix/HB20).
 Baixa confiança, fundo e modelos ambíguos ficam sem nome confirmado. Faixa de
 anos identifica a geração do catálogo; não é o ano exato do carro observado.
 
-O detector existente localiza o carro. A mesma fila de inferência passa um
+O detector existente localiza o carro automaticamente tanto no AR padrão
+quanto no scanner Carros. Não exige pedido nem troca de modo. A mesma fila de inferência passa um
 recorte quadrado com contexto ao classificador, no máximo uma vez a cada 0,9 s.
 Exige duas observações aceitas em quadros diferentes. O mapa em recuperação
 mantém prioridade e suspende esse trabalho. A câmera AR continua ao vivo.
@@ -50,3 +51,10 @@ de OCR da captura do HUD para conferir o nome em ambos os olhos.
 
 Nenhuma instalação faz parte desta entrega. Precisão física, consumo,
 responsividade da mão e voz no aparelho ficam pendentes até o teste no iPhone.
+
+Revisão 54: cores nos quadros de objetos (região central, sem segmentação),
+OCR local de marca/modelo de celular em dois quadros e classificações locais
+de enquadramento. As últimas não são caixas de localização: aparecem como
+“No enquadramento”. Marca/modelo lido de texto pode ser apenas conteúdo de
+tela/embalagem; o HUD explicita que não verifica hardware. Modelo de celular
+sem texto suficiente fica não confirmado. Não há envio automático de fotos.

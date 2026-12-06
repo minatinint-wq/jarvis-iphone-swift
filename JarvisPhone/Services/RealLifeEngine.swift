@@ -12,15 +12,16 @@ struct RealLifeText:Identifiable {
     var confidence:Float
 }
 
-private struct RealLifeFrameResult {
+struct RealLifeFrameResult {
     var detections:[RealLifeDetection]=[]
+    var sceneTags:[RealLifeSceneTag]=[]
     var text:[RealLifeText]=[]
     var message:String=""
     var milliseconds:Double=0
 }
 
 /// Single-flight inference. Never opens a camera and never transmits a frame.
-private final class RealLifeFrameProcessor:@unchecked Sendable {
+final class RealLifeFrameProcessor:@unchecked Sendable {
     private let queue=DispatchQueue(label:"jarvis.real-life.inference",qos:.userInitiated)
     private let lock=NSLock()
     private var busy=false
@@ -35,6 +36,11 @@ private final class RealLifeFrameProcessor:@unchecked Sendable {
     private var carClassifierError=false
     private var carVotes:[UUID:CarVisualConsensus]=[:]
     private var lastCarInference = -Double.infinity
+    private var deviceVotes:[UUID:RealLifeDeviceVote]=[:]
+    private var lastDeviceRead = -Double.infinity
+    private var lastSceneRead = -Double.infinity
+    private var previousTags:Set<String>=[]
+    private var sceneTags:[RealLifeSceneTag]=[]
     private let context=CIContext(options:[.cacheIntermediates:false])
     func submit(_ pixels:CVPixelBuffer,orientation:CGImagePropertyOrientation,transform:CGAffineTransform,time:Double,mode:RealLifeMode,completion:@escaping(RealLifeFrameResult)->Void) {
         lock.lock();guard !busy,!suspended else { lock.unlock();return };busy=true;lock.unlock()
@@ -65,8 +71,26 @@ private final class RealLifeFrameProcessor:@unchecked Sendable {
                             return RealLifeDetection(label:RealLifeDetection.canonical(label.identifier),box:box,confidence:label.confidence)
                         }
                         result.detections=tracks.update(detections,time:time)
-                        if mode == .cars {
+                        if mode.identifiesObjects {
                             let image=CIImage(cvPixelBuffer:pixels).oriented(orientation)
+                            // General AR enriches the same automatic boxes without a command.
+                            for index in result.detections.indices.prefix(12) {
+                                let row=result.detections[index]
+                                guard !row.isVehicle,row.label != "person",let observation=(request.results as? [VNRecognizedObjectObservation])?.first(where:{Self.displayBox($0.boundingBox,orientation:orientation,transform:transform)==row.box}) else { continue }
+                                let r=observation.boundingBox
+                                let rect=CGRect(x:r.minX*image.extent.width,y:r.minY*image.extent.height,width:r.width*image.extent.width,height:r.height*image.extent.height).intersection(image.extent)
+                                guard rect.width>=32,rect.height>=32,let crop=context.createCGImage(image,from:rect) else { continue }
+                                result.detections[index].color=Self.bodyColor(crop,vehicle:false)
+                                if row.label=="cell phone",time-lastDeviceRead>=1.2,!isSuspended() {
+                                    lastDeviceRead=time
+                                    let ocr=VNRecognizeTextRequest();ocr.recognitionLevel = .accurate;ocr.usesLanguageCorrection=false
+                                    if (try? VNImageRequestHandler(cgImage:crop).perform([ocr])) != nil {
+                                        let lines=(ocr.results ?? []).compactMap{$0.topCandidates(1).first}.filter{$0.confidence>=0.75}.map(\.string)
+                                        var vote=deviceVotes[row.id] ?? RealLifeDeviceVote();vote.observe(RealLifeDeviceText.read(lines),time:time);deviceVotes[row.id]=vote
+                                        result.detections[index].device=vote.confirmed
+                                    }
+                                }
+                            }
                             let vehicles=result.detections.filter(\.isVehicle)
                             for vehicle in vehicles.prefix(3) {
                                 // OCR uses a vehicle crop in Vision's original oriented coordinates.
@@ -76,7 +100,7 @@ private final class RealLifeFrameProcessor:@unchecked Sendable {
                                 let r=observation.boundingBox
                                 let rect=CGRect(x:r.minX*image.extent.width,y:r.minY*image.extent.height,width:r.width*image.extent.width,height:r.height*image.extent.height).intersection(image.extent)
                                 guard rect.width>=48,rect.height>=32,let crop=context.createCGImage(image,from:rect) else { continue }
-                                if votes[vehicle.id]?.confirmed==nil {
+                                if mode == .cars,votes[vehicle.id]?.confirmed==nil {
                                     let ocr=VNRecognizeTextRequest();ocr.recognitionLevel = .accurate;ocr.usesLanguageCorrection=false
                                     try VNImageRequestHandler(cgImage:crop).perform([ocr])
                                     var vote=votes[vehicle.id] ?? RealLifePlateVote()
@@ -105,8 +129,21 @@ private final class RealLifeFrameProcessor:@unchecked Sendable {
                             }
                             let live=Set(result.detections.map(\.id));votes=votes.filter{live.contains($0.key)}
                             carVotes=carVotes.filter{live.contains($0.key)}
+                            deviceVotes=deviceVotes.filter{live.contains($0.key)}
                             tracks.commit(result.detections)
-                            result.message=vehicles.isEmpty ? "Nenhum veículo confirmado na imagem." : carClassifierError ? "Classificador de carros indisponível neste pacote." : "Identificação visual local · mantenha o carro inteiro no quadro por um instante."
+                            if mode == .vision,time-lastSceneRead>=2,time-lastCarInference>0.1,time-lastDeviceRead>0.1,!isSuspended() {
+                                lastSceneRead=time
+                                let scene=VNClassifyImageRequest()
+                                if (try? VNImageRequestHandler(cvPixelBuffer:pixels,orientation:orientation).perform([scene])) != nil {
+                                    let tags=(scene.results ?? []).compactMap{RealLifeSceneTag.read($0.identifier,confidence:$0.confidence)}
+                                    var unique:Set<String>=[]
+                                    let current=tags.filter{unique.insert($0.name).inserted}.prefix(2)
+                                    sceneTags=current.filter{previousTags.contains($0.name)}
+                                    previousTags=Set(current.map(\.name))
+                                } else { sceneTags=[];previousTags=[] }
+                            }
+                            result.sceneTags=mode == .vision ? sceneTags:[]
+                            if mode == .cars { result.message=vehicles.isEmpty ? "Nenhum veículo confirmado na imagem." : carClassifierError ? "Classificador de carros indisponível neste pacote." : "Identificação visual local · mantenha o carro inteiro no quadro por um instante." }
                         }
                     }
                     if mode == .translate && !isSuspended() {
@@ -132,8 +169,8 @@ private final class RealLifeFrameProcessor:@unchecked Sendable {
         guard let x=corners.map(\.x).min(),let y=corners.map(\.y).min(),let right=corners.map(\.x).max(),let bottom=corners.map(\.y).max() else { return .zero }
         return CGRect(x:x,y:y,width:right-x,height:bottom-y).intersection(CGRect(x:0,y:0,width:1,height:1))
     }
-    private static func bodyColor(_ image:CGImage)->String? {
-        let band=CGRect(x:CGFloat(image.width)*0.15,y:CGFloat(image.height)*0.45,width:CGFloat(image.width)*0.70,height:CGFloat(image.height)*0.25)
+    static func bodyColor(_ image:CGImage,vehicle:Bool = true)->String? {
+        let band=vehicle ? CGRect(x:CGFloat(image.width)*0.15,y:CGFloat(image.height)*0.45,width:CGFloat(image.width)*0.70,height:CGFloat(image.height)*0.25) : CGRect(x:CGFloat(image.width)*0.25,y:CGFloat(image.height)*0.25,width:CGFloat(image.width)*0.5,height:CGFloat(image.height)*0.5)
         guard let body=image.cropping(to:band) else { return nil }
         var data=[UInt8](repeating:0,count:32*16*4)
         data.withUnsafeMutableBytes { p in
@@ -141,7 +178,7 @@ private final class RealLifeFrameProcessor:@unchecked Sendable {
         }
         return RealLifeColor.dominant(stride(from:0,to:data.count,by:4).map{SIMD3(data[$0],data[$0+1],data[$0+2])})?.name
     }
-    func reset() { queue.async { [self] in votes=[:];carVotes=[:];carClassifier=nil;carClassifierError=false;lastCarInference = -.infinity;tracks=RealLifeTracks();detector=nil;modelError=nil } }
+    func reset() { queue.async { [self] in votes=[:];carVotes=[:];deviceVotes=[:];lastDeviceRead = -.infinity;lastSceneRead = -.infinity;sceneTags=[];previousTags=[];carClassifier=nil;carClassifierError=false;lastCarInference = -.infinity;tracks=RealLifeTracks();detector=nil;modelError=nil } }
 }
 
 private final class RealLifeSignProcessor:@unchecked Sendable {
@@ -156,6 +193,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
 @MainActor final class RealLifeEngine:ObservableObject {
     @Published private(set) var mode=RealLifeMode.vision
     @Published private(set) var detections:[RealLifeDetection]=[]
+    @Published private(set) var sceneTags:[RealLifeSceneTag]=[]
     @Published private(set) var text:[RealLifeText]=[]
     @Published var translated:[String:String]=[:]
     @Published private(set) var status="A câmera AR também alimenta os modos Vida Real."
@@ -201,7 +239,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         guard mode != value else { return }
         identificationTimeout?.cancel();identificationPending=false;identification="";identificationReply=nil;lastDetectionArrival = -.infinity
         player.silence();music=RealLifeMusicGesture(map:musicMap);drawing.hand(nil,drawing:false)
-        generation=UUID();mode=value;paused=false;detections=[];text=[];translated=[:];sign=nil;note=nil;selectedCar=nil;lastFrameTime = -.infinity
+        generation=UUID();mode=value;paused=false;sceneTags=[];detections=[];text=[];translated=[:];sign=nil;note=nil;selectedCar=nil;lastFrameTime = -.infinity
         carAnnouncements=[]
         signs.reset()
         if value == .strings { player.sharesVoiceSession=true;_=player.configure(instrument) }
@@ -213,7 +251,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         spatialCapturePriority=value;processor.setSuspended(value)
         if value {
             generation=UUID();identificationTimeout?.cancel();lastDetectionArrival = -.infinity
-            detections=[];text=[]
+            detections=[];sceneTags=[];text=[]
             if identificationPending { identification="Reconhecendo o quarto. A identificação volta quando a leitura terminar." }
         } else {
             lastFrameTime = -.infinity
@@ -238,7 +276,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:selected) { [weak self] result in
             Task { @MainActor in
                 guard let self,!self.stopped,self.generation==own,self.mode==selected,!self.paused,!self.spatialCapturePriority else { return }
-                self.receiveDetections(result.detections);self.text=result.text;self.status=result.message;self.latencyMS=result.milliseconds
+                self.receiveDetections(result.detections);self.sceneTags=result.sceneTags;self.text=result.text;self.status=result.message;self.latencyMS=result.milliseconds
                 self.lastDetectionArrival=ProcessInfo.processInfo.systemUptime
                 if self.identificationPending { self.finishIdentification() }
             }
@@ -248,7 +286,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         guard !stopped,!paused else { return }
         detections=rows
         if let selected=selectedCar { selectedCar=rows.first{$0.id==selected.id} }
-        guard mode == .cars else { return }
+        guard mode.identifiesObjects else { return }
         carAnnounced=carAnnounced.filter{time-$0.value<60}
         for row in rows where row.isVehicle {
             guard let match=row.carMatch,carAnnounced[match.key]==nil else { continue }
@@ -390,7 +428,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     private func exportFailed(_ own:UUID) { exporting=false;guard generation==own else { return };status="Não consegui preparar a captura. Libere espaço e tente novamente." }
     func stop() {
         identificationTimeout?.cancel();identificationPending=false;identification="";identificationReply=nil
-        stopped=true;generation=UUID();player.stop();pixels=nil;detections=[];text=[];translated=[:];sign=nil;selectedCar=nil;carAnnouncements=[]
+        stopped=true;generation=UUID();player.stop();pixels=nil;detections=[];sceneTags=[];text=[];translated=[:];sign=nil;selectedCar=nil;carAnnouncements=[]
         signs.reset();processor.reset()
     }
 }

@@ -57,7 +57,7 @@ import UniformTypeIdentifiers
             }
         }.foregroundStyle(.white)
         .task(id:engine.carAnnouncements.first?.id) {
-            guard let announcement=engine.carAnnouncements.first,engine.mode == .cars,!engine.paused else { return }
+            guard let announcement=engine.carAnnouncements.first,engine.mode.identifiesObjects,!engine.paused else { return }
             await assistant.speakCarVisualResult(announcement.text)
             engine.finishCarAnnouncement(announcement.id)
         }
@@ -114,6 +114,14 @@ import UniformTypeIdentifiers
                         }.padding(.trailing,12).padding(.bottom,headset || clean ? 40 : 155)
                     }
                 }
+                if engine.mode == .vision,!engine.sceneTags.isEmpty {
+                    VStack(alignment:.leading,spacing:3) {
+                        Text("No enquadramento").font(.caption2).foregroundStyle(.white.opacity(0.6))
+                        ForEach(engine.sceneTags) { tag in
+                            Text(tag.name+" · "+String(Int(tag.confidence*100))+"%").font(.caption.weight(.semibold)).foregroundStyle(.cyan)
+                        }
+                    }.padding(8).background(.black.opacity(0.72),in:RoundedRectangle(cornerRadius:10)).padding(.top,60).padding(.leading,10)
+                }
                 if engine.mode != .vision {
                     VStack { Spacer();Text(engine.status).font(.caption).padding(9).background(.black.opacity(0.75),in:RoundedRectangle(cornerRadius:10)).padding(.bottom,clean || headset ? 10 : 110) }.frame(maxWidth:.infinity)
                 }
@@ -136,13 +144,19 @@ import UniformTypeIdentifiers
                 RoundedRectangle(cornerRadius:8).stroke(row.isVehicle ? Color.cyan : .white.opacity(0.6),lineWidth:1.5)
                 VStack(alignment:.leading,spacing:2) {
                     Text(row.title+" · "+String(Int(row.confidence*100))+"%").font(.caption.weight(.semibold))
-                    if engine.mode == .cars {
+                    if row.isVehicle {
                         if let match=row.carMatch {
                             Text(match.name).font(.system(size:14,weight:.semibold)).foregroundStyle(.cyan)
                             Text("Visual · \(Int(match.confidence*100))% de confiança").font(.caption2)
                         } else { Text("Identificando modelo pela aparência…").font(.caption2) }
                         Text([row.color ?? "cor não identificada",row.type ?? "tipo não identificado"].joined(separator:" · ")).font(.caption2)
-                        Text(row.plate ?? "lendo placa…").font(.caption.monospaced())
+                        if engine.mode == .cars { Text(row.plate ?? "lendo placa…").font(.caption.monospaced()) }
+                    } else {
+                        if let color=row.color { Text("Cor predominante · "+color).font(.caption2) }
+                        if row.label=="cell phone" {
+                            Text(row.device?.name ?? "Modelo não confirmado").font(.caption.weight(.semibold)).foregroundStyle(.cyan)
+                            if row.device != nil { Text("Texto visível · não verifica hardware").font(.caption2) }
+                        }
                     }
                 }.padding(5).background(.black.opacity(0.78),in:RoundedRectangle(cornerRadius:6))
             }

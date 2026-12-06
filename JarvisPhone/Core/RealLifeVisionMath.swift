@@ -48,7 +48,9 @@ struct RealLifeDetection:Identifiable {
     var color:String?
     var model:String?
     var carMatch:CarVisualMatch?
+    var device:RealLifeDeviceText?
     var type:String?
+    var visualName:String { carMatch?.name ?? device?.name ?? title }
     static func canonical(_ label:String)->String {
         ["motorbike":"motorcycle","sofa":"couch","diningtable":"dining table","tvmonitor":"tv","aeroplane":"airplane","pottedplant":"potted plant"][label] ?? label
     }
@@ -64,7 +66,7 @@ struct RealLifeDetection:Identifiable {
             if kind == "animal" && !row.isAnimal { continue }
             if kind == "veiculo" && !row.isVehicle { continue }
             if kind == "objeto" && (row.isAnimal || row.label == "person") { continue }
-            let name=kind == "veiculo" ? (row.carMatch?.name ?? row.title):row.title
+            let name=row.visualName
             if name != "Objeto não identificado",!names.contains(name) { names.append(name) }
             if names.count==6 { break }
         }
@@ -82,7 +84,7 @@ struct RealLifeTracks {
             var result=value
             if let match=previous.filter({$0.label==value.label && !used.contains($0.id)})
                 .max(by:{Self.iou($0.box,value.box)<Self.iou($1.box,value.box)}),Self.iou(match.box,value.box)>0.25 {
-                result.id=match.id;result.plate=match.plate;result.color=match.color;result.model=match.model;result.type=match.type;result.carMatch=match.carMatch
+                result.id=match.id;result.plate=match.plate;result.color=match.color;result.model=match.model;result.type=match.type;result.carMatch=match.carMatch;result.device=match.device
             }
             used.insert(result.id);seen[result.id]=time;return result
         }
@@ -124,6 +126,65 @@ enum RealLifeColor {
         guard let top=counts.max(by:{$0.value<$1.value}) else { return nil }
         let confidence=Double(top.value)/Double(pixels.count)
         return confidence>=0.55 ? (top.key,confidence) : nil
+    }
+}
+
+/// A reading of visible product text, never a lookup of the device's hardware.
+struct RealLifeDeviceText:Equatable {
+    let brand:String
+    let model:String?
+    var name:String { model.map{brand+" "+$0} ?? "Celular "+brand }
+    static func read(_ lines:[String])->Self? {
+        let text=lines.joined(separator:" ").folding(options:[.caseInsensitive,.diacriticInsensitive],locale:Locale(identifier:"en_US_POSIX"))
+        let patterns:[(String,String)]=[
+            ("Apple",#"\biphone\s*(se(?:\s*[234])?|(?:[6-9]|1[0-9])(?:\s*(?:pro\s*max|pro|plus|mini))?)\b"#),
+            ("Samsung",#"\b(?:samsung\s+)?galaxy\s+((?:s|a|m)\s*\d{2}(?:\s*(?:ultra|plus|fe))?|z\s*(?:fold|flip)\s*\d)\b"#),
+            ("Google",#"\bpixel\s+([4-9](?:\s*(?:pro\s*xl|pro|a|xl))?)\b"#)]
+        for (brand,pattern) in patterns {
+            guard let regex=try? NSRegularExpression(pattern:pattern),let match=regex.firstMatch(in:text,range:NSRange(text.startIndex...,in:text)),let range=Range(match.range(at:1),in:text) else { continue }
+            let prefix=brand == "Apple" ? "iPhone ":brand == "Samsung" ? "Galaxy ":"Pixel "
+            let value=String(text[range]).uppercased().replacingOccurrences(of:"PRO",with:"Pro").replacingOccurrences(of:"MAX",with:"Max").replacingOccurrences(of:"PLUS",with:"Plus").replacingOccurrences(of:"MINI",with:"mini").replacingOccurrences(of:"ULTRA",with:"Ultra")
+            return Self(brand:brand,model:prefix+value)
+        }
+        for (needle,brand) in [("iphone","Apple"),("samsung","Samsung"),("motorola","Motorola"),("xiaomi","Xiaomi"),("google pixel","Google")] {
+            if text.range(of:"\\b"+needle+"\\b",options:.regularExpression) != nil { return Self(brand:brand,model:nil) }
+        }
+        return nil
+    }
+}
+
+struct RealLifeDeviceVote {
+    private var last:RealLifeDeviceText?
+    private var time = -Double.infinity
+    private(set) var confirmed:RealLifeDeviceText?
+    mutating func observe(_ value:RealLifeDeviceText?,time:Double) {
+        guard time.isFinite,time>self.time else { return }
+        if let value,value==last,time-self.time<4 { confirmed=value }
+        else { confirmed=nil }
+        last=value;self.time=time
+    }
+}
+
+struct RealLifeSceneTag:Identifiable,Equatable {
+    var id:String { name }
+    let name:String
+    let confidence:Float
+    static let names:[String:String]=[
+        "guitar":"Guitarra ou violão","electric guitar":"Guitarra elétrica","acoustic guitar":"Violão",
+        "piano":"Piano","violin":"Violino","drum":"Tambor","headphones":"Fones de ouvido","headphone":"Fones de ouvido",
+        "watch":"Relógio de pulso","wristwatch":"Relógio de pulso","key":"Chave","keys":"Chaves","wallet":"Carteira",
+        "sunglasses":"Óculos de sol","eyeglasses":"Óculos","helmet":"Capacete","shoe":"Calçado","shoes":"Calçados",
+        "sneaker":"Tênis","boots":"Botas","shirt":"Camiseta","hat":"Chapéu","cap":"Boné",
+        "printer":"Impressora","tablet":"Tablet","smartphone":"Celular","cellular telephone":"Celular",
+        "computer":"Computador","desktop computer":"Computador","computer monitor":"Monitor",
+        "coffee maker":"Cafeteira","coffeemaker":"Cafeteira","fan":"Ventilador","lamp":"Luminária",
+        "door":"Porta","window":"Janela","stairs":"Escada","tree":"Árvore","flower":"Flor",
+        "butterfly":"Borboleta","bee":"Abelha","ant":"Formiga","spider":"Aranha","lizard":"Lagarto",
+        "fish":"Peixe","frog":"Sapo","turtle":"Tartaruga","rabbit":"Coelho","squirrel":"Esquilo"]
+    static func read(_ identifier:String,confidence:Float)->Self? {
+        let key=identifier.lowercased().replacingOccurrences(of:"_",with:" ")
+        guard confidence.isFinite,confidence>=0.85,let name=names[key] else { return nil }
+        return Self(name:name,confidence:confidence)
     }
 }
 

@@ -1,5 +1,21 @@
 # Regressão entre módulos — Vida Real
 
+## Revisão 54 — quadros automáticos do AR
+
+Base verde: `25309b359ec7313816e604944454b3db5a9075f0` (53, 96 testes).
+Correção: o classificador de carros e HUD não podem depender de abrir Carros
+ou pedir uma identificação. `.vision` padrão → frames reais YOLO/Core ML →
+consenso → quadro com nome e fila de narração. Cores de regiões de objetos,
+marca/modelo de celular por texto visível repetido e categorias de enquadramento
+por Vision nativo são enriquecimentos locais; não verificam cadastro ou hardware.
+Dependências: `rg "identifiesObjects|sceneTags|deviceVotes|carAnnouncements" JarvisPhone`.
+Propagar para HUD dos dois olhos, voz, mapas, gestos e câmera compartilhada.
+Executar os 100 testes selecionados e xtool ui_only no mesmo SHA. Teste real
+de frames por pixel buffer protege o caminho automático, além de OCR e capturas.
+BYD modernos, Changan e Leapmotor ainda não cobertos pelo classificador local;
+não apresentar o catálogo atual como adequado a todos os carros brasileiros.
+
+
 ## Revisão 53 — reconhecimento visual de carros, sem consulta de placas
 
 Base verde: `2d944df662e157d615f839f36525162697da4f99` (52, 89 testes).
