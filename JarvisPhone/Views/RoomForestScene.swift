@@ -152,14 +152,14 @@ import SwiftUI
             }
         }
         let knownFloor=planes.filter{$0.classification == .floor}.map{($0.transform*SIMD4($0.center,1)).y}
-        floors += knownFloor;floors.sort();guard !floors.isEmpty else { return nil }
+        guard let floor=RoomForestRegistration.floorHeight(mesh:floors,planes:knownFloor) else { return nil }
         var walls:[RoomForestRegistration.Wall]=[]
         for p in planes.sorted(by:{$0.extent.x*$0.extent.z > $1.extent.x*$1.extent.z}) where p.alignment == .vertical && (p.classification == .wall || p.classification == .none) {
             let c=p.transform*SIMD4(p.center,1),n=SIMD3(p.transform.columns.1.x,0,p.transform.columns.1.z)
             guard simd_length(n)>0.8,p.extent.x*p.extent.z>0.4 else { continue }
             walls.append(.init(center:SIMD3(c.x,c.y,c.z),normal:simd_normalize(n),low:0,high:0,bottom:c.y-p.extent.z/2,top:c.y+p.extent.z/2))
         }
-        return .init(floor:floors[floors.count/2],walls:walls,points:points)
+        return .init(floor:floor,walls:walls,points:points)
     }
     static func cut(base:SCNGeometry,assignments:Data,opening:RoomDoorwayOpening)->(SCNGeometry,Data) {
         var vertices=points(base);let old=vertices,ids=indices(base),inverse=simd_inverse(opening.pose)

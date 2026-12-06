@@ -51,10 +51,40 @@ enum RoomForestRegistration {
         init(_ p:SIMD3<Float>) { x=Int(floor(p.x/0.18));y=Int(floor(p.y/0.18));z=Int(floor(p.z/0.18)) }
         init(_ x:Int,_ y:Int,_ z:Int) { self.x=x;self.y=y;self.z=z }
     }
+    /// Keep independent wall constraints: several fragments of one plane must
+    /// not crowd a perpendicular corner out of the bounded candidate search.
+    static func structuralWalls(_ input:[Wall],limit:Int=8)->[Wall] {
+        guard limit>0 else { return [] }
+        var result:[Wall]=[]
+        for var wall in input {
+            guard wall.center.x.isFinite,wall.center.y.isFinite,wall.center.z.isFinite,
+                  wall.normal.x.isFinite,wall.normal.y.isFinite,wall.normal.z.isFinite,
+                  simd_length(wall.normal)>0.8 else { continue }
+            wall.normal=simd_normalize(wall.normal)
+            let duplicate=result.contains { existing in
+                abs(simd_dot(existing.normal,wall.normal))>0.996 &&
+                abs(simd_dot(wall.center-existing.center,existing.normal))<0.08 &&
+                abs(simd_dot(wall.center-existing.center,wall.normal))<0.08
+            }
+            if !duplicate { result.append(wall);if result.count==limit { break } }
+        }
+        return result
+    }
+    /// Classified floor anchors are independent estimates; thousands of noisy
+    /// mesh triangles must not outvote them merely because they are numerous.
+    static func floorHeight(mesh:[Float],planes:[Float])->Float? {
+        let anchors=planes.filter(\.isFinite).sorted()
+        let values=anchors.isEmpty ? mesh.filter(\.isFinite).sorted():anchors
+        guard !values.isEmpty else { return nil }
+        let middle=values.count/2
+        return values.count%2==0 ? (values[middle-1]+values[middle])/2:values[middle]
+    }
+
     static func fit(source:Capture,live:Capture)->Match? {
         guard source.floor.isFinite,live.floor.isFinite,source.walls.count>=2,live.walls.count>=2,
               source.points.count>=100,live.points.count>=100 else { return nil }
-        let walls=Array(live.walls.prefix(8))
+        let walls=structuralWalls(live.walls)
+        guard walls.count>=2 else { return nil }
         var candidates:[(simd_float4x4,Float)]=[]
         for i in walls.indices { for j in walls.indices where j>i {
             let a=walls[i],b=walls[j],det=a.normal.x*b.normal.z-a.normal.z*b.normal.x

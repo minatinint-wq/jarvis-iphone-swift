@@ -466,6 +466,29 @@ final class PhoneCommandTests: XCTestCase {
         let symmetric=roomFixture(detail:false)
         XCTAssertNil(RoomForestRegistration.fit(source:symmetric,live:live(symmetric)))
     }
+    func testLidarWallFragmentsDoNotCrowdTheCornerOutOfRegistration() throws {
+        let source=roomFixture()
+        let wall=source.walls[0]
+        let fragments=(0..<12).map { i -> RoomForestRegistration.Wall in
+            var copy=wall;copy.center.y+=Float(i)*0.03;return copy
+        }
+        let live=RoomForestRegistration.Capture(floor:source.floor,walls:fragments+Array(source.walls.dropFirst()),points:source.points)
+        XCTAssertEqual(RoomForestRegistration.structuralWalls(live.walls).count,source.walls.count)
+        let fit=try XCTUnwrap(RoomForestRegistration.fit(source:source,live:live))
+        XCTAssertLessThan(simd_length(fit.pose.columns.3-SIMD4<Float>(0,0,0,1)),0.02)
+        XCTAssertGreaterThan(simd_dot(fit.pose.columns.0,SIMD4<Float>(1,0,0,0)),0.999)
+        XCTAssertLessThan(fit.error,0.02)
+        var opposite=wall;opposite.center.x+=4
+        XCTAssertEqual(RoomForestRegistration.structuralWalls([wall,wall,opposite]).count,2,"Opposite physical walls must remain separate")
+    }
+    func testClassifiedFloorAnchorsAreNotOutvotedByNoisyMeshTriangles() throws {
+        let mesh=[Float](repeating:0.18,count:2000)
+        XCTAssertEqual(try XCTUnwrap(RoomForestRegistration.floorHeight(mesh:mesh,planes:[0.01,0.02])),0.015,accuracy:0.00001)
+        XCTAssertEqual(try XCTUnwrap(RoomForestRegistration.floorHeight(mesh:[0.01,0.02,0.03,Float.nan],planes:[])),0.02,accuracy:0.00001)
+        XCTAssertEqual(try XCTUnwrap(RoomForestRegistration.floorHeight(mesh:[0.01,0.02,0.03],planes:[Float.nan])),0.02,accuracy:0.00001)
+        XCTAssertNil(RoomForestRegistration.floorHeight(mesh:[Float.infinity],planes:[Float.nan]))
+    }
+
     func testRoomRegistrationRefinesNoisyWallCentersAgainstCapturedGeometry() throws {
         let source=roomFixture()
         var pose=simd_float4x4(simd_quatf(angle:0.34,axis:SIMD3(0,1,0)));pose.columns.3=SIMD4(0.7,0.2,-0.8,1)

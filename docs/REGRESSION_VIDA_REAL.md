@@ -187,7 +187,18 @@ arquivo antes/depois da suspensão e bloqueio do autosave.
 Dependências: SpatialRoomRecoveryCycle/SpatialProjectionContinuity →
 WallARController → ScannedRoomWall/SpatialWorld/RealLifeEngine/voz.
 Evidência: rg 'roomRecovery|shouldReleaseUnlocalizedSavedMap|suspendSavedMap'
-JarvisPhone. Aceitação: ios-build.yml (109 casos de scripts/vida-real-tests.txt)
+JarvisPhone. Aceitação: ios-build.yml (111 casos de scripts/vida-real-tests.txt)
 e xtool-phone.yml ui_only=true no mesmo SHA, macOS/rede GitHub, limites 20/25min.
 O alinhamento real ainda exige teste no iPhone; não há promessa de maior acurácia
 sem medi-la. Câmera 1× e conversa corrigida na 57 permanecem.
+
+Revisão adicional de precisão na 58: live.walls.prefix(8) podia conter apenas
+fragmentos coplanares de uma parede. structuralWalls remove duplicatas próximas
+antes do limite (normais até ~5°, distâncias dos dois planos <8cm); paredes
+opostas continuam distintas. Pontos e limiares de aceitação do encaixe permanecem.
+O piso agora usa a mediana de âncoras classificadas como floor quando disponíveis,
+com fallback para triângulos da malha, excluindo NaN/Inf. Não há nova inferência por
+quadro. TEST-LIDAR-FRAGMENTS-058 cobre 12 fragmentos antes de um canto e exige
+encaixe métrico; TEST-LIDAR-FLOOR-058 cobre 2.000 triângulos enviesados e âncoras de
+piso, fallback e entradas inválidas. Esta evidência sintética não mede a precisão
+em centímetros do quarto real.
