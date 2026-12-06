@@ -12,6 +12,46 @@ final class RealLifeVoiceTests:XCTestCase {
         XCTAssertNil(RealLifeSignProfile.command("não modo gestos"))
         XCTAssertNil(RemoteAssistant.realLifeLocalAction("ele disse modo gestos"))
     }
+    @MainActor func testAddressedArConversationKeepsGeneralCommandsAfterGreetingUntilMute() async throws {
+        let listener=PhoneWakeListener()
+        listener.isSpatialCommand={ WallARCommand.parse($0,inStudio:true) != nil }
+        listener.setSpatialListening(true)
+        var received:[String]=[]
+        let greeting=expectation(description:"Greeting through production endpoint timer")
+        listener.onCommand={ text in received.append(text);if text == "Oi Jarvis" { greeting.fulfill() } }
+        listener.onMute={ listener.standbyAfterMute() }
+        // Ambient room conversation remains ignored before the explicit call.
+        listener.previewTranscript("desliga a luz")
+        XCTAssertTrue(received.isEmpty)
+        listener.previewTranscript("Oi Jarvis")
+        await fulfillment(of:[greeting],timeout:3)
+        XCTAssertTrue(listener.conversationEngaged)
+        // A recognizer segment break must not throw away the verb or target.
+        listener.previewTranscript("desliga a luz do quarto",latestPhrase:"do quarto")
+        listener.previewTranscript("que horas são")
+        listener.previewTranscript("toca música no Spotify")
+        listener.previewTranscript("abrir painel")
+        XCTAssertEqual(received,["Oi Jarvis","desliga a luz do quarto","que horas são","toca música no Spotify","abrir painel"])
+        listener.previewTranscript("Jarvis muta")
+        XCTAssertFalse(listener.conversationEngaged)
+        listener.previewTranscript("desliga a luz")
+        XCTAssertEqual(received.count,5)
+        listener.previewTranscript("Oi Jarvis liga a luz")
+        XCTAssertEqual(received.last,"liga a luz")
+        listener.stop()
+    }
+
+    @MainActor func testGeneralRequestsInArReachAssistantInsteadOfSpatialInterpreter() {
+        for phrase in ["desliga a luz","desligar a luz do quarto","liga a cafeteira","que horas são","qual a previsão do tempo"] {
+            XCTAssertNil(WallARCommand.parse(phrase,inStudio:true),phrase)
+            XCTAssertFalse(WallARCommand.needsInterpretation(phrase),phrase)
+            XCTAssertNil(RemoteAssistant.realLifeLocalAction(phrase),phrase)
+            XCTAssertTrue(WakeSpeechGate.accepts(spatial:true,muted:false,addressed:false,knownCommand:false,echo:false,conversationEngaged:true))
+        }
+        XCTAssertFalse(WakeSpeechGate.accepts(spatial:true,muted:false,addressed:false,knownCommand:false,echo:true,conversationEngaged:true))
+        XCTAssertFalse(WakeSpeechGate.accepts(spatial:true,muted:true,addressed:false,knownCommand:false,echo:false,conversationEngaged:true))
+    }
+
     func testSpatialWindowDoesNotExpireAfterSilenceOrLongReplies() {
         var window=WakeConversationWindow()
         window.setContinuous(true,at:0)

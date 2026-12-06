@@ -25,11 +25,11 @@ enum WakeSpeechGate {
         studioActive && foreground && !muted && enabled && authorized && !interrupted
     }
     /// Open AR accepts recognized tool commands, not arbitrary conversations in
-    /// the room. Addressed speech still follows the normal assistant route.
-    static func accepts(spatial:Bool,muted:Bool,addressed:Bool,knownCommand:Bool,echo:Bool)->Bool {
+    /// the room. A conversation explicitly opened by the user accepts all assistant requests.
+    static func accepts(spatial:Bool,muted:Bool,addressed:Bool,knownCommand:Bool,echo:Bool,conversationEngaged:Bool=false)->Bool {
         guard !echo else { return false }
         if muted { return addressed }
-        return addressed || (spatial && knownCommand)
+        return addressed || (spatial && (knownCommand || conversationEngaged))
     }
 }
 

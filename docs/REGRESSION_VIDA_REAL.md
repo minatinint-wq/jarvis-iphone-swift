@@ -145,3 +145,22 @@ As poses geométricas dos testes são fixtures cinemáticas, não imagens de usu
 acurácia com câmera, luz e diferentes mãos permanece teste físico separado.
 Os pesos/quinze letras de Libras permanecem intactos. Os gestos convencionais
 não se apresentam como novas palavras de um tradutor de Libras.
+
+## Revisão 57 — conversa completa no AR, câmera 1×
+
+Base instalada: b4037c598191a1c5159843acc4cef4a79de943ad (56).
+TEST-AR-CONVERSATION-057 reproduz o transcript real: chamada, resposta de saudação,
+pedido geral sem repetir Jarvis, comando AR, mute e nova chamada. O teste não
+abre microfone nem aciona dispositivos. TEST-AR-GENERAL-057 confere que luz,
+cafeteira e hora continuam no assistente e não no interpretador de cena.
+Propagação: PhoneWakeListener/PhoneMedia → RemoteAssistant → comandos locais e
+ponte; WallARController → captura, reconhecimento e mapa. Evidência:
+`rg "WakeSpeechGate|conversationEngaged|updateRecognitionPriority" JarvisPhone`.
+Aceitação autorizada: ios-build.yml com scripts/vida-real-tests.txt (107 testes)
+e xtool-phone.yml ui_only=true no mesmo SHA. Limites 20/25 minutos, macOS e
+rede GitHub. Execução pendente; testes físicos de microfone, luz Tuya, mapa e
+conforto no visor não são substituídos por transcripts de teste.
+A câmera permanece ARKit 1×, sem sessão de captura 0,5× concorrente. A moldura
+periférica é estática e não captura toques. Reconhecimento pesado fica suspenso
+na calibração inicial e relocalização; timeout não descarta automaticamente o
+mapa carregado. Os scans privados não entram no GitHub.

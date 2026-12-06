@@ -73,7 +73,7 @@ enum WallMeasureMode { case none, outline, opening }
     private var frameLink:CADisplayLink?
     private var frameInput=SpatialFrameGate()
     private var scanTask:Task<Void,Never>?
-    private var prefersUltraWide=true
+    private var prefersUltraWide=false
     private lazy var nearFieldOcclusion=SpatialNearFieldOcclusion(scene:view.scene)
     private var recoveryTimer:Task<Void,Never>?
     private var recoveryDelay:Duration = .seconds(20)
@@ -216,7 +216,10 @@ enum WallMeasureMode { case none, outline, opening }
                 self.roomRegistering=false;self.roomAlignmentInProgress=true;self.scanning=false;self.run()
                 if let frame,case .limited(.relocalizing)=frame.camera.trackingState,
                    self.initialMap != nil,!self.savedMapSuspended,!self.projectionContinuity.localizedOnce {
-                    self.releaseUnlocalizedMap();return
+                    self.roomAlignmentInProgress=false
+                    self.status="Recuperando o mapa salvo antes de comparar o quarto. As coordenadas foram preservadas."
+                    do { try await Task.sleep(for:.seconds(2)) } catch { return }
+                    continue
                 }
                 if let frame,case .normal=frame.camera.trackingState,let capture {
                     self.status="Comparando a geometria com o quarto salvo · tentativa \(attempt)."
@@ -485,7 +488,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
 
     private func updateRecognitionPriority() {
-        realLife.setSpatialCapturePriority(roomRegistering || roomAlignmentInProgress || roomWall.matching || (scanning && environmentRequested))
+        realLife.setSpatialCapturePriority(scanning || liveWall.capturing || roomRegistering || roomAlignmentInProgress || roomWall.matching)
     }
     private func run(reset: Bool = false) {
         guard foreground, !stopped, !fatal else { return }
@@ -645,7 +648,8 @@ enum WallMeasureMode { case none, outline, opening }
             try? await Task.sleep(for:self?.recoveryDelay ?? .seconds(20))
             guard !Task.isCancelled,let self,!self.stopped,(!self.tracking || self.spatial.recovering) else { return }
             if self.initialMap != nil && !self.savedMapSuspended {
-                self.recoveryTimer=nil;self.releaseUnlocalizedMap();return
+                self.localizationTimedOut=true;self.status="Mapa salvo preservado. Continuo buscando as referências; mostre detalhes, piso e cantos."
+                self.refreshSavedMaps();self.recoveryTimer=nil;return
             }
             self.localizationTimedOut=true;self.status="A câmera precisa de mais detalhes e luz. O mapa salvo continua preservado."
             self.refreshSavedMaps()
@@ -1017,6 +1021,8 @@ enum WallMeasureMode { case none, outline, opening }
     func session(_ session: ARSession, didUpdate frame: ARFrame) { receive(frame) }
     private func receive(_ frame: ARFrame) {
         guard foreground, !stopped,!recoveryBusy,!fatal,frameInput.accept(frame.timestamp) else { return }
+        updateRecognitionPriority()
+        if case .limited(.relocalizing)=frame.camera.trackingState { realLife.setSpatialCapturePriority(true) }
         realLife.frame(frame,view:view)
         // Reading existing anchor poses is distinct from scanning surfaces or
         // rebuilding meshes. This also recovers callbacks hidden by a renderer.
@@ -1377,6 +1383,7 @@ struct WallCameraView: UIViewRepresentable {
             }.padding(12)
             }
             RealLifeOverlay(engine:controller.realLife,assistant:model,headset:controller.headset,clean:immersive)
+            JarvisVisorFrame(headset:controller.headset,label:controller.lensLabel+" · AR")
             if controller.headset && !immersive {
                 GeometryReader { bounds in
                     let eyes=SpatialEyeLayout.frames(size:bounds.size)
@@ -1682,5 +1689,37 @@ private struct SpatialWebContent: UIViewRepresentable {
     }
     static func dismantleUIView(_ web:WKWebView,coordinator:Coordinator) {
         web.pauseAllMediaPlayback {};web.stopLoading()
+    }
+}
+
+/// Peripheral graphics only: stable, low contrast and no pulsing or central mask.
+struct JarvisVisorFrame:View {
+    var headset:Bool
+    var label:String
+    var body:some View {
+        GeometryReader { geometry in
+            let eyes=headset ? SpatialEyeLayout.frames(size:geometry.size):[CGRect(origin:.zero,size:geometry.size)]
+            ForEach(eyes.indices,id:\.self) { index in
+                let eye=eyes[index]
+                ZStack {
+                    Canvas { context,size in
+                        let inset:CGFloat=12,length=min(35,size.width*0.09)
+                        var path=Path()
+                        for (x,y,sx,sy) in [(inset,inset,CGFloat(1),CGFloat(1)),(size.width-inset,inset,-1,1),(inset,size.height-inset,1,-1),(size.width-inset,size.height-inset,-1,-1)] {
+                            path.move(to:CGPoint(x:x+sx*length,y:y));path.addLine(to:CGPoint(x:x,y:y));path.addLine(to:CGPoint(x:x,y:y+sy*length))
+                        }
+                        for side in [inset,size.width-inset] {
+                            for i in 0..<5 { let y=size.height*0.44+CGFloat(i)*5;path.move(to:CGPoint(x:side,y:y));path.addLine(to:CGPoint(x:side+(side==inset ? 4:-4),y:y)) }
+                        }
+                        context.stroke(path,with:.color(.cyan.opacity(0.30)),lineWidth:0.8)
+                    }
+                    VStack {
+                        HStack { Text("J.A.R.V.I.S.");Spacer();Image(systemName:"waveform") }
+                        Spacer()
+                        HStack { Text(label);Spacer();Text("XLV") }
+                    }.font(.system(size:8,weight:.medium,design:.monospaced)).foregroundStyle(.cyan.opacity(0.55)).padding(22)
+                }.frame(width:eye.width,height:eye.height).position(x:eye.midX,y:eye.midY)
+            }
+        }.allowsHitTesting(false).accessibilityHidden(true)
     }
 }

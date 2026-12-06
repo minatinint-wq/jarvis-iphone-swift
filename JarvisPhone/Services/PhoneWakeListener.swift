@@ -63,6 +63,7 @@ private final class WakeAudioInput: @unchecked Sendable {
     var isSpatialCommand:((String)->Bool)?
     var onRecovery:((String)->Void)?
     private var continuousRequested=false
+    private(set) var conversationEngaged=false
     private var generation = UUID()
     private var waiting = false
     private var pendingText = ""
@@ -151,6 +152,7 @@ private final class WakeAudioInput: @unchecked Sendable {
     func setSpatialListening(_ value:Bool) {
         guard value != continuousRequested else { return }
         continuousRequested=value;idleTimer?.cancel()
+        if !value { conversationEngaged=false }
         window.setContinuous(value,at:now)
         pendingText="";greetIfSilent=false;waiting=value;needsNewPhrase=value
         guard running,!paused else { return }
@@ -160,6 +162,7 @@ private final class WakeAudioInput: @unchecked Sendable {
     func stop(releaseSession: Bool = true) {
         idleTimer?.cancel()
         continuousRequested=false
+        conversationEngaged=false
         window = WakeConversationWindow()
         clearRecognition()
         let previousEngine=engine
@@ -241,12 +244,13 @@ private final class WakeAudioInput: @unchecked Sendable {
     func openConversation() {
         guard running, !paused else { return }
         clearRecognition()
+        conversationEngaged=true
         window.listen(at: now); waiting = true; needsNewPhrase = true; greetIfSilent = false; pendingText = ""
         armIdleTimer(); listen(); onPrompt?(); onWindowChanged?(true)
     }
 
     func endConversation() {
-        idleTimer?.cancel(); window = WakeConversationWindow()
+        idleTimer?.cancel(); conversationEngaged=false; window = WakeConversationWindow()
         window.setContinuous(continuousRequested,at:now)
         waiting=continuousRequested;needsNewPhrase=continuousRequested;greetIfSilent=false;pendingText=""
         if running && !paused { listen() }
@@ -321,14 +325,15 @@ private final class WakeAudioInput: @unchecked Sendable {
             window.listen(at:now);armIdleTimer();onWindowChanged?(true)
         }
         let body=PhoneVoiceControl.wakeBody(text) ?? PhoneVoiceControl.wakeBody(latestPhrase)
-        let spatialText=isSpatialCommand?(text)==true ? text : latestPhrase
+        let spatialText=conversationEngaged || isSpatialCommand?(text)==true ? text : latestPhrase
         if continuousRequested,body==nil,
-           !WakeSpeechGate.accepts(spatial:true,muted:false,addressed:false,knownCommand:isSpatialCommand?(spatialText)==true,echo:isOutputEcho?(spatialText)==true) {
+           !WakeSpeechGate.accepts(spatial:true,muted:false,addressed:false,knownCommand:isSpatialCommand?(spatialText)==true,echo:isOutputEcho?(spatialText)==true,conversationEngaged:conversationEngaged) {
             pendingText="";deadline?.cancel();greetIfSilent=false
             return
         }
         var next: String
         if let body {
+            conversationEngaged=true
             next = body
             if !waiting || (continuousRequested && pendingText.isEmpty) {
                 waiting=true;greetIfSilent=true;lastPartial=now;window.listen(at:now);armIdleTimer();onPrompt?();scheduleCommand(after:1.25)
@@ -378,6 +383,13 @@ private final class WakeAudioInput: @unchecked Sendable {
         setPaused(true)
         onCommand?(text)
     }
+
+    #if DEBUG
+    /// Exercises the production transcript router without opening a microphone.
+    func previewTranscript(_ text:String, latestPhrase:String?=nil) {
+        receive(text,latestPhrase:latestPhrase ?? text,final:true)
+    }
+    #endif
 
     private func failure(_ message: String) -> NSError {
         NSError(domain: "JarvisWake", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
