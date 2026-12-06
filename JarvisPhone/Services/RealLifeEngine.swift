@@ -38,11 +38,12 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
     private var lastCarInference = -Double.infinity
     private var deviceVotes:[UUID:RealLifeDeviceVote]=[:]
     private var lastDeviceRead = -Double.infinity
+    private var lastPlateRead = -Double.infinity
     private var lastSceneRead = -Double.infinity
     private var previousTags:Set<String>=[]
     private var sceneTags:[RealLifeSceneTag]=[]
     private let context=CIContext(options:[.cacheIntermediates:false])
-    func submit(_ pixels:CVPixelBuffer,orientation:CGImagePropertyOrientation,transform:CGAffineTransform,time:Double,mode:RealLifeMode,completion:@escaping(RealLifeFrameResult)->Void) {
+    func submit(_ pixels:CVPixelBuffer,orientation:CGImagePropertyOrientation,transform:CGAffineTransform,time:Double,mode:RealLifeMode,plateTarget:UUID? = nil,completion:@escaping(RealLifeFrameResult)->Void) {
         lock.lock();guard !busy,!suspended else { lock.unlock();return };busy=true;lock.unlock()
         queue.async { [self] in
             defer { lock.lock();busy=false;lock.unlock() }
@@ -62,7 +63,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                         } catch { modelError="Detector local indisponível. Reinstale o pacote Vida Real." }
                     }
                     if let detector,mode == .vision || mode == .cars {
-                        let request=VNCoreMLRequest(model:detector);request.imageCropAndScaleOption = .scaleFill
+                        let request=VNCoreMLRequest(model:detector);request.imageCropAndScaleOption = .scaleFit
                         try VNImageRequestHandler(cvPixelBuffer:pixels,orientation:orientation).perform([request])
                         let detections=(request.results as? [VNRecognizedObjectObservation] ?? []).compactMap { observation -> RealLifeDetection? in
                             guard let label=observation.labels.first,label.confidence>=0.50 else { return nil }
@@ -100,7 +101,8 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                                 let r=observation.boundingBox
                                 let rect=CGRect(x:r.minX*image.extent.width,y:r.minY*image.extent.height,width:r.width*image.extent.width,height:r.height*image.extent.height).intersection(image.extent)
                                 guard rect.width>=48,rect.height>=32,let crop=context.createCGImage(image,from:rect) else { continue }
-                                if mode == .cars,votes[vehicle.id]?.confirmed==nil {
+                                if votes[vehicle.id]?.confirmed==nil,time-lastPlateRead>=0.8,(plateTarget==nil || plateTarget==vehicle.id),!isSuspended() {
+                                    lastPlateRead=time
                                     let ocr=VNRecognizeTextRequest();ocr.recognitionLevel = .accurate;ocr.usesLanguageCorrection=false
                                     try VNImageRequestHandler(cgImage:crop).perform([ocr])
                                     var vote=votes[vehicle.id] ?? RealLifePlateVote()
@@ -178,7 +180,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
         }
         return RealLifeColor.dominant(stride(from:0,to:data.count,by:4).map{SIMD3(data[$0],data[$0+1],data[$0+2])})?.name
     }
-    func reset() { queue.async { [self] in votes=[:];carVotes=[:];deviceVotes=[:];lastDeviceRead = -.infinity;lastSceneRead = -.infinity;sceneTags=[];previousTags=[];carClassifier=nil;carClassifierError=false;lastCarInference = -.infinity;tracks=RealLifeTracks();detector=nil;modelError=nil } }
+    func reset() { queue.async { [self] in votes=[:];carVotes=[:];deviceVotes=[:];lastDeviceRead = -.infinity;lastPlateRead = -.infinity;lastSceneRead = -.infinity;sceneTags=[];previousTags=[];carClassifier=nil;carClassifierError=false;lastCarInference = -.infinity;tracks=RealLifeTracks();detector=nil;modelError=nil } }
 }
 
 private final class RealLifeSignProcessor:@unchecked Sendable {
@@ -217,6 +219,13 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     @Published var identificationReply:String?
     @Published private(set) var carAnnouncements:[CarVisualAnnouncement]=[]
     private var carAnnounced:[String:Double]=[:]
+    private let plateLookup:any FipePlateLookingUp
+    private var yearRequested=false
+    private var yearTarget:UUID?
+    private var yearGeneration=UUID()
+    private var yearTimeout:Task<Void,Never>?
+    private var yearLookupJob:Task<Void,Never>?
+    private var yearResults:[UUID:FipeVehicle]=[:]
     private var identificationPending=false
     private var identificationKind="cena"
     private var identificationTimeout:Task<Void,Never>?
@@ -234,9 +243,11 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     private var orientation=CGImagePropertyOrientation.right
     private var displayAspect:CGFloat=0.75
     private let context=CIContext(options:[.cacheIntermediates:false])
+    init(plateLookup:any FipePlateLookingUp = FipePlateLookup()) { self.plateLookup=plateLookup }
     var hasPrivateDetections:Bool { !detections.isEmpty || !text.isEmpty }
     func setMode(_ value:RealLifeMode) {
         guard mode != value else { return }
+        cancelYearRequest()
         identificationTimeout?.cancel();identificationPending=false;identification="";identificationReply=nil;lastDetectionArrival = -.infinity
         player.silence();music=RealLifeMusicGesture(map:musicMap);drawing.hand(nil,drawing:false)
         generation=UUID();mode=value;paused=false;sceneTags=[];detections=[];text=[];translated=[:];sign=nil;note=nil;selectedCar=nil;lastFrameTime = -.infinity
@@ -273,7 +284,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         lastFrameTime=frame.timestamp
         let own=generation,selected=mode
         let transform=frame.displayTransform(for:face,viewportSize:view.bounds.size)
-        processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:selected) { [weak self] result in
+        processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:selected,plateTarget:yearRequested ? yearTarget:nil) { [weak self] result in
             Task { @MainActor in
                 guard let self,!self.stopped,self.generation==own,self.mode==selected,!self.paused,!self.spatialCapturePriority else { return }
                 self.receiveDetections(result.detections);self.sceneTags=result.sceneTags;self.text=result.text;self.status=result.message;self.latencyMS=result.milliseconds
@@ -282,9 +293,13 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
             }
         }
     }
-    func receiveDetections(_ rows:[RealLifeDetection],time:Double = ProcessInfo.processInfo.systemUptime) {
+    func receiveDetections(_ input:[RealLifeDetection],time:Double = ProcessInfo.processInfo.systemUptime) {
         guard !stopped,!paused else { return }
+        var rows=input
+        let live=Set(rows.map(\.id));yearResults=yearResults.filter{live.contains($0.key)}
+        for i in rows.indices { if let record=yearResults[rows[i].id] { rows[i].registration=record } }
         detections=rows
+        resolveYearRequest()
         if let selected=selectedCar { selectedCar=rows.first{$0.id==selected.id} }
         guard mode.identifiesObjects else { return }
         carAnnounced=carAnnounced.filter{time-$0.value<60}
@@ -337,6 +352,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     }
     func handleAction(_ command:String)->String? {
         let value=PhoneVoiceControl.words(command)
+        if value == "consultar ano veiculo" { requestVehicleYear();return nil }
         if let profile=RealLifeSignProfile.command(value) {
             setMode(.libras);setSignProfile(profile);return "Reconhecimento: "+profile.title+"."
         }
@@ -356,6 +372,49 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         if value.contains("carro") { status="Scanner local ativo. Toque numa caixa para ver os campos confirmados.";return nil }
         if value.contains("sinal") || value.contains("libras") { status=sign?.status ?? "Mostre uma das letras suportadas; ainda não confirmei um sinal.";return nil }
         return nil
+    }
+    private func cancelYearRequest() {
+        yearGeneration=UUID();yearRequested=false;yearTarget=nil;yearTimeout?.cancel();yearTimeout=nil;yearLookupJob?.cancel();yearLookupJob=nil
+    }
+    func requestVehicleYear() {
+        guard !stopped else { return }
+        if yearLookupJob != nil { identification="A consulta de ano já está em andamento.";return }
+        if !mode.identifiesObjects { setMode(.vision) }
+        if paused { setPaused(false) }
+        cancelYearRequest();identificationReply=nil;yearRequested=true
+        yearTarget=selectedCar?.id;identification="Lendo a placa do veículo enquadrado para consultar o ano…"
+        let own=yearGeneration
+        yearTimeout=Task { [weak self] in
+            do { try await Task.sleep(for:.seconds(8)) } catch { return }
+            guard let self,self.yearGeneration==own,self.yearRequested else { return }
+            self.cancelYearRequest();self.identification="Não confirmei a placa. Enquadre a placa com boa luz e peça qual ano novamente. Nenhuma consulta foi gasta."
+            self.identificationReply=self.identification
+        }
+        resolveYearRequest()
+    }
+    private func resolveYearRequest() {
+        guard yearRequested,!paused,!stopped else { return }
+        if yearTarget==nil {
+            yearTarget=detections.filter(\.isVehicle).min{a,b in
+                hypot(a.box.midX-0.5,a.box.midY-0.5)<hypot(b.box.midX-0.5,b.box.midY-0.5)
+            }?.id
+        }
+        guard let target=yearTarget,let row=detections.first(where:{$0.id==target}),let plate=row.plate.flatMap(RealLifePlate.normalized) else { return }
+        yearRequested=false;yearTimeout?.cancel();yearTimeout=nil
+        identification="Consultando o ano pela placa…";let own=yearGeneration
+        yearLookupJob=Task { [weak self] in
+            guard let self else { return }
+            let result=await self.plateLookup.lookup(plate)
+            guard !Task.isCancelled,self.yearGeneration==own,!self.stopped,self.mode.identifiesObjects else { return }
+            self.yearLookupJob=nil
+            guard self.detections.contains(where:{$0.id==target && $0.plate==plate}) else { self.identification="O veículo saiu do quadro. O resultado fica salvo para a próxima consulta.";return }
+            if result.state == .found,let vehicle=result.vehicle {
+                self.yearResults[target]=vehicle
+                if let index=self.detections.firstIndex(where:{$0.id==target}) { self.detections[index].registration=vehicle }
+                self.identification=vehicle.spokenText
+            } else { self.identification=result.message }
+            self.identificationReply=self.identification
+        }
     }
     func requestIdentification(kind:String="cena") {
         if mode != .vision && mode != .cars { setMode(.vision) }
@@ -428,6 +487,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     private func exportFailed(_ own:UUID) { exporting=false;guard generation==own else { return };status="Não consegui preparar a captura. Libere espaço e tente novamente." }
     func stop() {
         identificationTimeout?.cancel();identificationPending=false;identification="";identificationReply=nil
+        cancelYearRequest();Task { await plateLookup.cancelPending() }
         stopped=true;generation=UUID();player.stop();pixels=nil;detections=[];sceneTags=[];text=[];translated=[:];sign=nil;selectedCar=nil;carAnnouncements=[]
         signs.reset();processor.reset()
     }

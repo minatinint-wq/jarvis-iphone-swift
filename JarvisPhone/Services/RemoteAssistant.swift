@@ -793,7 +793,7 @@ import ActivityKit
             if openRealLife(mode:.libras) { realLifeAction=action }
             return
         }
-        if let action=Self.realLifeLocalAction(localWords),action.hasPrefix("identificar ") || action == "o que estou vendo" {
+        if let action=Self.realLifeLocalAction(localWords),action.hasPrefix("identificar ") || action == "o que estou vendo" || action == "consultar ano veiculo" {
             if openRealLife(mode:action == "identificar veiculo" ? .cars : .vision) { realLifeAction=action }
             return
         }
@@ -883,6 +883,7 @@ import ActivityKit
             return content.isEmpty ? nil : "soletrar "+String(content.prefix(80))
         }
         let actions:[String:[String]]=[
+            "consultar ano veiculo":["qual ano","qual o ano","qual e o ano","de que ano e esse carro","qual ano desse carro","consulta o ano desse carro","qual e o ano desse veiculo"],
             "identificar cena":["identifica","identifique","identificar","identifica isso","identifique isso","o que e isso","oque e isso","que e isso","o que e aquilo","que objeto e esse"],
             "identificar objeto":["identifica esse objeto","identifique esse objeto","qual e esse objeto","qual esse objeto"],
             "identificar animal":["identifica esse animal","identifique esse animal","qual e esse bicho","qual esse bicho","que bicho e esse","qual e esse animal","qual esse animal"],

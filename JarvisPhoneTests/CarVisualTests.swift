@@ -5,7 +5,67 @@ import CoreImage
 import SwiftUI
 @testable import JarvisPhone
 
+private actor PlateTestTransport {
+    private(set) var calls=0
+    let status:Int
+    init(status:Int=200) { self.status=status }
+    func fetch(_ request:URLRequest) async throws ->(Data,HTTPURLResponse) {
+        calls+=1
+        try await Task.sleep(for:.milliseconds(20))
+        let url=try XCTUnwrap(request.url)
+        XCTAssertEqual(url.host,"fipe.parallelum.com.br")
+        XCTAssertNil(request.value(forHTTPHeaderField:"X-Subscription-Token"))
+        let body:[String:Any]=["plate":url.lastPathComponent,"brand":"Volkswagen","model":"TESTE","year":"2025","city":"DO NOT STORE","chassis":"DO NOT STORE"]
+        return (try JSONSerialization.data(withJSONObject:body),HTTPURLResponse(url:url,statusCode:status,httpVersion:nil,headerFields:["X-Plate-Quota-Remaining":status==429 ? "0":"4"])!)
+    }
+}
+
 final class CarVisualTests:XCTestCase {
+    @MainActor func testYearLookupNeedsExplicitVoiceActionEvenWhenAPlateIsAlreadyVisible() async throws {
+        let transport=PlateTestTransport(),lookup=FipePlateLookup(cacheURL:nil,transport:{try await transport.fetch($0)})
+        let engine=RealLifeEngine(plateLookup:lookup);defer { engine.stop() }
+        var row=RealLifeDetection(label:"car",box:CGRect(x:0.25,y:0.2,width:0.5,height:0.6),confidence:0.95)
+        row.plate="ABC1D23"
+        engine.receiveDetections([row]);try await Task.sleep(for:.milliseconds(40))
+        let before=await transport.calls;XCTAssertEqual(before,0,"Reading the plate or recognizing the car must NEVER spend quota")
+        for command in ["Jarvis, qual ano?","qual o ano","de que ano é esse carro"] {
+            XCTAssertEqual(RemoteAssistant.realLifeLocalAction(command),"consultar ano veiculo")
+        }
+        _=engine.handleAction("consultar ano veiculo")
+        for _ in 0..<50 where engine.detections.first?.registration==nil { try await Task.sleep(for:.milliseconds(10)) }
+        XCTAssertEqual(engine.detections.first?.registration?.year,"2025")
+        XCTAssertTrue(engine.identificationReply?.contains("ano 2025")==true)
+        _=engine.handleAction("consultar ano veiculo")
+        try await Task.sleep(for:.milliseconds(60))
+        let after=await transport.calls;XCTAssertEqual(after,1,"The repeated spoken request must reuse the plate cache")
+    }
+    func testFreePlateBudgetCachePersistenceAndConcurrentRequests() async throws {
+        let directory=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+        defer { try? FileManager.default.removeItem(at:directory) }
+        let file=directory.appendingPathComponent("cache.json"),transport=PlateTestTransport()
+        let lookup=FipePlateLookup(cacheURL:file,transport:{try await transport.fetch($0)})
+        async let first=lookup.lookup("ABC1D23")
+        async let duplicate=lookup.lookup("ABC1D23")
+        let values=await [first,duplicate]
+        XCTAssertEqual(values.map(\.state),[.found,.found])
+        for plate in ["AAA1A01","AAA1A02","AAA1A03","AAA1A04"] { let value=await lookup.lookup(plate);XCTAssertEqual(value.state,.found) }
+        let blocked=await lookup.lookup("AAA1A05");XCTAssertEqual(blocked.state,.quota)
+        let count=await transport.calls;XCTAssertEqual(count,5)
+        let stored=try String(contentsOf:file,encoding:.utf8)
+        XCTAssertFalse(stored.contains("ABC1D23"));XCTAssertFalse(stored.contains("DO NOT STORE"))
+        let reloaded=FipePlateLookup(cacheURL:file,transport:{try await transport.fetch($0)})
+        let cached=await reloaded.lookup("ABC1D23"),stillBlocked=await reloaded.lookup("AAA1A05")
+        XCTAssertEqual(cached.vehicle?.year,"2025");XCTAssertEqual(stillBlocked.state,.quota)
+        let finalCount=await transport.calls;XCTAssertEqual(finalCount,5)
+    }
+    func testPlateProviderQuotaDoesNotRetryOrFallBackToVisualYear() async throws {
+        let transport=PlateTestTransport(status:429),lookup=FipePlateLookup(cacheURL:nil,transport:{try await transport.fetch($0)})
+        let first=await lookup.lookup("ABC1D23"),second=await lookup.lookup("AAA1A01")
+        XCTAssertEqual(first.state,.quota);XCTAssertEqual(second.state,.quota)
+        XCTAssertNil(first.vehicle)
+        let count=await transport.calls;XCTAssertEqual(count,1)
+    }
     func testGeneralARClassifiesCarsFromAutomaticCameraFramesWithoutACommand()throws {
         let folder=try XCTUnwrap(Bundle(for:Self.self).url(forResource:"CarVision",withExtension:nil))
         let image=try XCTUnwrap(CIImage(contentsOf:folder.appendingPathComponent("civic_test.jpg")))

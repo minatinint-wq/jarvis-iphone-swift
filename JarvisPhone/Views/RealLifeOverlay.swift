@@ -150,7 +150,8 @@ import UniformTypeIdentifiers
                             Text("Visual · \(Int(match.confidence*100))% de confiança").font(.caption2)
                         } else { Text("Identificando modelo pela aparência…").font(.caption2) }
                         Text([row.color ?? "cor não identificada",row.type ?? "tipo não identificado"].joined(separator:" · ")).font(.caption2)
-                        if engine.mode == .cars { Text(row.plate ?? "lendo placa…").font(.caption.monospaced()) }
+                        if let plate=row.plate { Text("Placa lida · "+plate).font(.caption.monospaced()) }
+                        if let record=row.registration { Text("Consulta pela placa · "+record.hudText).font(.caption.weight(.semibold)).foregroundStyle(.cyan) }
                     } else {
                         if let color=row.color { Text("Cor predominante · "+color).font(.caption2) }
                         if row.label=="cell phone" {

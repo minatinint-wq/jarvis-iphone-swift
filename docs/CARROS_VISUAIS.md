@@ -1,8 +1,8 @@
-# Identificação de carros pela câmera AR — revisão 54
+# Identificação de carros pela câmera AR — revisão 55
 
 O usuário corrigiu o escopo: quer reconhecer o carro pela aparência, sem consulta
 cadastral pela placa. A tentativa inicial de FipeAPI foi retirada do checkout
-antes da integração. Não há consulta remota de placas, cota mensal nem nova câmera.
+antes da integração. Na revisão 55 a consulta remota de ano retorna somente quando o usuário pede “qual ano”; não há consulta pela simples leitura de uma placa nem nova câmera.
 
 Usa o classificador AutoVision v5.13.0 (bmoldo/carvision), EfficientNet-V2-S,
 897 classes (896 modelos/gerações e fundo), pacote Core ML FP16 de cerca de
@@ -58,3 +58,16 @@ de enquadramento. As últimas não são caixas de localização: aparecem como
 “No enquadramento”. Marca/modelo lido de texto pode ser apenas conteúdo de
 tela/embalagem; o HUD explicita que não verifica hardware. Modelo de celular
 sem texto suficiente fica não confirmado. Não há envio automático de fotos.
+
+## Ano: pedido explícito
+
+“Jarvis, qual ano?” consulta a placa estável do veículo central (ou selecionado).
+Marca/modelo visual e OCR de placa continuam automáticos; não gastam consulta.
+O endpoint alpha https://fipe.parallelum.com.br/api/v2/plates/{plate} oferece
+cinco consultas por mês sem token. A aplicação limita a cinco tentativas/mês,
+respeita 429 e os cabeçalhos de cota e não faz retry. Resultados em cache têm
+30 dias; a mesma placa não consome nova consulta nesse período. O cache local
+usa chave SHA-256, não guarda a placa literal nem dados pessoais do retorno.
+Só saem a placa solicitada e a requisição HTTPS; não são enviados quadros.
+Sem placa confirmada ou sem ano retornado, não inventa ano pela aparência.
+Nenhuma consulta real é feita nos testes: transporte é injetado.

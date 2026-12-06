@@ -1,5 +1,20 @@
 # Regressão entre módulos — Vida Real
 
+## Revisão 55 — consulta de ano somente por voz e detector sem distorção
+
+54 não entregue: 99/100 testes passaram; a foto completa do Civic não produzia
+uma caixa no detector com scaleFill. Diagnóstico real em macOS: scaleFit
+produziu car com 0,995 contra zero resultados em scaleFill. Corrigido o
+pré-processamento, mantendo o teste da câmera completa obrigatório.
+FipePlateLookup → RealLifeEngine.requestVehicleYear → placa estável do alvo
+central → HUD/identificationReply. Ler placa nunca chama a API; somente ação
+consultar ano veiculo. Teste com transporte injetado verifica zero chamadas
+antes da voz, cache, persistência, coalescência, limite cinco/mês e 429 sem retry.
+Executar os 103 testes e xtool no mesmo SHA; nenhuma placa real é consultada
+na validação automática. O endpoint alpha e sua cota são documentados em
+https://deividfortuna.github.io/fipe/v2/ (verificado em 2026-12-06).
+
+
 ## Revisão 54 — quadros automáticos do AR
 
 Base verde: `25309b359ec7313816e604944454b3db5a9075f0` (53, 96 testes).

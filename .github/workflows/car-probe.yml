@@ -11,7 +11,9 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - run: swift scripts/probe-car-detector.swift > detector-report.txt
+      - run: |
+          swiftc -typecheck -target arm64-apple-ios17.0-simulator -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" JarvisPhone/Core/CarVisualRecognition.swift JarvisPhone/Core/RealLifeVisionMath.swift JarvisPhone/Services/FipePlateLookup.swift
+          swift scripts/probe-car-detector.swift > detector-report.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
