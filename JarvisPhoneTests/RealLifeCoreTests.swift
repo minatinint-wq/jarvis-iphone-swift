@@ -29,6 +29,26 @@ final class RealLifeCoreTests:XCTestCase {
         cycle.start();XCTAssertEqual(cycle.nextAttempt(),1);cycle.cancel();XCTAssertNil(cycle.nextAttempt())
         XCTAssertEqual(SpatialCaptureProfile.scanSeconds,8)
     }
+    func testRecoveryStopsAfterThreeWindowsAndRequiresAnExplicitRestart() {
+        var cycle=SpatialRoomRecoveryCycle();cycle.start()
+        XCTAssertEqual([cycle.nextAttempt(),cycle.nextAttempt(),cycle.nextAttempt()],[1,2,3])
+        for _ in 0..<1000 { XCTAssertNil(cycle.nextAttempt()) }
+        XCTAssertFalse(cycle.active);XCTAssertTrue(cycle.exhausted)
+        cycle.cancel();XCTAssertTrue(cycle.exhausted,"View cleanup cannot restart an exhausted scan")
+        cycle.start();XCTAssertFalse(cycle.exhausted);XCTAssertEqual(cycle.nextAttempt(),1)
+        _=cycle.nextAttempt();_=cycle.nextAttempt();cycle.matched()
+        XCTAssertFalse(cycle.exhausted,"A successful third window is not a timeout")
+    }
+    func testUnrecognizedSavedMapCanFallBackOnceButConfirmedSceneNeverResets() {
+        var continuity=SpatialProjectionContinuity()
+        XCTAssertTrue(continuity.shouldReleaseUnlocalizedSavedMap(hasSavedMap:true,suspended:false))
+        XCTAssertFalse(continuity.shouldReleaseUnlocalizedSavedMap(hasSavedMap:true,suspended:true),"The same failed archive cannot start a reset loop")
+        XCTAssertFalse(continuity.shouldReleaseUnlocalizedSavedMap(hasSavedMap:false,suspended:false))
+        XCTAssertTrue(continuity.update(localized:true))
+        _=continuity.update(localized:false)
+        XCTAssertFalse(continuity.shouldReleaseUnlocalizedSavedMap(hasSavedMap:true,suspended:false),"Keep a scene that was physically localized, including during tracking dips")
+    }
+
     func testProjectionKeepsTheConfirmedWorldAcrossTrackingDipsUntilExplicitReset() {
         var projection=SpatialProjectionContinuity()
         XCTAssertFalse(projection.update(localized:false),"A fresh unresolved map is not a located room")

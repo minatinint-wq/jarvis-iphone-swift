@@ -164,3 +164,30 @@ A câmera permanece ARKit 1×, sem sessão de captura 0,5× concorrente. A moldu
 periférica é estática e não captura toques. Reconhecimento pesado fica suspenso
 na calibração inicial e relocalização; timeout não descarta automaticamente o
 mapa carregado. Os scans privados não entram no GitHub.
+
+## Revisão 58 — recuperação com limite e fallback da versão 56
+
+Regressão física relatada na 57 (40d58fc): leituras sem fim impediram abrir o
+Cyberpunk. A 57 passou nos 107 testes de simulador, mas esses testes não provaram
+recuperação do quarto real. Revertido o bloqueio do fallback introduzido nessa
+versão: um mapa inicial não reconhecido pode ser suspenso em memória uma vez,
+como na 56; o arquivo continua protegido contra autosave durante a sessão livre.
+Uma cena já localizada não recebe reset automático. Geometria ainda precisa de
+encaixe único; nenhum limiar de precisão foi relaxado.
+
+A comparação geométrica termina após três leituras de 8 s e intervalos de 2 s.
+Retomada/cleanup não rearmam um ciclo esgotado; o usuário diz recalibrar para
+reiniciar. Câmera, menus e assistente continuam disponíveis após a pausa.
+TEST-ROOM-BOUND-058 exercita 1.000 chamadas posteriores sem nova tentativa,
+reinício explícito e sucesso na terceira leitura. TEST-MAP-FALLBACK-058 verifica
+fallback único e proteção da cena confirmada. O teste já existente
+FailedMapRecoveryPreservesTheArchiveAndUnlocksNewObjects verifica os bytes do
+arquivo antes/depois da suspensão e bloqueio do autosave.
+
+Dependências: SpatialRoomRecoveryCycle/SpatialProjectionContinuity →
+WallARController → ScannedRoomWall/SpatialWorld/RealLifeEngine/voz.
+Evidência: rg 'roomRecovery|shouldReleaseUnlocalizedSavedMap|suspendSavedMap'
+JarvisPhone. Aceitação: ios-build.yml (109 casos de scripts/vida-real-tests.txt)
+e xtool-phone.yml ui_only=true no mesmo SHA, macOS/rede GitHub, limites 20/25min.
+O alinhamento real ainda exige teste no iPhone; não há promessa de maior acurácia
+sem medi-la. Câmera 1× e conversa corrigida na 57 permanecem.

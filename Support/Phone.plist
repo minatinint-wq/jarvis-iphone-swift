@@ -38,7 +38,7 @@
 	<key>NSContactsUsageDescription</key>
 	<string>O Jarvis encontra o telefone do contato que você pedir para ligar ou enviar SMS.</string>
 	<key>CFBundleVersion</key>
-	<string>57</string>
+	<string>58</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSApplicationQueriesSchemes</key>

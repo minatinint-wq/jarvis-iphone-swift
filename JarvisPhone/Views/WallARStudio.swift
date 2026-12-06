@@ -185,16 +185,19 @@ enum WallMeasureMode { case none, outline, opening }
         roomRegistering=false;roomAlignmentInProgress=false;roomMeshes=[:];scanning=false;run()
     }
     func resumeRoomRecoveryIfNeeded() {
-        guard realLife.mode == .vision,environmentRequested,!roomWall.aligned,!roomRecovery.active else { return }
+        guard realLife.mode == .vision,environmentRequested,!roomWall.aligned,!roomRecovery.active,!roomRecovery.exhausted else { return }
         beginForestRegistration()
     }
     private func beginForestRegistration(force:Bool=false) {
         guard started,foreground,!stopped,!recoveryBusy,!fatal else { return }
         guard roomWall.sourceCapture() != nil else { feedback(roomWall.status);return }
+        guard force || !roomRecovery.exhausted else {
+            feedback("Leitura pausada. Diga recalibrar para tentar novamente; seu mapa foi preservado.");return
+        }
         scanTask?.cancel();liveWall.cancel();roomWall.cancelPaint();roomMeshes=[:];roomRegistrationID=UUID();roomAlignmentInProgress=false
         let registrationID=roomRegistrationID
         roomRecovery.start()
-        feedback("Vou reconhecer o quarto em leituras de oito segundos. Continuo procurando até confirmar o encaixe. Mostre piso e cantos devagar.")
+        feedback("Vou reconhecer o quarto em até três leituras de oito segundos. Mostre piso e cantos devagar.")
         scanTask=Task { @MainActor [weak self] in
             guard let self else { return }
             defer {
@@ -215,11 +218,8 @@ enum WallMeasureMode { case none, outline, opening }
                 let capture=RoomForestScene.live(meshes:Array(self.roomMeshes.values),planes:Array(self.planes.values))
                 self.roomRegistering=false;self.roomAlignmentInProgress=true;self.scanning=false;self.run()
                 if let frame,case .limited(.relocalizing)=frame.camera.trackingState,
-                   self.initialMap != nil,!self.savedMapSuspended,!self.projectionContinuity.localizedOnce {
-                    self.roomAlignmentInProgress=false
-                    self.status="Recuperando o mapa salvo antes de comparar o quarto. As coordenadas foram preservadas."
-                    do { try await Task.sleep(for:.seconds(2)) } catch { return }
-                    continue
+                   self.projectionContinuity.shouldReleaseUnlocalizedSavedMap(hasSavedMap:self.initialMap != nil,suspended:self.savedMapSuspended) {
+                    self.releaseUnlocalizedMap();return
                 }
                 if let frame,case .normal=frame.camera.trackingState,let capture {
                     self.status="Comparando a geometria com o quarto salvo · tentativa \(attempt)."
@@ -231,9 +231,14 @@ enum WallMeasureMode { case none, outline, opening }
                 // Keep the accumulated anchors in this coordinate frame. A new
                 // observation window must not discard the last eight seconds.
                 self.roomAlignmentInProgress=false;self.updateRecognitionPriority()
-                self.status="Ainda procurando o encaixe · \(meshCount) trechos LiDAR, \(verticalPlanes) planos verticais. Próxima leitura automática."
-                if attempt==1 || attempt%3==0 { self.feedback("Ainda não confirmei o encaixe. Continuo a leitura automaticamente; mostre o piso e outro canto devagar.") }
-                do { try await Task.sleep(for:.seconds(2)) } catch { return }
+                if attempt<SpatialRoomRecoveryCycle.maximumAttempts {
+                    self.status="Conferindo o encaixe · \(meshCount) trechos LiDAR, \(verticalPlanes) planos verticais · próxima leitura \(attempt+1)/3."
+                    do { try await Task.sleep(for:.seconds(2)) } catch { return }
+                }
+            }
+            if !Task.isCancelled,self.roomRegistrationID==registrationID,self.roomRecovery.exhausted {
+                self.localizationTimedOut=true
+                self.feedback("Não confirmei o encaixe após três leituras. Parei a busca; câmera e comandos continuam disponíveis. Seu mapa foi preservado. Diga recalibrar para tentar novamente.")
             }
         }
     }
@@ -647,9 +652,8 @@ enum WallMeasureMode { case none, outline, opening }
         recoveryTimer=Task { [weak self] in
             try? await Task.sleep(for:self?.recoveryDelay ?? .seconds(20))
             guard !Task.isCancelled,let self,!self.stopped,(!self.tracking || self.spatial.recovering) else { return }
-            if self.initialMap != nil && !self.savedMapSuspended {
-                self.localizationTimedOut=true;self.status="Mapa salvo preservado. Continuo buscando as referências; mostre detalhes, piso e cantos."
-                self.refreshSavedMaps();self.recoveryTimer=nil;return
+            if self.projectionContinuity.shouldReleaseUnlocalizedSavedMap(hasSavedMap:self.initialMap != nil,suspended:self.savedMapSuspended) {
+                self.recoveryTimer=nil;self.releaseUnlocalizedMap();return
             }
             self.localizationTimedOut=true;self.status="A câmera precisa de mais detalhes e luz. O mapa salvo continua preservado."
             self.refreshSavedMaps()
@@ -743,7 +747,7 @@ enum WallMeasureMode { case none, outline, opening }
         if active && started { remote.start() } else if !active { remote.stop() }
         foreground = active
         if active && started && !recoveryBusy {
-            if realLife.mode == .vision,environmentRequested,!roomWall.aligned { beginForestRegistration() }
+            if realLife.mode == .vision,environmentRequested,!roomWall.aligned,!roomRecovery.exhausted { beginForestRegistration() }
             else if liveWall.capturing { if portalRequested { beginPortal() } else { calibrateCurrentRoom() } }
             else { run() }
         }

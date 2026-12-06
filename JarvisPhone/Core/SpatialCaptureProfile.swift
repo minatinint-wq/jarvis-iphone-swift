@@ -2,11 +2,17 @@ import ARKit
 
 /// A failed capture is another observation window, never a new coordinate frame.
 struct SpatialRoomRecoveryCycle {
+    static let maximumAttempts=3
     private(set) var attempt=0
     private(set) var active=false
-    mutating func start() { attempt=0;active=true }
-    mutating func nextAttempt()->Int? { guard active else { return nil };attempt+=1;return attempt }
-    mutating func matched() { active=false }
+    private(set) var exhausted=false
+    mutating func start() { attempt=0;active=true;exhausted=false }
+    mutating func nextAttempt()->Int? {
+        guard active else { return nil }
+        guard attempt<Self.maximumAttempts else { active=false;exhausted=true;return nil }
+        attempt+=1;return attempt
+    }
+    mutating func matched() { active=false;exhausted=false }
     mutating func cancel() { active=false }
 }
 
@@ -17,6 +23,9 @@ struct SpatialProjectionContinuity {
     mutating func update(localized:Bool)->Bool {
         if localized { localizedOnce=true }
         return localizedOnce
+    }
+    func shouldReleaseUnlocalizedSavedMap(hasSavedMap:Bool,suspended:Bool)->Bool {
+        hasSavedMap && !suspended && !localizedOnce
     }
     mutating func reset() { localizedOnce=false }
 }
