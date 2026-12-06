@@ -953,6 +953,20 @@ import ActivityKit
         guard studioMode == "wallAR", !quietUntilCalled, !busy, !isSpeaking else { return }
         speakJarvis(text)
     }
+    /// Automatic car labels share the existing Jarvis voice and respect mute.
+    /// Wait for an ongoing answer rather than dropping or interrupting it.
+    func speakCarVisualResult(_ text:String) async {
+        for _ in 0..<120 {
+            guard !Task.isCancelled,studioMode == "wallAR",!quietUntilCalled,UIApplication.shared.applicationState == .active else { return }
+            if !busy,!isSpeaking,!recording,!wake.receivingCommand {
+                speakJarvis(text)
+                // Let the existing TTS task enter beginWait before the next
+                // queued car can request speech and cancel the first one.
+                try? await Task.sleep(for:.milliseconds(350));return
+            }
+            do { try await Task.sleep(for:.milliseconds(250)) } catch { return }
+        }
+    }
 
     private func studioWentOffline() {
         if studioMode == "libras" { studioMode = nil }

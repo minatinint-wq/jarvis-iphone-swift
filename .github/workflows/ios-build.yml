@@ -32,6 +32,19 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Prepare and calibrate local visual car recognition
+        run: |
+          python3 scripts/prepare-car-visual.py
+          python3 scripts/benchmark-car-visual.py
+      - name: Preserve real car recognition evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: car-visual-native
+          path: |
+            CarVisualEvidence/
+            JarvisPhone/Resources/CarVisualCalibration.json
+          if-no-files-found: warn
       - name: Prepare and sign local iPhone controls
         shell: bash
         run: |

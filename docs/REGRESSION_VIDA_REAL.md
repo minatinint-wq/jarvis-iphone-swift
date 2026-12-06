@@ -1,5 +1,20 @@
 # Regressão entre módulos — Vida Real
 
+## Revisão 53 — reconhecimento visual de carros, sem consulta de placas
+
+Base verde: `2d944df662e157d615f839f36525162697da4f99` (52, 89 testes).
+Mudança: CarVisualClassifier/CarVisualCatalog → RealLifeFrameProcessor →
+RealLifeEngine → HUD dos dois olhos/voz Jarvis. Evidências de dependência:
+`rg "carMatch|carAnnouncements|CarVisual|speakCarVisualResult" JarvisPhone`.
+Propagar para visão/câmera compartilhada, AR/mapas/gestos e áudio.
+TEST-CAR-VISUAL-053 cobre modelo Core ML real, fotos independentes e tremor,
+consenso, rejeição, recorte, deduplicação da fala e OCR do nome nos dois olhos.
+Aceitação autorizada: bootstrap com hashes, benchmark/calibração em macOS,
+ios-build.yml verification_only=true com os 96 identificadores selecionados
+e xtool-phone.yml ui_only=true no mesmo SHA (limites 20/25 minutos).
+Nenhuma consulta a placa real, serviço pago ou instalação no iPhone.
+
+
 ## Revisão 52 — controle só de mídia não assume as mãos, sem instalação
 
 Base verde: `49742867f90f425b8e2b2e95a0f9c44c2e9fb80a` (51, 88 XCTest).

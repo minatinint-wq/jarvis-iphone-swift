@@ -1,0 +1,74 @@
+[
+  {
+    "file": "civic_calibration.jpg",
+    "label": "honda_civic_10th_gen",
+    "split": "calibration",
+    "source": "https://commons.wikimedia.org/wiki/File:2017_Honda_Civic_SR_VTEC_1.0_Front.jpg",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/2017_Honda_Civic_SR_VTEC_1.0_Front.jpg/960px-2017_Honda_Civic_SR_VTEC_1.0_Front.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "8a24271898fa258831cfafa6f94306c03a2ad003eeb9721428fcac432474d23d",
+    "license": "CC BY-SA 4.0",
+    "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "Vauxford",
+    "changes": "Wikimedia-provided thumbnail; deterministic test-only perturbations are generated in memory"
+  },
+  {
+    "file": "civic_test.jpg",
+    "label": "honda_civic_10th_gen",
+    "split": "test",
+    "source": "https://commons.wikimedia.org/wiki/File:2017_Honda_Civic_SE_VTEC_1.0_Front.jpg",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/2017_Honda_Civic_SE_VTEC_1.0_Front.jpg/960px-2017_Honda_Civic_SE_VTEC_1.0_Front.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "05549632276ab1d46974949b5130f13705d3128774f07bb817d814008b489bc8",
+    "license": "CC BY-SA 4.0",
+    "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "Vauxford",
+    "changes": "Wikimedia-provided thumbnail; deterministic test-only perturbations are generated in memory"
+  },
+  {
+    "file": "corolla_calibration.jpg",
+    "label": "toyota_corolla_e210",
+    "split": "calibration",
+    "source": "https://commons.wikimedia.org/wiki/File:2020_Toyota_Corolla_LE_standard_front,_5.25.19.jpg",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/2020_Toyota_Corolla_LE_standard_front%2C_5.25.19.jpg/960px-2020_Toyota_Corolla_LE_standard_front%2C_5.25.19.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "0f184a766849320b64e587dc7889a1cb6b3eb42b3481fca661272aab750874aa",
+    "license": "CC BY-SA 4.0",
+    "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "Kevauto",
+    "changes": "Wikimedia-provided thumbnail; deterministic test-only perturbations are generated in memory"
+  },
+  {
+    "file": "corolla_test.jpg",
+    "label": "toyota_corolla_e210",
+    "split": "test",
+    "source": "https://commons.wikimedia.org/wiki/File:2020_Toyota_Corolla_SE,_front_2.29.20.jpg",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/2020_Toyota_Corolla_SE%2C_front_2.29.20.jpg/960px-2020_Toyota_Corolla_SE%2C_front_2.29.20.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "017888d2e2e3d10be1fb235124e41763f5f32f8830f48e9567274fcb11f4c757",
+    "license": "CC BY-SA 4.0",
+    "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "Kevauto",
+    "changes": "Wikimedia-provided thumbnail; deterministic test-only perturbations are generated in memory"
+  },
+  {
+    "file": "tcross_calibration.jpg",
+    "label": "volkswagen_t_cross_2019",
+    "split": "calibration",
+    "source": "https://commons.wikimedia.org/wiki/File:2019_Volkswagen_T-Cross_R-Line_1.0_Front.jpg",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/2019_Volkswagen_T-Cross_R-Line_1.0_Front.jpg/960px-2019_Volkswagen_T-Cross_R-Line_1.0_Front.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "e73e1672b69d4549c377ed2b230d3108c23210cd30ebf81ced84cd139325f466",
+    "license": "CC BY-SA 4.0",
+    "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "Vauxford",
+    "changes": "Wikimedia-provided thumbnail; deterministic test-only perturbations are generated in memory"
+  },
+  {
+    "file": "tcross_test.jpg",
+    "label": "volkswagen_t_cross_2019",
+    "split": "test",
+    "source": "https://commons.wikimedia.org/wiki/File:2019_Volkswagen_T-Cross_R-Line_TSi_1.0_Front.jpg",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/2019_Volkswagen_T-Cross_R-Line_TSi_1.0_Front.jpg/960px-2019_Volkswagen_T-Cross_R-Line_TSi_1.0_Front.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "a6e8a1fe50cc6ece32d7f8ef1bca801217232ad4379730c3a7641b584b30eb4b",
+    "license": "CC BY-SA 4.0",
+    "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0",
+    "author": "Vauxford",
+    "changes": "Wikimedia-provided thumbnail; deterministic test-only perturbations are generated in memory"
+  }
+]

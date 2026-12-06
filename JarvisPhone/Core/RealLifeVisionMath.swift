@@ -47,6 +47,7 @@ struct RealLifeDetection:Identifiable {
     var plate:String?
     var color:String?
     var model:String?
+    var carMatch:CarVisualMatch?
     var type:String?
     static func canonical(_ label:String)->String {
         ["motorbike":"motorcycle","sofa":"couch","diningtable":"dining table","tvmonitor":"tv","aeroplane":"airplane","pottedplant":"potted plant"][label] ?? label
@@ -63,7 +64,7 @@ struct RealLifeDetection:Identifiable {
             if kind == "animal" && !row.isAnimal { continue }
             if kind == "veiculo" && !row.isVehicle { continue }
             if kind == "objeto" && (row.isAnimal || row.label == "person") { continue }
-            let name=row.title
+            let name=kind == "veiculo" ? (row.carMatch?.name ?? row.title):row.title
             if name != "Objeto não identificado",!names.contains(name) { names.append(name) }
             if names.count==6 { break }
         }
@@ -81,7 +82,7 @@ struct RealLifeTracks {
             var result=value
             if let match=previous.filter({$0.label==value.label && !used.contains($0.id)})
                 .max(by:{Self.iou($0.box,value.box)<Self.iou($1.box,value.box)}),Self.iou(match.box,value.box)>0.25 {
-                result.id=match.id;result.plate=match.plate;result.color=match.color;result.model=match.model;result.type=match.type
+                result.id=match.id;result.plate=match.plate;result.color=match.color;result.model=match.model;result.type=match.type;result.carMatch=match.carMatch
             }
             used.insert(result.id);seen[result.id]=time;return result
         }

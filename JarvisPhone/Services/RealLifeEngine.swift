@@ -31,6 +31,10 @@ private final class RealLifeFrameProcessor:@unchecked Sendable {
     private var modelError:String?
     private var tracks=RealLifeTracks()
     private var votes:[UUID:RealLifePlateVote]=[:]
+    private var carClassifier:CarVisualClassifier?
+    private var carClassifierError=false
+    private var carVotes:[UUID:CarVisualConsensus]=[:]
+    private var lastCarInference = -Double.infinity
     private let context=CIContext(options:[.cacheIntermediates:false])
     func submit(_ pixels:CVPixelBuffer,orientation:CGImagePropertyOrientation,transform:CGAffineTransform,time:Double,mode:RealLifeMode,completion:@escaping(RealLifeFrameResult)->Void) {
         lock.lock();guard !busy,!suspended else { lock.unlock();return };busy=true;lock.unlock()
@@ -82,10 +86,27 @@ private final class RealLifeFrameProcessor:@unchecked Sendable {
                                 result.detections[index].plate=votes[vehicle.id]?.confirmed
                                 result.detections[index].color=Self.bodyColor(crop)
                                 result.detections[index].type=["bus":"ônibus","truck":"caminhão","motorcycle":"moto"][vehicle.label]
+                                // A second model names the car by appearance. At most one
+                                // crop per 0.9 s; the live AR camera is never paused for it.
+                                if !isSuspended(),vehicle.label=="car",rect.width>=96,rect.height>=64 {
+                                    if carClassifier==nil && !carClassifierError {
+                                        do { carClassifier=try CarVisualClassifier() } catch { carClassifierError=true }
+                                    }
+                                    var vote=carVotes[vehicle.id] ?? CarVisualConsensus()
+                                    if vote.confirmed==nil,time-lastCarInference>=0.9,let classifier=carClassifier,
+                                       let input=classifier.image(image,box:r) {
+                                        lastCarInference=time
+                                        let prediction=try? classifier.classify(input)
+                                        vote.observe(prediction,time:time);carVotes[vehicle.id]=vote
+                                    }
+                                    result.detections[index].carMatch=vote.confirmed
+                                    result.detections[index].model=vote.confirmed?.model
+                                }
                             }
                             let live=Set(result.detections.map(\.id));votes=votes.filter{live.contains($0.key)}
+                            carVotes=carVotes.filter{live.contains($0.key)}
                             tracks.commit(result.detections)
-                            result.message=vehicles.isEmpty ? "Nenhum veículo confirmado na imagem." : "\(vehicles.count) veículos · placa por votação local · modelo específico não identificado."
+                            result.message=vehicles.isEmpty ? "Nenhum veículo confirmado na imagem." : carClassifierError ? "Classificador de carros indisponível neste pacote." : "Identificação visual local · mantenha o carro inteiro no quadro por um instante."
                         }
                     }
                     if mode == .translate && !isSuspended() {
@@ -120,7 +141,7 @@ private final class RealLifeFrameProcessor:@unchecked Sendable {
         }
         return RealLifeColor.dominant(stride(from:0,to:data.count,by:4).map{SIMD3(data[$0],data[$0+1],data[$0+2])})?.name
     }
-    func reset() { queue.async { [self] in votes=[:];tracks=RealLifeTracks();detector=nil;modelError=nil } }
+    func reset() { queue.async { [self] in votes=[:];carVotes=[:];carClassifier=nil;carClassifierError=false;lastCarInference = -.infinity;tracks=RealLifeTracks();detector=nil;modelError=nil } }
 }
 
 private final class RealLifeSignProcessor:@unchecked Sendable {
@@ -156,6 +177,8 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     @Published var selectedCar:RealLifeDetection?
     @Published private(set) var identification=""
     @Published var identificationReply:String?
+    @Published private(set) var carAnnouncements:[CarVisualAnnouncement]=[]
+    private var carAnnounced:[String:Double]=[:]
     private var identificationPending=false
     private var identificationKind="cena"
     private var identificationTimeout:Task<Void,Never>?
@@ -179,6 +202,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         identificationTimeout?.cancel();identificationPending=false;identification="";identificationReply=nil;lastDetectionArrival = -.infinity
         player.silence();music=RealLifeMusicGesture(map:musicMap);drawing.hand(nil,drawing:false)
         generation=UUID();mode=value;paused=false;detections=[];text=[];translated=[:];sign=nil;note=nil;selectedCar=nil;lastFrameTime = -.infinity
+        carAnnouncements=[]
         signs.reset()
         if value == .strings { player.sharesVoiceSession=true;_=player.configure(instrument) }
         status = value == .libras ? "Letras e gestos locais · mostre uma mão inteira por um instante." : value == .strings ? "Una indicador e polegar para tocar; abra para soltar. A altura escolhe a nota." : value == .sketch ? "Indicador estendido desenha. Abra a mão para interromper o traço." : value == .camera ? "Captura protegida na mesma câmera. Imagens exportadas têm fundo borrado." : "Modo \(value.title) · a câmera continua aberta."
@@ -198,7 +222,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     }
     func setPaused(_ value:Bool) {
         paused=value
-        if paused { player.silence();drawing.hand(nil,drawing:false) }
+        if paused { player.silence();drawing.hand(nil,drawing:false);carAnnouncements=[] }
         status=paused ? "Análise pausada · câmera continua ao vivo." : "Análise retomada."
     }
     func frame(_ frame:ARFrame,view:ARSCNView) {
@@ -214,12 +238,26 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:selected) { [weak self] result in
             Task { @MainActor in
                 guard let self,!self.stopped,self.generation==own,self.mode==selected,!self.paused,!self.spatialCapturePriority else { return }
-                self.detections=result.detections;self.text=result.text;self.status=result.message;self.latencyMS=result.milliseconds
+                self.receiveDetections(result.detections);self.text=result.text;self.status=result.message;self.latencyMS=result.milliseconds
                 self.lastDetectionArrival=ProcessInfo.processInfo.systemUptime
                 if self.identificationPending { self.finishIdentification() }
             }
         }
     }
+    func receiveDetections(_ rows:[RealLifeDetection],time:Double = ProcessInfo.processInfo.systemUptime) {
+        guard !stopped,!paused else { return }
+        detections=rows
+        if let selected=selectedCar { selectedCar=rows.first{$0.id==selected.id} }
+        guard mode == .cars else { return }
+        carAnnounced=carAnnounced.filter{time-$0.value<60}
+        for row in rows where row.isVehicle {
+            guard let match=row.carMatch,carAnnounced[match.key]==nil else { continue }
+            carAnnounced[match.key]=time
+            if carAnnouncements.count<3 { carAnnouncements.append(CarVisualAnnouncement(text:match.spoken)) }
+        }
+        if identificationPending { finishIdentification() }
+    }
+    func finishCarAnnouncement(_ id:UUID) { carAnnouncements.removeAll{$0.id==id} }
     func hand(_ sample:SpatialHandSample?,size:CGSize) {
         guard !stopped,!paused else { return }
         let point=sample.map{CGPoint(x:$0.point.x/max(1,size.width),y:$0.point.y/max(1,size.height))}
@@ -287,8 +325,8 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         identificationTimeout?.cancel();identificationReply=nil
         identificationKind=kind;identificationPending=true;identification="Identificando animais e objetos…"
         if spatialCapturePriority { identification="Reconhecendo o quarto. A identificação volta quando a leitura terminar.";return }
-        if ProcessInfo.processInfo.systemUptime-lastDetectionArrival<1.2 { finishIdentification();return }
         armIdentificationTimeout()
+        if ProcessInfo.processInfo.systemUptime-lastDetectionArrival<1.2 { finishIdentification() }
     }
     private func armIdentificationTimeout() {
         identificationTimeout?.cancel()
@@ -296,11 +334,19 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
             do { try await Task.sleep(for:.seconds(4)) } catch { return }
             guard let self,self.identificationPending,!self.stopped,!self.spatialCapturePriority else { return }
             self.identificationPending=false
-            self.identification="A câmera ainda não confirmou uma identificação. Aponte e tente novamente."
+            self.identification=self.mode == .cars ? "Ainda não confirmei o modelo do carro pela aparência. Aproxime e mantenha o veículo inteiro no quadro." : "A câmera ainda não confirmou uma identificação. Aponte e tente novamente."
             self.identificationReply=self.identification
         }
     }
     private func finishIdentification() {
+        if mode == .cars,identificationKind == "veiculo" {
+            guard let match=detections.first(where:{$0.isVehicle && $0.carMatch != nil})?.carMatch else {
+                identification="Identificando o modelo pela aparência…";return
+            }
+            identificationPending=false;identificationTimeout?.cancel();identification=match.spoken
+            if !carAnnouncements.contains(where:{$0.text==match.spoken}) { carAnnouncements.append(CarVisualAnnouncement(text:match.spoken)) }
+            return
+        }
         identificationPending=false;identificationTimeout?.cancel()
         identification=RealLifeDetection.spokenSummary(detections,kind:identificationKind)
         identificationReply=identification
@@ -344,7 +390,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     private func exportFailed(_ own:UUID) { exporting=false;guard generation==own else { return };status="Não consegui preparar a captura. Libere espaço e tente novamente." }
     func stop() {
         identificationTimeout?.cancel();identificationPending=false;identification="";identificationReply=nil
-        stopped=true;generation=UUID();player.stop();pixels=nil;detections=[];text=[];translated=[:];sign=nil;selectedCar=nil
+        stopped=true;generation=UUID();player.stop();pixels=nil;detections=[];text=[];translated=[:];sign=nil;selectedCar=nil;carAnnouncements=[]
         signs.reset();processor.reset()
     }
 }

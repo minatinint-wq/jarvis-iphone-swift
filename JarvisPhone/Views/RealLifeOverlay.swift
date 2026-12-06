@@ -56,6 +56,11 @@ import UniformTypeIdentifiers
                     .font(.caption).padding(8).background(.black.opacity(0.8),in:Capsule()).padding(.top,80).frame(maxHeight:.infinity,alignment:.top)
             }
         }.foregroundStyle(.white)
+        .task(id:engine.carAnnouncements.first?.id) {
+            guard let announcement=engine.carAnnouncements.first,engine.mode == .cars,!engine.paused else { return }
+            await assistant.speakCarVisualResult(announcement.text)
+            engine.finishCarAnnouncement(announcement.id)
+        }
         .fileImporter(isPresented:$importNotes,allowedContentTypes:[.json]) { result in
             do {
                 let url=try result.get(),access=url.startAccessingSecurityScopedResource();defer { if access { url.stopAccessingSecurityScopedResource() } }
@@ -132,6 +137,10 @@ import UniformTypeIdentifiers
                 VStack(alignment:.leading,spacing:2) {
                     Text(row.title+" · "+String(Int(row.confidence*100))+"%").font(.caption.weight(.semibold))
                     if engine.mode == .cars {
+                        if let match=row.carMatch {
+                            Text(match.name).font(.system(size:14,weight:.semibold)).foregroundStyle(.cyan)
+                            Text("Visual · \(Int(match.confidence*100))% de confiança").font(.caption2)
+                        } else { Text("Identificando modelo pela aparência…").font(.caption2) }
                         Text([row.color ?? "cor não identificada",row.type ?? "tipo não identificado"].joined(separator:" · ")).font(.caption2)
                         Text(row.plate ?? "lendo placa…").font(.caption.monospaced())
                     }
@@ -219,13 +228,16 @@ import UniformTypeIdentifiers
         NavigationStack {
             Form {
                 LabeledContent("Veículo",value:car.title)
+                LabeledContent("Marca",value:car.carMatch?.brand ?? "Não identificada")
                 LabeledContent("Modelo",value:car.model ?? "Não identificado")
                 LabeledContent("Cor estimada",value:car.color ?? "Não identificada")
                 LabeledContent("Tipo",value:car.type ?? "Não identificado")
                 LabeledContent("Placa",value:car.plate ?? "Lendo — são necessários 3 quadros concordantes")
                 LabeledContent("Confiança da detecção",value:"\(Int(car.confidence*100))%")
                 Text("Dados apenas nesta sessão. Sem consulta de dono, histórico ou situação do veículo.").font(.caption)
-                Text("O classificador dos 106 modelos brasileiros ainda não está incluído. Não uso o detector genérico para inventar o modelo.").font(.caption)
+                LabeledContent("Confiança visual",value:car.carMatch.map{"\(Int($0.confidence*100))%"} ?? "Aguardando confirmação")
+                if let years=car.carMatch?.years { LabeledContent("Faixa da geração",value:years) }
+                Text("Identificação estimada pela imagem, no iPhone. Não consulta a placa; o ano exato do veículo não é determinado pela aparência.").font(.caption)
             }.navigationTitle("Carro detectado").toolbar { Button("Fechar") { engine.selectedCar=nil } }
         }
     }

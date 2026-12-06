@@ -7,3 +7,9 @@ xcuserdata/
 *.xcuserstate
 *.ipa
 *.xcarchive
+
+# Downloaded personal-use visual classifier; fetched with pinned hashes in CI
+.car-model-cache/
+CarVisualEvidence/
+JarvisPhone/Resources/AutoVisionCars.mlpackage/
+JarvisPhone/Resources/CarVisualCalibration.json

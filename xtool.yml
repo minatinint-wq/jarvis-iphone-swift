@@ -594,3 +594,9 @@ resources:
 - JarvisPhone/Resources/CREDITOS_VIDA_REAL.txt
 
 - JarvisPhone/Resources/YOLOv3TinyInt8LUT.mlmodel
+- JarvisPhone/Resources/AutoVisionCars.mlpackage
+- JarvisPhone/Resources/CarVisualClasses.json
+- JarvisPhone/Resources/CarVisualManifest.json
+- JarvisPhone/Resources/CarVisualConfusions.json
+- JarvisPhone/Resources/CarVisualCalibration.json
+- JarvisPhone/Resources/CarVisual-LICENSE.txt

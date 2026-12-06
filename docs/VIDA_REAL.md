@@ -27,7 +27,7 @@ A profundidade normal da sessão é usada quando a suavizada não está disponí
 | Lente | Execução no iPhone | Limite desta revisão |
 |---|---|---|
 | AR | ARSession existente, SceneKit/Metal, detector Core ML | Ancoragem física depende do mapa e teste no aparelho |
-| Carros | YOLO Tiny local, rastreamento por caixa, OCR Vision, votação e cor | Não inclui o backbone Mangaba; modelo específico fica não identificado |
+| Carros | YOLO Tiny local, rastreamento por caixa, OCR Vision, votação e cor | AutoVision Core ML local; catálogo limitado e resultados incertos ficam sem nome |
 | Cordas | Mão Vision existente, pinça com histerese, AVAudioEngine/Sampler | Latência acústica precisa de medição no aparelho |
 | Desenho | Indicador e traços locais sobre a câmera | Captura exportada borra todo o fundo |
 | Traduzir | OCR Vision e Translation da Apple | iOS 18+; idiomas precisam de download inicial autorizado |
@@ -70,7 +70,7 @@ seus frames, usa uma fila de inferência de um quadro por vez e outra fila peque
 para Libras. `SpatialHands` entrega os mesmos 21 pontos ao HUD/gestos e ao
 classificador, sem iniciar outro detector ou outra câmera.
 
-O detector genérico oficial da Apple pesa 8.913.366 bytes e reconhece classes
+A revisão 53 acrescenta AutoVision local para marca/modelo por aparência; veja CARROS_VISUAIS.md. O detector genérico oficial da Apple pesa 8.913.366 bytes e reconhece classes
 COCO; não é um classificador de marca/modelo de carro. A placa só é confirmada
 após 3 quadros distintos concordantes com formato brasileiro válido. A cor é
 estimativa visual, não informação cadastral. Não há consulta de dono, RENAVAM,
@@ -116,7 +116,7 @@ antigo foi apagado.
    baixar o idioma se solicitado. Compare o texto completo tocando na etiqueta.
    Simulator não executa a tradução Apple; no iOS 17 a limitação deve ser visível.
 6. Carros: use um veículo próximo, parado e bem iluminado. Confira caixa, cor e
-   placa antes/depois de três leituras. Modelo específico deve continuar não
+   placa antes/depois de três leituras. Modelos fora do catálogo ou com baixa confiança devem continuar não
    identificado.
 7. Câmera: capture uma imagem; o arquivo compartilhável deve ter o fundo
    borrado, sem placa/rosto/texto legível. Tentativas repetidas não podem criar
@@ -132,7 +132,7 @@ antigo foi apagado.
   temporal e a inferência são locais, mas o teste completo precisa do aparelho.
 - Latência acústica, conforto/performance em VR e alinhamento físico do quarto.
 - Reconhecimento de Libras completa, sinais cotidianos e tradução gramatical.
-- Identificação dos 106 modelos Mangaba: o backbone grande não foi incluído.
+- O backbone Mangaba não foi incluído; a classificação visual agora usa AutoVision, com sua própria taxonomia e licença não comercial.
 - OCR de placa suja, distante ou à noite; cor precisa sob reflexos/sombras.
 - Tradução em iOS 17 e sem os idiomas Apple instalados; vídeo ainda não integrado.
 
