@@ -362,6 +362,7 @@ final class SpatialEyeCompositor {
     override func layoutSubviews() {
         super.layoutSubviews();world.frame=bounds
         let shape=CAShapeLayer()
+        shape.frame=bounds
         let radius=min(28,bounds.height*0.07)
         shape.path=UIBezierPath(roundedRect:bounds,byRoundingCorners:outerCorners,cornerRadii:CGSize(width:radius,height:radius)).cgPath
         layer.mask=shape

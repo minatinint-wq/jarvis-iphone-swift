@@ -1188,6 +1188,7 @@ final class PhoneCommandTests: XCTestCase {
         guard let device=MTLCreateSystemDefaultDevice() else { XCTFail("Metal required");return }
         let eye=SpatialHeadsetEye(device:device);eye.outerCorners=[.topLeft,.bottomLeft];eye.frame=CGRect(x:0,y:0,width:400,height:400);eye.layoutIfNeeded()
         let mask=try XCTUnwrap(eye.layer.mask as? CAShapeLayer),path=try XCTUnwrap(mask.path)
+        XCTAssertEqual(mask.frame,eye.bounds,"The eye mask must cover the whole view instead of retaining zero-sized layer geometry")
         XCTAssertFalse(path.contains(CGPoint(x:1,y:1)))
         XCTAssertTrue(path.contains(CGPoint(x:399,y:1)),"The central seam must stay square, without an inner dark corner")
     }
