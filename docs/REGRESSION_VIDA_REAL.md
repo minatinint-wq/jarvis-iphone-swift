@@ -202,3 +202,37 @@ quadro. TEST-LIDAR-FRAGMENTS-058 cobre 12 fragmentos antes de um canto e exige
 encaixe métrico; TEST-LIDAR-FLOOR-058 cobre 2.000 triângulos enviesados e âncoras de
 piso, fallback e entradas inválidas. Esta evidência sintética não mede a precisão
 em centímetros do quarto real.
+
+## Revisão 59 — um espaço, gestos e HUD de alvos
+
+Base instalada: 122839c4e9824a52c080288393334543f522f05c (58), 111 testes.
+A pesquisa de APIs está em APIS_VIDA_REAL_20261210.md; não integra chamadas novas.
+Contrato visual: HUD_VIDA_REAL_59.md, 390x844 e 820x400. HUD mira pela câmera,
+sem alegar eye tracking, com leader line e box de atributos realmente disponíveis.
+Carrossel de modos removido da entrada. Ajustes ficam recolhidos. Comandos de
+ferramenta ainda definem o foco de mão; perguntas de identificação não trocam esse
+foco nem reiniciam a sessão/mapa. Voz define o instrumento no engine compartilhado.
+
+AirStringBoard → RealLifeEngine.ambientHand → WallARController/RealLifeOverlay:
+pinça em espaço livre cria uma corda ao esticar/soltar; pinça numa corda toca.
+Mão já segurando janela/objeto tem prioridade; corda mantém propriedade até soltar.
+Gaps, mão perdida e modo bloqueado cancelam sem nota/criação. Coordenadas de
+corda são do visor nesta versão, não âncoras métricas do quarto.
+
+RealLifeFrameProcessor continua detecção em todos os focos. Ferramentas de mão
+reduzem frequência para 1 Hz e dispensam enriquecimento pesado até uma consulta;
+relocalização/captura LiDAR preservam a suspensão da 58. Cores/metadados anteriores
+são retidos só pelo rastreador já existente, sem identidade persistente inventada.
+A consulta de ano segue apenas explícita; nenhum teste gasta a API real de placa.
+CarVisualAnnouncement marca pedidos explícitos, que compartilham a fila de voz
+sem ficar eternamente esperando o fim da escuta contínua.
+
+Dependências verificáveis: rg 'AirStringBoard|ambientHand|capturesHands|identifiesObjects|RealLifeScannerHUD|requested' JarvisPhone.
+Aceitação: ios-build.yml com scripts/vida-real-tests.txt (116 casos) e
+xtool-phone.yml ui_only=true no mesmo SHA. macOS/rede GitHub; limites 20/25min.
+Cinco testes novos cobrem criar/tocar sem modo, conflito/perda da mão, preservar
+ferramenta/mundo durante perguntas, alvo/box nos limites e capturas reais do HUD
+em celular/VR (vazio, parcial, confirmado, pausado, erro, leitura). Fotografias
+públicas e metadados sintéticos de layout; não representam a câmera do usuário.
+Sem mudança de pesos, sem benchmark de novas APIs, sem integração de som nesta
+revisão. Precisão de mão, conforto e áudio no aparelho ainda exigem validação física.

@@ -75,4 +75,5 @@ struct CarVisualConsensus {
 struct CarVisualAnnouncement:Identifiable,Equatable {
     let id=UUID()
     let text:String
+    var requested=false
 }

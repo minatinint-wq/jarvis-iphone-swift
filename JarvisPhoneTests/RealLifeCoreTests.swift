@@ -7,6 +7,72 @@ import SwiftUI
 @testable import JarvisPhone
 
 final class RealLifeCoreTests:XCTestCase {
+    func testAutomaticAirStringsCreateAndPluckWithoutSwitchingModes() throws {
+        var board=AirStringBoard();board.mode = .automatic
+        let a=CGPoint(x:0.2,y:0.35),b=CGPoint(x:0.65,y:0.35)
+        _=board.consume(point:a,pinchRatio:0.8,time:1)
+        _=board.consume(point:a,pinchRatio:0.1,time:1.05)
+        _=board.consume(point:a,pinchRatio:0.1,time:1.15)
+        XCTAssertEqual(board.anchor,a)
+        for (x,t) in [(0.3,1.20),(0.45,1.25),(0.65,1.30)] { _=board.consume(point:CGPoint(x:x,y:0.35),pinchRatio:0.1,time:t) }
+        _=board.consume(point:b,pinchRatio:0.8,time:1.35)
+        XCTAssertTrue(board.consume(point:b,pinchRatio:0.8,time:1.44).isEmpty)
+        XCTAssertEqual(board.strings.count,1);XCTAssertNil(board.anchor)
+        let midpoint=CGPoint(x:0.425,y:0.35),pull=CGPoint(x:0.425,y:0.46)
+        _=board.consume(point:midpoint,pinchRatio:0.8,time:1.6)
+        _=board.consume(point:midpoint,pinchRatio:0.1,time:1.65)
+        _=board.consume(point:midpoint,pinchRatio:0.1,time:1.75)
+        XCTAssertNotNil(board.held)
+        _=board.consume(point:pull,pinchRatio:0.1,time:1.8)
+        _=board.consume(point:pull,pinchRatio:0.8,time:1.85)
+        let plucks=board.consume(point:pull,pinchRatio:0.8,time:1.94)
+        XCTAssertEqual(plucks.count,1);XCTAssertEqual(plucks.first?.note,board.strings.first?.note)
+        XCTAssertEqual(board.strings.count,1,"Pulling an existing string must not create another")
+        XCTAssertTrue(board.consume(point:pull,pinchRatio:0.8,time:2).isEmpty)
+    }
+    @MainActor func testAWindowReservesTheHandAndTrackingLossCancelsStringCreation() {
+        let engine=RealLifeEngine();defer { engine.stop() }
+        let size=CGSize(width:400,height:400)
+        func hand(_ x:Double,_ ratio:Double,_ time:Double)->SpatialHandSample { .init(point:CGPoint(x:x,y:160),ratio:ratio,menuPose:false,pointing:false,time:time) }
+        for (x,r,t) in [(80.0,0.8,1.0),(80,0.1,1.05),(80,0.1,1.15),(160,0.1,1.2),(240,0.8,1.3),(240,0.8,1.4)] {
+            engine.ambientHand(hand(x,r,t),size:size,blocked:true)
+        }
+        XCTAssertTrue(engine.airStrings.strings.isEmpty);XCTAssertFalse(engine.airStringGestureActive)
+        engine.ambientHand(hand(80,0.8,2),size:size,blocked:false)
+        engine.ambientHand(hand(80,0.1,2.05),size:size,blocked:false)
+        engine.ambientHand(hand(80,0.1,2.15),size:size,blocked:false)
+        XCTAssertTrue(engine.airStringGestureActive)
+        engine.ambientHand(nil,size:size,blocked:false)
+        engine.ambientHand(hand(240,0.8,2.3),size:size,blocked:false)
+        XCTAssertTrue(engine.airStrings.strings.isEmpty);XCTAssertFalse(engine.airStringGestureActive)
+    }
+    @MainActor func testIdentificationKeepsTheCurrentHandToolAndSharedWorld() {
+        let controller=WallARController();defer { controller.stop() }
+        let session=controller.view.session,world=controller.view.scene
+        for mode in [RealLifeMode.sketch,.libras,.translate,.camera] {
+            controller.realLife.setMode(mode)
+            let row=RealLifeDetection(label:"bottle",box:CGRect(x:0.35,y:0.2,width:0.3,height:0.6),confidence:0.95)
+            controller.realLife.receiveDetections([row])
+            controller.realLife.requestIdentification(kind:"objeto")
+            XCTAssertEqual(controller.realLife.mode,mode)
+            XCTAssertEqual(controller.realLife.detections.first?.id,row.id)
+            XCTAssertTrue(controller.view.session === session);XCTAssertTrue(controller.view.scene === world)
+            XCTAssertTrue(mode.identifiesObjects)
+        }
+        XCTAssertFalse(RealLifeMode.cars.capturesHands);XCTAssertFalse(RealLifeMode.translate.capturesHands)
+        XCTAssertGreaterThanOrEqual(RealLifeMode.libras.frameInterval,1,"Background classification must leave time for the hands")
+    }
+    func testTargetSelectionAndInformationBoxStayInsidePhoneAndVREyes() {
+        let central=RealLifeDetection(label:"bottle",box:CGRect(x:0.4,y:0.3,width:0.2,height:0.4),confidence:0.9)
+        let side=RealLifeDetection(label:"chair",box:CGRect(x:0.05,y:0.1,width:0.2,height:0.3),confidence:0.99)
+        XCTAssertEqual(RealLifeHUDLayout.focus([side,central])?.id,central.id)
+        XCTAssertNil(RealLifeHUDLayout.focus([]))
+        XCTAssertNil(RealLifeHUDLayout.focus([side]),"Distant objects must not claim to be under the aim")
+        for (size,headset) in [(CGSize(width:390,height:844),false),(CGSize(width:400,height:400),true)] {
+            XCTAssertTrue(CGRect(origin:.zero,size:size).contains(RealLifeHUDLayout.infoRect(size:size,headset:headset)))
+        }
+    }
+
     @MainActor func testRestoredOldForestCannotOverwriteANewCyberpunkRequest() {
         let key="jarvis.room.cyberpunk.v43",previous=UserDefaults.standard.object(forKey:key)
         defer { if let previous { UserDefaults.standard.set(previous,forKey:key) } else { UserDefaults.standard.removeObject(forKey:key) } }

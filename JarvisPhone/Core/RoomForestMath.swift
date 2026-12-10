@@ -2,7 +2,7 @@ import Foundation
 import simd
 
 enum SpatialHandTarget:Equatable {
-    case none,panel,desktop,object,portal,game,portalGun,liveWall,capturedWall
+    case none,panel,desktop,object,portal,game,portalGun,liveWall,capturedWall,airStrings
     static func choose(held:Self?=nil,panel:Bool=false,desktop:Bool=false,object:Bool=false,portal:Bool=false,placing:Bool=false,gun:Bool=false,liveWall:Bool=false,capturedWall:Bool=false,game:Bool=false)->Self {
         if let held { return held }
         if panel { return .panel };if desktop { return .desktop };if portal { return .portal };if object { return .object }

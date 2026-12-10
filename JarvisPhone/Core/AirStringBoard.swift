@@ -16,7 +16,7 @@ struct AirString: Identifiable {
 
 /// Normalized portrait coordinates; stage and mirrored camera are both 3:4.
 struct AirStringBoard {
-    enum Mode: String, CaseIterable { case create = "Criar", play = "Tocar" }
+    enum Mode: String, CaseIterable { case create = "Criar", play = "Tocar", automatic = "Livre" }
     struct Pluck { let note: UInt8; let velocity: UInt8 }
     struct Hold { let index: Int; let position: Double; var point: CGPoint }
     private(set) var strings: [AirString] = []
@@ -27,6 +27,7 @@ struct AirStringBoard {
     private var closeSince: Double?
     private var openSince: Double?
     private var armed = false
+    var notePalette:[UInt8]?
     var mode = Mode.play { didSet { resetGesture() } }
 
     static func distance(_ a: CGPoint, _ b: CGPoint) -> Double {
@@ -40,7 +41,7 @@ struct AirStringBoard {
     }
     mutating func preset(guitar: Bool = false) {
         clear()
-        let notes: [UInt8] = guitar ? [40,45,50,55,59,64] : [60,62,64,65,67,69,71,72]
+        let notes: [UInt8] = notePalette ?? (guitar ? [40,45,50,55,59,64] : [60,62,64,65,67,69,71,72])
         for (index,note) in notes.enumerated() {
             let fraction=Double(index)/Double(notes.count-1)
             let x=0.16+fraction*0.665
@@ -56,7 +57,13 @@ struct AirStringBoard {
     mutating func undo() { if !strings.isEmpty { strings.removeLast() }; resetGesture() }
     @discardableResult mutating func add(from a: CGPoint, to b: CGPoint) -> Bool {
         guard Self.valid(a), Self.valid(b), strings.count < 12, Self.distance(a,b) >= 0.10 else { return false }
-        strings.append(AirString(start:a,end:b,note:Self.note(for:Self.distance(a,b))))
+        let length=Self.distance(a,b)
+        let note:UInt8
+        if let palette=notePalette,!palette.isEmpty {
+            let index=min(palette.count-1,max(0,Int(((1-min(1,max(0,(length-0.1)/0.9)))*Double(palette.count-1)).rounded())))
+            note=palette[index]
+        } else { note=Self.note(for:length) }
+        strings.append(AirString(start:a,end:b,note:note))
         return true
     }
     private func near(_ p: CGPoint) -> Hold? {
@@ -73,7 +80,7 @@ struct AirStringBoard {
         return best?.0
     }
     mutating func beginPull(_ point: CGPoint) {
-        guard mode == .play, Self.valid(point) else { return }
+        guard mode != .create, Self.valid(point) else { return }
         held = near(point)
     }
     mutating func dragPull(_ point: CGPoint) {
@@ -100,23 +107,24 @@ struct AirStringBoard {
             if closeSince == nil { closeSince = time }
             if time-(closeSince ?? time) >= 0.08 {
                 pinching = true; armed = false; closeSince = nil
-                if mode == .create { anchor = point } else { beginPull(point) }
+                if mode == .create { anchor = point }
+                else { beginPull(point);if mode == .automatic && held == nil { anchor=point } }
             }
         } else if !pinching { closeSince = nil }
         if pinching {
-            if mode == .play { dragPull(point) }
+            if mode != .create { dragPull(point) }
             if pinchRatio > 0.55 {
                 if openSince == nil { openSince = time }
                 if time-(openSince ?? time) >= 0.07 {
                     pinching = false; openSince = nil; armed = true
-                    if mode == .create {
+                    if mode == .create || (mode == .automatic && anchor != nil) {
                         if let anchor { _ = add(from:anchor,to:point) }; anchor = nil
                     } else { return endPull(time:time) }
                 }
             } else { openSince = nil }
             return []
         }
-        guard mode == .play, pinchRatio > 0.55, let previous, time>previous.time else { return [] }
+        guard mode != .create, pinchRatio > 0.55, let previous, time>previous.time else { return [] }
         let movement = Self.distance(previous.point,point)
         guard movement > 0.006, movement/(time-previous.time)>0.12 else { return [] }
         return strings.indices.compactMap { i in

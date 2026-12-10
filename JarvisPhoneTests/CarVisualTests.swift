@@ -21,6 +21,54 @@ private actor PlateTestTransport {
 }
 
 final class CarVisualTests:XCTestCase {
+    @MainActor func testUnifiedTargetHUDRendersPhoneVREmptyAndPartialStates() async throws {
+        let engine=RealLifeEngine(),assistant=RemoteAssistant();defer { engine.stop() }
+        let folder=try XCTUnwrap(Bundle(for:Self.self).url(forResource:"CarVision",withExtension:nil))
+        let photo=try XCTUnwrap(UIImage(contentsOfFile:folder.appendingPathComponent("civic_test.jpg").path))
+        let scene=try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let previous=scene.windows.first(where:\.isKeyWindow)
+        let window=UIWindow(windowScene:scene)
+        defer { window.isHidden=true;previous?.makeKeyAndVisible() }
+        for (size,headset) in [(CGSize(width:390,height:844),false),(CGSize(width:820,height:400),true)] {
+            for state in ["empty","partial","confirmed","paused","error","loading"] {
+                var row=RealLifeDetection(label:"car",box:CGRect(x:0.1,y:0.25,width:0.8,height:0.52),confidence:0.94)
+                row.color="cinza"
+                if state == "confirmed" { row.carMatch=CarVisualMatch(key:"civic",brand:"Honda",model:"Civic",confidence:0.93,years:nil) }
+                engine.setSpatialCapturePriority(false);engine.setPaused(false);engine.receiveDetections(["empty","loading"].contains(state) ? []:[row])
+                if state == "paused" { engine.setPaused(true) }
+                if state == "error" { engine.showStatus("Detector local indisponível. Reinstale o pacote Vida Real.") }
+                engine.setSpatialCapturePriority(state == "loading")
+                engine.carAnnouncements.forEach { engine.finishCarAnnouncement($0.id) }
+                let host=UIHostingController(rootView:ZStack {
+                    GeometryReader { geometry in
+                        let eyes=headset ? SpatialEyeLayout.frames(size:geometry.size):[CGRect(origin:.zero,size:geometry.size)]
+                        ForEach(eyes.indices,id:\.self) { index in
+                            let eye=eyes[index]
+                            Image(uiImage:photo).resizable().scaledToFill().frame(width:eye.width,height:eye.height).clipped().position(x:eye.midX,y:eye.midY)
+                        }
+                    }
+                    RealLifeOverlay(engine:engine,assistant:assistant,headset:headset,clean:headset)
+                    JarvisVisorFrame(headset:headset,label:"1× · AR")
+                })
+                window.frame=CGRect(origin:.zero,size:size);window.rootViewController=host;window.makeKeyAndVisible()
+                host.view.frame=window.bounds;host.view.layoutIfNeeded();try await Task.sleep(for:.milliseconds(200))
+                let format=UIGraphicsImageRendererFormat();format.scale=1
+                let image=UIGraphicsImageRenderer(size:size,format:format).image { _ in host.view.drawHierarchy(in:window.bounds,afterScreenUpdates:true) }
+                if state == "confirmed" {
+                    let cg=try XCTUnwrap(image.cgImage)
+                    for eye in (headset ? SpatialEyeLayout.frames(size:size):[CGRect(origin:.zero,size:size)]) {
+                        let crop=try XCTUnwrap(cg.cropping(to:eye)),ocr=VNRecognizeTextRequest();ocr.recognitionLevel = .accurate
+                        try VNImageRequestHandler(cgImage:crop).perform([ocr])
+                        let words=(ocr.results ?? []).compactMap{$0.topCandidates(1).first?.string}.joined(separator:" ")
+                        XCTAssertTrue(words.lowercased().contains("honda civic"),words)
+                        XCTAssertFalse(words.lowercased().contains("modo carros"),"No tool carousel should cover the camera")
+                    }
+                }
+                let attachment=XCTAttachment(image:image);attachment.name="VIDA-REAL-59-\(Int(size.width))x\(Int(size.height))-\(state)";attachment.lifetime = .keepAlways;add(attachment)
+            }
+        }
+    }
+
     @MainActor func testYearLookupNeedsExplicitVoiceActionEvenWhenAPlateIsAlreadyVisible() async throws {
         let transport=PlateTestTransport(),lookup=FipePlateLookup(cacheURL:nil,transport:{try await transport.fetch($0)})
         let engine=RealLifeEngine(plateLookup:lookup);defer { engine.stop() }

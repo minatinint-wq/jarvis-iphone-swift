@@ -323,6 +323,9 @@ enum WallMeasureMode { case none, outline, opening }
             guard let self else { return }
             self.realLife.hand(sample,size:self.view.bounds.size)
             guard self.interactionReady,!self.recoveryBusy else {
+                // Screen-plane strings do not need a recovered room; existing
+                // visible interfaces still reserve the hand during recovery.
+                self.realLife.ambientHand(sample,size:self.view.bounds.size,blocked:self.panel.visible || self.desktop.visible || self.recoveryBusy)
                 _=self.fistMenu.update(closed:nil,time:sample?.time ?? ProcessInfo.processInfo.systemUptime)
                 self.portalTrigger.reset();_ = self.portal.hand(nil);_ = self.forestGame.hand(nil)
                 self.palmRecall=SpatialPalmRecall();self.dualScale=SpatialDualPinchScale();self.dualScaleTarget=nil
@@ -331,7 +334,7 @@ enum WallMeasureMode { case none, outline, opening }
             }
             // A closed hand can be a letter in Libras. Environment gestures do
             // not compete with the selected lens; an explicitly opened panel still works.
-            if self.realLife.mode != .vision {
+            if self.realLife.mode.capturesHands {
                 if self.panel.visible && !self.remote.active { self.panel.hand(sample);self.hands.showProgress(self.panel.dwellProgress) }
                 return
             }
@@ -339,6 +342,7 @@ enum WallMeasureMode { case none, outline, opening }
             if self.palmMenu.update(palmUp:sample.map{$0.palmUp},open:sample?.openPalm == true,curled:sample?.fingersCurled == true,time:sample?.time ?? ProcessInfo.processInfo.systemUptime,dragging:dragging) {
                 self.panel.hand(nil);_ = self.desktop.hand(nil);self.spatial.hand(nil)
                 self.fistMenu=SpatialFistMenuGesture()
+                self.realLife.ambientHand(nil,size:self.view.bounds.size,blocked:true)
                 self.panel.openWristMenu(tracking:true,palm:sample?.palmWorld,screen:sample?.palmPoint);self.hands.showProgress(0);return
             }
             let wristHeld=self.panel.wristMenu && sample?.palmUp == true
@@ -346,9 +350,11 @@ enum WallMeasureMode { case none, outline, opening }
             if self.fistMenu.update(closed:sample.map{$0.closedFist && !wristHeld && !self.panel.isDragging && !self.desktop.isDragging && !self.portal.isDragging && !self.spatial.isDragging},time:sample?.time ?? ProcessInfo.processInfo.systemUptime) {
                 self.panel.hand(nil);_ = self.desktop.hand(nil);self.spatial.hand(nil)
                 self.dualScale=SpatialDualPinchScale();self.palmRecall=SpatialPalmRecall()
+                self.realLife.ambientHand(nil,size:self.view.bounds.size,blocked:true)
                 self.panel.openEffectsRadial(tracking:true);self.hands.showProgress(0);return
             }
             if closed {
+                self.realLife.ambientHand(nil,size:self.view.bounds.size,blocked:true)
                 self.panel.hand(nil);_ = self.desktop.hand(nil);self.spatial.hand(nil)
                 self.hands.showProgress(0);return
             }
@@ -356,6 +362,7 @@ enum WallMeasureMode { case none, outline, opening }
             // object must not swallow gestures on a newly measured doorway.
             let factor=self.dualScale.update(points:sample?.dualPinch,time:sample?.time ?? ProcessInfo.processInfo.systemUptime)
             if self.dualScale.active {
+                self.realLife.ambientHand(nil,size:self.view.bounds.size,blocked:true)
                 if self.dualScaleTarget==nil,let points=sample?.dualPinch,points.count==2 {
                     self.dualScaleTarget=self.scaleTarget(at:CGPoint(x:(points[0].x+points[1].x)/2,y:(points[0].y+points[1].y)/2))
                 }
@@ -379,7 +386,7 @@ enum WallMeasureMode { case none, outline, opening }
                 self.hands.showProgress(self.palmRecall.progress);return
             }
             let point=sample?.point ?? CGPoint(x:-1,y:-1)
-            let held:SpatialHandTarget?=self.panel.isDragging ? .panel : self.desktop.isDragging ? .desktop : self.portal.isDragging ? .portal : self.spatial.isDragging ? .object : nil
+            let held:SpatialHandTarget?=self.realLife.airStringGestureActive ? .airStrings : self.panel.isDragging ? .panel : self.desktop.isDragging ? .desktop : self.portal.isDragging ? .portal : self.spatial.isDragging ? .object : nil
             let target=SpatialHandTarget.choose(held:held,panel:self.panel.visible && self.panel.contains(point),desktop:!self.desktop.inputBlocked && self.desktop.contains(point),object:!self.spatial.recovering && self.spatial.contains(point),portal:self.portal.contains(point),placing:!self.spatial.recovering && self.spatial.active && self.spatial.placing,gun:self.portalGunArmed,liveWall:self.liveWall.armed,capturedWall:self.roomWall.armed,game:self.forestGame.enabled)
             if target != .panel { self.panel.hand(nil) }
             if target != .desktop { _=self.desktop.hand(nil) }
@@ -387,6 +394,7 @@ enum WallMeasureMode { case none, outline, opening }
             if target != .portal { _=self.portal.hand(nil) }
             if target != .game { _=self.forestGame.hand(nil) }
             if target != .portalGun { self.portalTrigger.reset() }
+            if target != .none && target != .airStrings { self.realLife.ambientHand(nil,size:self.view.bounds.size,blocked:true) }
             switch target {
             case .panel:self.panel.hand(sample);self.hands.showProgress(self.panel.dwellProgress)
             case .desktop:_=self.desktop.hand(sample);self.hands.showProgress(self.desktop.progress)
@@ -403,7 +411,9 @@ enum WallMeasureMode { case none, outline, opening }
                         self.portalGunArmed=false;self.run();self.spatial.markDirty();self.spatial.saveMap(force:true)
                     } else { self.feedback("Mostre a porta aberta por inteiro e tente novamente.") }
                 }
-            case .none:self.hands.showProgress(0)
+            case .none,.airStrings:
+                self.realLife.ambientHand(sample,size:self.view.bounds.size,blocked:self.remote.active)
+                self.hands.showProgress(0)
             }
         }
         hands.onQuality = { [weak self] in self?.handStatus=$0 }
@@ -1500,8 +1510,9 @@ struct WallCameraView: UIViewRepresentable {
             .onChange(of:model.spatialPanelResponse) { _,data in if let data { controller.panel.receive(data) } }
             .onChange(of:model.desktopResponse) { _,data in if let data { controller.desktop.receive(data) } }
             .onChange(of:model.message) { _,text in controller.panel.showResult(text) }
+            .onChange(of:model.studioInstrument,initial:true) { _,instrument in controller.realLife.instrument=instrument }
             .onChange(of:model.realLifeMode) { _,mode in
-                if mode != .vision {
+                if mode.capturesHands {
                     controller.cancelRoomRecovery()
                     if controller.roomWall.matching { controller.cancelRoomMatching() }
                     controller.roomSetupPresented=false
@@ -1510,7 +1521,7 @@ struct WallCameraView: UIViewRepresentable {
                 controller.panel.hand(nil);_=controller.desktop.hand(nil);controller.spatial.hand(nil)
                 controller.realLife.setMode(mode)
                 controller.hands.setSkeletonVisible(mode != .camera && (!immersive || mode != .vision))
-                if mode != .vision { controller.panel.close(recordChange:false) }
+                if mode.capturesHands { controller.panel.close(recordChange:false) }
                 else { controller.resumeRoomRecoveryIfNeeded() }
             }
             .onChange(of:controller.realLife.mode) { _,mode in

@@ -43,7 +43,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
     private var previousTags:Set<String>=[]
     private var sceneTags:[RealLifeSceneTag]=[]
     private let context=CIContext(options:[.cacheIntermediates:false])
-    func submit(_ pixels:CVPixelBuffer,orientation:CGImagePropertyOrientation,transform:CGAffineTransform,time:Double,mode:RealLifeMode,plateTarget:UUID? = nil,completion:@escaping(RealLifeFrameResult)->Void) {
+    func submit(_ pixels:CVPixelBuffer,orientation:CGImagePropertyOrientation,transform:CGAffineTransform,time:Double,mode:RealLifeMode,readText:Bool=false,enrich:Bool=true,plateTarget:UUID? = nil,completion:@escaping(RealLifeFrameResult)->Void) {
         lock.lock();guard !busy,!suspended else { lock.unlock();return };busy=true;lock.unlock()
         queue.async { [self] in
             defer { lock.lock();busy=false;lock.unlock() }
@@ -72,7 +72,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                             return RealLifeDetection(label:RealLifeDetection.canonical(label.identifier),box:box,confidence:label.confidence)
                         }
                         result.detections=tracks.update(detections,time:time)
-                        if mode.identifiesObjects {
+                        if mode.identifiesObjects && enrich {
                             let image=CIImage(cvPixelBuffer:pixels).oriented(orientation)
                             // General AR enriches the same automatic boxes without a command.
                             for index in result.detections.indices.prefix(12) {
@@ -148,7 +148,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                             if mode == .cars { result.message=vehicles.isEmpty ? "Nenhum veículo confirmado na imagem." : carClassifierError ? "Classificador de carros indisponível neste pacote." : "Identificação visual local · mantenha o carro inteiro no quadro por um instante." }
                         }
                     }
-                    if mode == .translate && !isSuspended() {
+                    if (mode == .translate || readText) && !isSuspended() {
                         let request=VNRecognizeTextRequest();request.recognitionLevel = mode == .translate ? .accurate : .fast
                         request.automaticallyDetectsLanguage=true;request.usesLanguageCorrection=true
                         try VNImageRequestHandler(cvPixelBuffer:pixels,orientation:orientation).perform([request])
@@ -233,6 +233,11 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     private let processor=RealLifeFrameProcessor()
     private let player=InstrumentPlayer()
     private let signs=RealLifeSignProcessor()
+    private var airBoard:AirStringBoard = { var board=AirStringBoard();board.mode = .automatic;return board }()
+    @Published private(set) var airStringsVisible=false
+    var airStrings:AirStringBoard { airBoard }
+    private(set) var airStringCursor:CGPoint?
+    var airStringGestureActive:Bool { airBoard.anchor != nil || airBoard.held != nil }
     private var music=RealLifeMusicGesture()
     private var musicMap=RealLifeMusicMap.standard
     private var lastFrameTime = -Double.infinity
@@ -244,16 +249,24 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     private var displayAspect:CGFloat=0.75
     private let context=CIContext(options:[.cacheIntermediates:false])
     init(plateLookup:any FipePlateLookingUp = FipePlateLookup()) { self.plateLookup=plateLookup }
+    var recognitionNotice:String? {
+        if paused { return "Análise pausada · diga retomar detecção" }
+        if status.hasPrefix("Detector local indisponível") || status.hasPrefix("Não consegui analisar") { return status }
+        return nil
+    }
     var hasPrivateDetections:Bool { !detections.isEmpty || !text.isEmpty }
     func setMode(_ value:RealLifeMode) {
         guard mode != value else { return }
         cancelYearRequest()
         identificationTimeout?.cancel();identificationPending=false;identification="";identificationReply=nil;lastDetectionArrival = -.infinity
-        player.silence();music=RealLifeMusicGesture(map:musicMap);drawing.hand(nil,drawing:false)
-        generation=UUID();mode=value;paused=false;sceneTags=[];detections=[];text=[];translated=[:];sign=nil;note=nil;selectedCar=nil;lastFrameTime = -.infinity
+        player.silence();airBoard.resetGesture();music=RealLifeMusicGesture(map:musicMap);drawing.hand(nil,drawing:false)
+        generation=UUID();mode=value;paused=false;text=[];translated=[:];sign=nil;note=nil;lastFrameTime = -.infinity
         carAnnouncements=[]
         signs.reset()
-        if value == .strings { player.sharesVoiceSession=true;_=player.configure(instrument) }
+        if value == .strings {
+            if airBoard.strings.isEmpty { airBoard.preset(guitar:instrument == .guitar || instrument == .electricGuitar);airBoard.mode = .automatic }
+            airStringsVisible=true;player.sharesVoiceSession=true;_=player.configure(instrument)
+        }
         status = value == .libras ? "Letras e gestos locais · mostre uma mão inteira por um instante." : value == .strings ? "Una indicador e polegar para tocar; abra para soltar. A altura escolhe a nota." : value == .sketch ? "Indicador estendido desenha. Abra a mão para interromper o traço." : value == .camera ? "Captura protegida na mesma câmera. Imagens exportadas têm fundo borrado." : "Modo \(value.title) · a câmera continua aberta."
     }
     func togglePause() { setPaused(!paused) }
@@ -271,7 +284,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     }
     func setPaused(_ value:Bool) {
         paused=value
-        if paused { player.silence();drawing.hand(nil,drawing:false);carAnnouncements=[] }
+        if paused { player.silence();airBoard.resetGesture();airStringsVisible = !airBoard.strings.isEmpty;drawing.hand(nil,drawing:false);carAnnouncements=[] }
         status=paused ? "Análise pausada · câmera continua ao vivo." : "Análise retomada."
     }
     func frame(_ frame:ARFrame,view:ARSCNView) {
@@ -280,11 +293,11 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         let face=view.window?.windowScene?.interfaceOrientation ?? .portrait
         displayAspect=view.bounds.width/max(1,view.bounds.height)
         orientation=face == .landscapeLeft ? .down : face == .landscapeRight ? .up : face == .portraitUpsideDown ? .left : .right
-        guard !paused,!spatialCapturePriority,[.vision,.cars,.translate].contains(mode),frame.timestamp-lastFrameTime>=(ProcessInfo.processInfo.thermalState == .serious ? 0.8 : mode == .translate ? 0.6 : 0.35) else { return }
+        guard !paused,!spatialCapturePriority,frame.timestamp-lastFrameTime>=max(ProcessInfo.processInfo.thermalState == .serious ? 0.8 : 0,identificationPending || yearRequested ? 0.35:(airStringGestureActive ? 1.0:mode.frameInterval)) else { return }
         lastFrameTime=frame.timestamp
         let own=generation,selected=mode
         let transform=frame.displayTransform(for:face,viewportSize:view.bounds.size)
-        processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:selected,plateTarget:yearRequested ? yearTarget:nil) { [weak self] result in
+        processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:.vision,readText:selected == .translate,enrich:(!selected.capturesHands && !airStringGestureActive) || identificationPending || yearRequested,plateTarget:yearRequested ? yearTarget:nil) { [weak self] result in
             Task { @MainActor in
                 guard let self,!self.stopped,self.generation==own,self.mode==selected,!self.paused,!self.spatialCapturePriority else { return }
                 self.receiveDetections(result.detections);self.sceneTags=result.sceneTags;self.text=result.text;self.status=result.message;self.latencyMS=result.milliseconds
@@ -314,15 +327,32 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     func hand(_ sample:SpatialHandSample?,size:CGSize) {
         guard !stopped,!paused else { return }
         let point=sample.map{CGPoint(x:$0.point.x/max(1,size.width),y:$0.point.y/max(1,size.height))}
-        if mode == .strings {
-            let event=music.update(point:point,ratio:sample?.ratio ?? .nan)
-            if let stop=event.stop { player.release(stop);note=nil }
-            if let start=event.start {
-                player.press(start);note=RealLifeMusicGesture.name(start);notePoint=point;noteTime=ProcessInfo.processInfo.systemUptime
-                if let error=player.error { status=error }
-            }
-        } else if mode == .sketch { drawing.hand(point,drawing:sample?.pointing == true) }
+        if mode == .strings { ambientHand(sample,size:size,blocked:false,focused:true) } else if mode == .sketch { drawing.hand(point,drawing:sample?.pointing == true) }
     }
+    @discardableResult func ambientHand(_ sample:SpatialHandSample?,size:CGSize,blocked:Bool,focused:Bool=false)->Bool {
+        guard !stopped,!paused,(!mode.capturesHands || focused),!blocked,let sample,
+              !sample.closedFist,!sample.palmUp,size.width>0,size.height>0 else {
+            airBoard.resetGesture();airStringCursor=nil;airStringsVisible = !airBoard.strings.isEmpty;return false
+        }
+        let point=CGPoint(x:sample.point.x/size.width,y:sample.point.y/size.height)
+        airStringCursor=point
+        let notes=airBoard.consume(point:point,pinchRatio:sample.ratio,time:sample.time)
+        let visible = !airBoard.strings.isEmpty || airBoard.anchor != nil
+        if airStringsVisible != visible { airStringsVisible=visible }
+        for hit in notes {
+            player.sharesVoiceSession=true
+            _=player.play(hit.note,instrument:instrument,velocity:hit.velocity,duration:1400,volume:0.55)
+            if let error=player.error { status=error }
+        }
+        return airStringGestureActive || !notes.isEmpty
+    }
+    func clearAirStrings() {
+        airBoard.clear();airStringsVisible=false;player.silence()
+    }
+    func undoAirString() {
+        airBoard.undo();airStringsVisible = !airBoard.strings.isEmpty;player.silence()
+    }
+
     func landmarks(_ hands:[[CGPoint?]],time:Double) {
         guard !stopped,!paused,mode == .libras else { return }
         let own=generation,profile=signProfile,start=ProcessInfo.processInfo.systemUptime
@@ -348,10 +378,12 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     func importMusicMap(_ data:Data)throws {
         guard data.count<=65536 else { throw CocoaError(.fileReadTooLarge) }
         let map=try JSONDecoder().decode(RealLifeMusicMap.self,from:data);try map.validate()
-        player.silence();musicMap=map;musicNotes=map.notes;music=RealLifeMusicGesture(map:map);status="Mapa de notas atualizado."
+        player.silence();airBoard.clear();airBoard.notePalette=map.notes;airBoard.mode = .automatic;airStringsVisible=false;musicMap=map;musicNotes=map.notes;music=RealLifeMusicGesture(map:map);status="Mapa de notas atualizado."
     }
     func handleAction(_ command:String)->String? {
         let value=PhoneVoiceControl.words(command)
+        if ["limpar cordas","apagar cordas","remover cordas"].contains(value) { clearAirStrings();return "Cordas removidas." }
+        if ["desfazer corda","desfazer ultima corda"].contains(value) { undoAirString();return "Última corda removida." }
         if value == "consultar ano veiculo" { requestVehicleYear();return nil }
         if let profile=RealLifeSignProfile.command(value) {
             setMode(.libras);setSignProfile(profile);return "Reconhecimento: "+profile.title+"."
@@ -417,7 +449,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         }
     }
     func requestIdentification(kind:String="cena") {
-        if mode != .vision && mode != .cars { setMode(.vision) }
+
         if paused { setPaused(false) }
         identificationTimeout?.cancel();identificationReply=nil
         identificationKind=kind;identificationPending=true;identification="Identificando animais e objetos…"
@@ -436,12 +468,13 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         }
     }
     private func finishIdentification() {
-        if mode == .cars,identificationKind == "veiculo" {
+        if identificationKind == "veiculo" {
             guard let match=detections.first(where:{$0.isVehicle && $0.carMatch != nil})?.carMatch else {
                 identification="Identificando o modelo pela aparência…";return
             }
             identificationPending=false;identificationTimeout?.cancel();identification=match.spoken
-            if !carAnnouncements.contains(where:{$0.text==match.spoken}) { carAnnouncements.append(CarVisualAnnouncement(text:match.spoken)) }
+            if let index=carAnnouncements.firstIndex(where:{$0.text==match.spoken}) { carAnnouncements[index].requested=true }
+            else { carAnnouncements.append(CarVisualAnnouncement(text:match.spoken,requested:true)) }
             return
         }
         identificationPending=false;identificationTimeout?.cancel()
@@ -488,7 +521,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     func stop() {
         identificationTimeout?.cancel();identificationPending=false;identification="";identificationReply=nil
         cancelYearRequest();Task { await plateLookup.cancelPending() }
-        stopped=true;generation=UUID();player.stop();pixels=nil;detections=[];sceneTags=[];text=[];translated=[:];sign=nil;selectedCar=nil;carAnnouncements=[]
+        stopped=true;generation=UUID();airBoard.clear();airStringsVisible=false;player.stop();pixels=nil;detections=[];sceneTags=[];text=[];translated=[:];sign=nil;selectedCar=nil;carAnnouncements=[]
         signs.reset();processor.reset()
     }
 }

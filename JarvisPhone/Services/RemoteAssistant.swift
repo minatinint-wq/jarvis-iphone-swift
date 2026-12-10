@@ -755,12 +755,13 @@ import ActivityKit
         quietUntilCalled=false
         let value=PhoneIntentPhrases.normalized(text)
         if let mode=RealLifeMode.command(value) {
+            if mode == .cars,studioMode == "wallAR" { realLifeAction="identificar veiculo";_=openIdentificationWorkspace();return }
             if openRealLife(mode:mode),let action=Self.realLifeLocalAction(value) { realLifeAction=action }
             return
         }
         if let action=Self.realLifeLocalAction(value),studioMode == "wallAR" {
             if action.hasPrefix("soletrar ") { _=openRealLife(mode:.libras) }
-            if action.hasPrefix("identificar ") { _=openRealLife(mode:action == "identificar veiculo" ? .cars : .vision) }
+            if action.hasPrefix("identificar ") { _=openIdentificationWorkspace() }
             realLifeAction=action;return
         }
         if value.contains("gere uma imagem") { studioMode=nil;await Task.yield() }
@@ -777,6 +778,7 @@ import ActivityKit
         }
         if let mode=RealLifeMode.command(localWords) {
             add(true,value)
+            if mode == .cars,studioMode == "wallAR" { realLifeAction="identificar veiculo";_=openIdentificationWorkspace();return }
             if mode == .strings { studioInstrument=PhoneLocalKit.instrument(for:localWords) }
             if openRealLife(mode:mode) {
                 message="Vida Real · \(mode.title)."
@@ -794,7 +796,7 @@ import ActivityKit
             return
         }
         if let action=Self.realLifeLocalAction(localWords),action.hasPrefix("identificar ") || action == "o que estou vendo" || action == "consultar ano veiculo" {
-            if openRealLife(mode:action == "identificar veiculo" ? .cars : .vision) { realLifeAction=action }
+            if openIdentificationWorkspace() { realLifeAction=action }
             return
         }
         if studioMode == "wallAR",let action=Self.realLifeLocalAction(localWords) {
@@ -893,6 +895,8 @@ import ActivityKit
             "tirar foto":["tirar foto","tira uma foto","tirar uma foto","capture uma foto","capturar foto"],
             "iniciar video":["iniciar video","gravar video","comecar video","comece a gravar video"],
             "parar video":["parar video","parar gravacao","pare de gravar video","encerrar video"],
+            "limpar cordas":["limpar cordas","apagar cordas","remover cordas"],
+            "desfazer corda":["desfazer corda","desfazer ultima corda"],
             "desfazer desenho":["desfazer desenho","desfazer ultimo traco","desfazer o ultimo traco","desfaz o desenho"],
             "limpar desenho":["limpar desenho","limpa o desenho","apagar desenho","apagar todos os tracos"],
             "ler sinal":["ler sinal","leia esse sinal","ler esse sinal","o que essa pessoa sinalizou","o que ela sinalizou"],
@@ -916,6 +920,11 @@ import ActivityKit
         }
         studioInstrument=instrument
         return openRealLife(mode:target)
+    }
+
+    @discardableResult func openIdentificationWorkspace()->Bool {
+        if studioMode == "wallAR" { updateWake();return true }
+        return openRealLife()
     }
 
     @discardableResult func openRealLife(mode:RealLifeMode = .vision)->Bool {
@@ -956,10 +965,10 @@ import ActivityKit
     }
     /// Automatic car labels share the existing Jarvis voice and respect mute.
     /// Wait for an ongoing answer rather than dropping or interrupting it.
-    func speakCarVisualResult(_ text:String) async {
+    func speakCarVisualResult(_ text:String,requested:Bool=false) async {
         for _ in 0..<120 {
             guard !Task.isCancelled,studioMode == "wallAR",!quietUntilCalled,UIApplication.shared.applicationState == .active else { return }
-            if !busy,!isSpeaking,!recording,!wake.receivingCommand {
+            if !busy,!isSpeaking,!recording,(requested || !wake.receivingCommand) {
                 speakJarvis(text)
                 // Let the existing TTS task enter beginWait before the next
                 // queued car can request speech and cancel the first one.
