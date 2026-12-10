@@ -81,7 +81,8 @@ import UniformTypeIdentifiers
                     if let notice=engine.recognitionNotice {
                         Text(notice).font(.system(size:11,weight:.medium)).lineLimit(3).padding(8).background(.black.opacity(0.75),in:RoundedRectangle(cornerRadius:8))
                     } else if engine.detections.isEmpty && !engine.mode.capturesHands {
-                        Text(engine.spatialCapturePriority ? "LENDO O AMBIENTE":"ENQUADRE UM OBJETO").font(.system(size:9,weight:.medium,design:.monospaced)).tracking(1).foregroundStyle(.white.opacity(0.6))
+                        Text(engine.spatialCapturePriority ? "LENDO O AMBIENTE":"ENQUADRE UM OBJETO").font(.system(size:10,weight:.medium,design:.monospaced)).tracking(1).foregroundStyle(.white.opacity(0.9))
+                            .padding(.horizontal,8).padding(.vertical,6).background(.black.opacity(0.78),in:Capsule())
                     }
                     Spacer()
                     HStack { Spacer();Label(assistant.realLifeListening ? "ESCUTA ATIVA":"MIC INATIVO",systemImage:assistant.realLifeListening ? "mic.fill":"mic.slash")
