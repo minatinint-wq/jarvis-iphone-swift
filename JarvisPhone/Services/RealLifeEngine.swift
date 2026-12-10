@@ -22,6 +22,52 @@ struct RealLifeFrameResult {
 
 /// Single-flight inference. Never opens a camera and never transmits a frame.
 final class RealLifeFrameProcessor:@unchecked Sendable {
+    private struct Observation {
+        let label:String, confidence:Float, boundingBox:CGRect
+    }
+    private var plantModel:VNCoreMLModel?
+    private var plantLoadFailed=false
+    private var plantVotes=[UUID:PlantVisualVote]()
+    private var scenePlantVote=PlantVisualVote()
+    private var vegetationInScene=false
+    private var lastPlantInference = -Double.infinity
+    private var lastCarSamples=[UUID:Double]()
+    private var useDetailView=false
+    private var nextDetailProbe = -Double.infinity
+
+    private func objects(_ handler:VNImageRequestHandler,model:VNCoreMLModel,
+                         region:CGRect=CGRect(x:0,y:0,width:1,height:1)) throws -> [Observation] {
+        let req=VNCoreMLRequest(model:model)
+        req.imageCropAndScaleOption = .scaleFit
+        try handler.perform([req])
+        return (req.results as? [VNRecognizedObjectObservation] ?? []).compactMap { observation in
+            guard let top=observation.labels.first,top.confidence>=0.32 else { return nil }
+            let b=observation.boundingBox
+            let box=CGRect(x:region.minX+b.minX*region.width,y:region.minY+b.minY*region.height,
+                           width:b.width*region.width,height:b.height*region.height)
+            return Observation(label:RealLifeDetection.canonical(top.identifier),confidence:top.confidence,boundingBox:box)
+        }
+    }
+
+    private func rankPlant(_ image:CIImage,region:CGRect)->PlantVisualMatch? {
+        guard !isSuspended(),!plantLoadFailed else { return nil }
+        if plantModel==nil {
+            do {
+                guard let url=Bundle.main.url(forResource:"StreetFlora",withExtension:"mlmodelc") else { throw CocoaError(.fileNoSuchFile) }
+                let config=MLModelConfiguration();config.computeUnits = .all
+                plantModel=try VNCoreMLModel(for:MLModel(contentsOf:url,configuration:config))
+            } catch { plantLoadFailed=true;return nil }
+        }
+        guard let plantModel else { return nil }
+        let request=VNCoreMLRequest(model:plantModel)
+        request.imageCropAndScaleOption = .scaleFill
+        let rect=VNImageRectForNormalizedRect(region,Int(image.extent.width),Int(image.extent.height)).intersection(image.extent)
+        guard rect.width>=64,rect.height>=64,
+              (try? VNImageRequestHandler(ciImage:image.cropped(to:rect)).perform([request])) != nil else { return nil }
+        let ranked=(request.results as? [VNClassificationObservation] ?? []).prefix(5)
+        return PlantVisualMatch.candidate(ranked.map{($0.identifier,$0.confidence)})
+    }
+
     private let queue=DispatchQueue(label:"jarvis.real-life.inference",qos:.userInitiated)
     private let lock=NSLock()
     private var busy=false
@@ -43,7 +89,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
     private var previousTags:Set<String>=[]
     private var sceneTags:[RealLifeSceneTag]=[]
     private let context=CIContext(options:[.cacheIntermediates:false])
-    func submit(_ pixels:CVPixelBuffer,orientation:CGImagePropertyOrientation,transform:CGAffineTransform,time:Double,mode:RealLifeMode,readText:Bool=false,enrich:Bool=true,plateTarget:UUID? = nil,completion:@escaping(RealLifeFrameResult)->Void) {
+    func submit(_ pixels:CVPixelBuffer,orientation:CGImagePropertyOrientation,transform:CGAffineTransform,time:Double,mode:RealLifeMode,readText:Bool=false,enrich:Bool=true,plantRequested:Bool=false,plateTarget:UUID? = nil,completion:@escaping(RealLifeFrameResult)->Void) {
         lock.lock();guard !busy,!suspended else { lock.unlock();return };busy=true;lock.unlock()
         queue.async { [self] in
             defer { lock.lock();busy=false;lock.unlock() }
@@ -63,21 +109,33 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                         } catch { modelError="Detector local indisponível. Reinstale o pacote Vida Real." }
                     }
                     if let detector,mode == .vision || mode == .cars {
-                        let request=VNCoreMLRequest(model:detector);request.imageCropAndScaleOption = .scaleFit
-                        try VNImageRequestHandler(cvPixelBuffer:pixels,orientation:orientation).perform([request])
-                        let detections=(request.results as? [VNRecognizedObjectObservation] ?? []).compactMap { observation -> RealLifeDetection? in
-                            guard let label=observation.labels.first,label.confidence>=0.50 else { return nil }
-                            let box=Self.displayBox(observation.boundingBox,orientation:orientation,transform:transform)
+                        let image=CIImage(cvPixelBuffer:pixels).oriented(orientation)
+                        var observations=try objects(VNImageRequestHandler(cvPixelBuffer:pixels,orientation:orientation),model:detector)
+                        // Reinspect the middle at a larger scale when the overview misses a subject.
+                        if enrich,!isSuspended(),time>=nextDetailProbe || useDetailView {
+                            let region=CGRect(x:0.18,y:0.18,width:0.64,height:0.64)
+                            let rect=VNImageRectForNormalizedRect(region,Int(image.extent.width),Int(image.extent.height))
+                            let detail=(try? objects(VNImageRequestHandler(ciImage:image.cropped(to:rect)),model:detector,region:region)) ?? []
+                            var added=false
+                            for item in detail where !observations.contains(where:{
+                                $0.label==item.label && RealLifeTracks.iou($0.boundingBox,item.boundingBox)>0.30
+                            }) { observations.append(item);added=true }
+                            useDetailView=added
+                            nextDetailProbe=time+1.3
+                        }
+                        let detections=observations.compactMap { obs -> RealLifeDetection? in
+                            let box=Self.displayBox(obs.boundingBox,orientation:orientation,transform:transform)
                             guard !box.isNull,box.width>0.001,box.height>0.001 else { return nil }
-                            return RealLifeDetection(label:RealLifeDetection.canonical(label.identifier),box:box,confidence:label.confidence)
+                            return RealLifeDetection(label:obs.label,box:box,confidence:obs.confidence)
                         }
                         result.detections=tracks.update(detections,time:time)
                         if mode.identifiesObjects && enrich {
-                            let image=CIImage(cvPixelBuffer:pixels).oriented(orientation)
-                            // General AR enriches the same automatic boxes without a command.
+                            func observation(for row:RealLifeDetection)->Observation? {
+                                observations.first{$0.label==row.label && Self.displayBox($0.boundingBox,orientation:orientation,transform:transform)==row.box}
+                            }
                             for index in result.detections.indices.prefix(12) {
                                 let row=result.detections[index]
-                                guard !row.isVehicle,row.label != "person",let observation=(request.results as? [VNRecognizedObjectObservation])?.first(where:{Self.displayBox($0.boundingBox,orientation:orientation,transform:transform)==row.box}) else { continue }
+                                guard !row.isVehicle,row.label != "person",let observation=observation(for:row) else { continue }
                                 let r=observation.boundingBox
                                 let rect=CGRect(x:r.minX*image.extent.width,y:r.minY*image.extent.height,width:r.width*image.extent.width,height:r.height*image.extent.height).intersection(image.extent)
                                 guard rect.width>=32,rect.height>=32,let crop=context.createCGImage(image,from:rect) else { continue }
@@ -93,11 +151,8 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                                 }
                             }
                             let vehicles=result.detections.filter(\.isVehicle)
-                            for vehicle in vehicles.prefix(3) {
-                                // OCR uses a vehicle crop in Vision's original oriented coordinates.
-                                guard let observation=(request.results as? [VNRecognizedObjectObservation])?.first(where:{
-                                    Self.displayBox($0.boundingBox,orientation:orientation,transform:transform)==vehicle.box
-                                }),let index=result.detections.firstIndex(where:{$0.id==vehicle.id}) else { continue }
+                            for vehicle in vehicles.sorted(by:{(lastCarSamples[$0.id] ?? -.infinity)<(lastCarSamples[$1.id] ?? -.infinity)}).prefix(3) {
+                                guard let observation=observation(for:vehicle),let index=result.detections.firstIndex(where:{$0.id==vehicle.id}) else { continue }
                                 let r=observation.boundingBox
                                 let rect=CGRect(x:r.minX*image.extent.width,y:r.minY*image.extent.height,width:r.width*image.extent.width,height:r.height*image.extent.height).intersection(image.extent)
                                 guard rect.width>=48,rect.height>=32,let crop=context.createCGImage(image,from:rect) else { continue }
@@ -121,7 +176,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                                     var vote=carVotes[vehicle.id] ?? CarVisualConsensus()
                                     if vote.confirmed==nil,time-lastCarInference>=0.9,let classifier=carClassifier,
                                        let input=classifier.image(image,box:r) {
-                                        lastCarInference=time
+                                        lastCarInference=time;lastCarSamples[vehicle.id]=time
                                         let prediction=try? classifier.classify(input)
                                         vote.observe(prediction,time:time);carVotes[vehicle.id]=vote
                                     }
@@ -132,19 +187,45 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                             let live=Set(result.detections.map(\.id));votes=votes.filter{live.contains($0.key)}
                             carVotes=carVotes.filter{live.contains($0.key)}
                             deviceVotes=deviceVotes.filter{live.contains($0.key)}
-                            tracks.commit(result.detections)
-                            if mode == .vision,time-lastSceneRead>=2,time-lastCarInference>0.1,time-lastDeviceRead>0.1,!isSuspended() {
+                            lastCarSamples=lastCarSamples.filter{time-$0.value<6}
+                            if mode == .vision,time-lastSceneRead>=1.35,!isSuspended() {
                                 lastSceneRead=time
                                 let scene=VNClassifyImageRequest()
                                 if (try? VNImageRequestHandler(cvPixelBuffer:pixels,orientation:orientation).perform([scene])) != nil {
+                                    vegetationInScene=(scene.results ?? []).contains{PlantVisualMatch.vegetation($0.identifier,confidence:$0.confidence)}
                                     let tags=(scene.results ?? []).compactMap{RealLifeSceneTag.read($0.identifier,confidence:$0.confidence)}
                                     var unique:Set<String>=[]
                                     let current=tags.filter{unique.insert($0.name).inserted}.prefix(2)
                                     sceneTags=current.filter{previousTags.contains($0.name)}
                                     previousTags=Set(current.map(\.name))
-                                } else { sceneTags=[];previousTags=[] }
+                                } else { sceneTags=[];previousTags=[];vegetationInScene=false }
                             }
                             result.sceneTags=mode == .vision ? sceneTags:[]
+                            let plants=result.detections.indices.filter{result.detections[$0].isPlant}
+                            plantVotes=plantVotes.filter{time-$0.value.sampledAt<=4}
+                            if !plants.isEmpty { scenePlantVote=PlantVisualVote() }
+                            if time-lastPlantInference>=0.70,!isSuspended() {
+                                if let i=plants.min(by:{(plantVotes[result.detections[$0].id]?.sampledAt ?? -.infinity)<(plantVotes[result.detections[$1].id]?.sampledAt ?? -.infinity)}),
+                                   let obs=observation(for:result.detections[i]) {
+                                    let id=result.detections[i].id
+                                    var vote=plantVotes[id] ?? PlantVisualVote()
+                                    vote.observe(rankPlant(image,region:obs.boundingBox),time:time)
+                                    plantVotes[id]=vote;lastPlantInference=time
+                                } else if vegetationInScene || plantRequested {
+                                    // No tree class in COCO. Evaluate the actual view, without drawing a fictitious box.
+                                    let region=CGRect(x:0.08,y:0.08,width:0.84,height:0.84)
+                                    let match=rankPlant(image,region:region)
+                                    scenePlantVote.observe(vegetationInScene || (match?.score ?? 0)>=0.70 ? match:nil,time:time)
+                                    lastPlantInference=time
+                                } else { scenePlantVote=PlantVisualVote() }
+                            }
+                            for i in plants {
+                                result.detections[i].plant=plantVotes[result.detections[i].id]?.match
+                            }
+                            if plants.isEmpty,(vegetationInScene || plantRequested),time-scenePlantVote.sampledAt<1.5,let m=scenePlantVote.match {
+                                result.sceneTags.insert(RealLifeSceneTag(name:m.qualifiedName,confidence:m.score,biological:true,plant:m),at:0)
+                            }
+                            tracks.commit(result.detections)
                             if mode == .cars { result.message=vehicles.isEmpty ? "Nenhum veículo confirmado na imagem." : carClassifierError ? "Classificador de carros indisponível neste pacote." : "Identificação visual local · mantenha o carro inteiro no quadro por um instante." }
                         }
                     }
@@ -180,7 +261,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
         }
         return RealLifeColor.dominant(stride(from:0,to:data.count,by:4).map{SIMD3(data[$0],data[$0+1],data[$0+2])})?.name
     }
-    func reset() { queue.async { [self] in votes=[:];carVotes=[:];deviceVotes=[:];lastDeviceRead = -.infinity;lastPlateRead = -.infinity;lastSceneRead = -.infinity;sceneTags=[];previousTags=[];carClassifier=nil;carClassifierError=false;lastCarInference = -.infinity;tracks=RealLifeTracks();detector=nil;modelError=nil } }
+    func reset() { queue.async { [self] in plantVotes=[:];scenePlantVote=PlantVisualVote();lastPlantInference = -.infinity;vegetationInScene=false;lastCarSamples=[:];useDetailView=false;nextDetailProbe = -.infinity;votes=[:];carVotes=[:];deviceVotes=[:];lastDeviceRead = -.infinity;lastPlateRead = -.infinity;lastSceneRead = -.infinity;sceneTags=[];previousTags=[];carClassifier=nil;carClassifierError=false;lastCarInference = -.infinity;tracks=RealLifeTracks();detector=nil;modelError=nil } }
 }
 
 private final class RealLifeSignProcessor:@unchecked Sendable {
@@ -193,6 +274,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
 }
 
 @MainActor final class RealLifeEngine:ObservableObject {
+    let sky=SkyObservation()
     @Published private(set) var mode=RealLifeMode.vision
     @Published private(set) var detections:[RealLifeDetection]=[]
     @Published private(set) var sceneTags:[RealLifeSceneTag]=[]
@@ -284,23 +366,24 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     }
     func setPaused(_ value:Bool) {
         paused=value
-        if paused { player.silence();airBoard.resetGesture();airStringsVisible = !airBoard.strings.isEmpty;drawing.hand(nil,drawing:false);carAnnouncements=[] }
+        if paused { sky.suspend();player.silence();airBoard.resetGesture();airStringsVisible = !airBoard.strings.isEmpty;drawing.hand(nil,drawing:false);carAnnouncements=[] }
         status=paused ? "Análise pausada · câmera continua ao vivo." : "Análise retomada."
     }
     func frame(_ frame:ARFrame,view:ARSCNView) {
         guard !stopped else { return }
         pixels=frame.capturedImage
         let face=view.window?.windowScene?.interfaceOrientation ?? .portrait
+        if !paused { sky.update(frame:frame,orientation:face,size:view.bounds.size) }
         displayAspect=view.bounds.width/max(1,view.bounds.height)
         orientation=face == .landscapeLeft ? .down : face == .landscapeRight ? .up : face == .portraitUpsideDown ? .left : .right
         guard !paused,!spatialCapturePriority,frame.timestamp-lastFrameTime>=max(ProcessInfo.processInfo.thermalState == .serious ? 0.8 : 0,identificationPending || yearRequested ? 0.35:(airStringGestureActive ? 1.0:mode.frameInterval)) else { return }
         lastFrameTime=frame.timestamp
         let own=generation,selected=mode
         let transform=frame.displayTransform(for:face,viewportSize:view.bounds.size)
-        processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:.vision,readText:selected == .translate,enrich:(!selected.capturesHands && !airStringGestureActive) || identificationPending || yearRequested,plateTarget:yearRequested ? yearTarget:nil) { [weak self] result in
+        processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:.vision,readText:selected == .translate,enrich:(!selected.capturesHands && !airStringGestureActive) || identificationPending || yearRequested,plantRequested:identificationPending && identificationKind=="planta",plateTarget:yearRequested ? yearTarget:nil) { [weak self] result in
             Task { @MainActor in
                 guard let self,!self.stopped,self.generation==own,self.mode==selected,!self.paused,!self.spatialCapturePriority else { return }
-                self.receiveDetections(result.detections);self.sceneTags=result.sceneTags;self.text=result.text;self.status=result.message;self.latencyMS=result.milliseconds
+                self.sceneTags=result.sceneTags;self.receiveDetections(result.detections);self.text=result.text;self.status=result.message;self.latencyMS=result.milliseconds
                 self.lastDetectionArrival=ProcessInfo.processInfo.systemUptime
                 if self.identificationPending { self.finishIdentification() }
             }
@@ -384,12 +467,14 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         let value=PhoneVoiceControl.words(command)
         if ["limpar cordas","apagar cordas","remover cordas"].contains(value) { clearAirStrings();return "Cordas removidas." }
         if ["desfazer corda","desfazer ultima corda"].contains(value) { undoAirString();return "Última corda removida." }
+        if value == "abrir ceu" { sky.select(true);return "God Eye ativo. Aponte para o céu." }
+        if value == "fechar ceu" { sky.select(false);return "Céu desativado." }
         if value == "consultar ano veiculo" { requestVehicleYear();return nil }
         if let profile=RealLifeSignProfile.command(value) {
             setMode(.libras);setSignProfile(profile);return "Reconhecimento: "+profile.title+"."
         }
         if value.hasPrefix("identificar ") || value == "o que estou vendo" {
-            requestIdentification(kind:value.hasPrefix("identificar ") ? String(value.dropFirst(12)) : "cena");return nil
+            requestIdentification(kind:value.hasPrefix("identificar ") ? String(value.dropFirst("identificar ".count)) : "cena");return nil
         }
         if value.hasPrefix("soletrar ") { signingText=String(command.dropFirst(9).prefix(80));return nil }
         if value.contains("desfazer") { undoDrawing();return "Último traço desfeito." }
@@ -452,7 +537,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
 
         if paused { setPaused(false) }
         identificationTimeout?.cancel();identificationReply=nil
-        identificationKind=kind;identificationPending=true;identification="Identificando animais e objetos…"
+        identificationKind=kind;identificationPending=true;identification=kind=="planta" ? "Observando folhas, ramos e botões…":"Identificando animais e objetos…"
         if spatialCapturePriority { identification="Reconhecendo o quarto. A identificação volta quando a leitura terminar.";return }
         armIdentificationTimeout()
         if ProcessInfo.processInfo.systemUptime-lastDetectionArrival<1.2 { finishIdentification() }
@@ -463,11 +548,19 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
             do { try await Task.sleep(for:.seconds(4)) } catch { return }
             guard let self,self.identificationPending,!self.stopped,!self.spatialCapturePriority else { return }
             self.identificationPending=false
-            self.identification=self.mode == .cars ? "Ainda não confirmei o modelo do carro pela aparência. Aproxime e mantenha o veículo inteiro no quadro." : "A câmera ainda não confirmou uma identificação. Aponte e tente novamente."
+            self.identification=(self.identificationKind=="planta" || (self.identificationKind=="cena" && self.detections.contains(where: \.isPlant))) ? PlantVisualMatch.guidance : self.identificationKind=="veiculo" || self.mode == .cars ? "Ainda não confirmei o modelo do carro pela aparência. Aproxime e mantenha o veículo inteiro no quadro." : "A câmera ainda não confirmou uma identificação. Aponte e tente novamente."
             self.identificationReply=self.identification
         }
     }
     private func finishIdentification() {
+        let botanical=detections.compactMap(\.plant).first ?? sceneTags.compactMap(\.plant).first
+        if identificationKind=="planta" || (identificationKind=="cena" && (botanical != nil || detections.contains(where: \.isPlant))) {
+            guard let botanical else { return }
+            identificationPending=false;identificationTimeout?.cancel()
+            identification=botanical.qualifiedName+"."
+            identificationReply=identification
+            return
+        }
         if identificationKind == "veiculo" {
             guard let match=detections.first(where:{$0.isVehicle && $0.carMatch != nil})?.carMatch else {
                 identification="Identificando o modelo pela aparência…";return
@@ -521,7 +614,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     func stop() {
         identificationTimeout?.cancel();identificationPending=false;identification="";identificationReply=nil
         cancelYearRequest();Task { await plateLookup.cancelPending() }
-        stopped=true;generation=UUID();airBoard.clear();airStringsVisible=false;player.stop();pixels=nil;detections=[];sceneTags=[];text=[];translated=[:];sign=nil;selectedCar=nil;carAnnouncements=[]
+        sky.suspend();stopped=true;generation=UUID();airBoard.clear();airStringsVisible=false;player.stop();pixels=nil;detections=[];sceneTags=[];text=[];translated=[:];sign=nil;selectedCar=nil;carAnnouncements=[]
         signs.reset();processor.reset()
     }
 }

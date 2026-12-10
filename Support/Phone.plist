@@ -32,13 +32,13 @@
 		</dict>
 	</array>
 	<key>NSMotionUsageDescription</key>
-	<string>O Jarvis consulta os passos registrados hoje pelo iPhone.</string>
+	<string>O Jarvis consulta os passos e usa a orientação do iPhone para alinhar o céu.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>O Jarvis lê o próximo compromisso para avisar quando ele estiver perto.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>O Jarvis encontra o telefone do contato que você pedir para ligar ou enviar SMS.</string>
 	<key>CFBundleVersion</key>
-	<string>59</string>
+	<string>60</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSApplicationQueriesSchemes</key>
@@ -50,7 +50,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Usar a câmera no Vida Real para AR, gestos, Libras, desenho e leitura local de textos e veículos. Outras análises só enviam imagens quando você as solicita explicitamente.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Usar sua localização para consultar o tempo, abrir o Mapas e ajudar a selecionar mapas de realidade aumentada próximos.</string>
+	<string>O Jarvis usa sua localização para clima, mapas e céu. Para aeronaves, consulta a região aproximada na OpenSky.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Reconhecer “Oi Jarvis” e o pedido seguinte no próprio iPhone quando você ativa a escuta.</string>
 	<key>UIBackgroundModes</key>

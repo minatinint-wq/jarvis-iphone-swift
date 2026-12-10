@@ -51,7 +51,11 @@ struct RealLifeDetection:Identifiable {
     var device:RealLifeDeviceText?
     var registration:FipeVehicle?
     var type:String?
-    var visualName:String { carMatch?.name ?? device?.name ?? title }
+    var plant:PlantVisualMatch?
+    var repeatedDetection=false
+    var visibleEvidence:Bool { confidence>=0.5 || (repeatedDetection && confidence>=0.32) }
+    var isPlant:Bool { Self.canonical(label) == "potted plant" }
+    var visualName:String { plant?.qualifiedName ?? carMatch?.name ?? device?.name ?? title }
     static func canonical(_ label:String)->String {
         ["motorbike":"motorcycle","sofa":"couch","diningtable":"dining table","tvmonitor":"tv","aeroplane":"airplane","pottedplant":"potted plant"][label] ?? label
     }
@@ -63,7 +67,7 @@ struct RealLifeDetection:Identifiable {
     }
     static func spokenSummary(_ detections:[Self],kind:String="cena")->String {
         var names:[String]=[]
-        for row in detections.sorted(by:{$0.confidence>$1.confidence}) where row.confidence>=0.5 {
+        for row in detections.sorted(by:{$0.confidence>$1.confidence}) where row.visibleEvidence {
             if kind == "animal" && !row.isAnimal { continue }
             if kind == "veiculo" && !row.isVehicle { continue }
             if kind == "objeto" && (row.isAnimal || row.label == "person") { continue }
@@ -85,11 +89,11 @@ struct RealLifeTracks {
             var result=value
             if let match=previous.filter({$0.label==value.label && !used.contains($0.id)})
                 .max(by:{Self.iou($0.box,value.box)<Self.iou($1.box,value.box)}),Self.iou(match.box,value.box)>0.25 {
-                result.id=match.id;result.plate=match.plate;result.color=match.color;result.model=match.model;result.type=match.type;result.carMatch=match.carMatch;result.device=match.device;result.registration=match.registration
+                result.id=match.id;result.repeatedDetection=true;result.plate=match.plate;result.color=match.color;result.model=match.model;result.type=match.type;result.carMatch=match.carMatch;result.device=match.device;result.registration=match.registration
             }
             used.insert(result.id);seen[result.id]=time;return result
         }
-        last=output;seen=seen.filter{time-$0.value<1.5};return output
+        last=output+previous.filter{!used.contains($0.id)};seen=seen.filter{time-$0.value<1.5};return output.filter(\.visibleEvidence)
     }
     static func iou(_ a:CGRect,_ b:CGRect)->CGFloat {
         let intersection=a.intersection(b)
@@ -97,7 +101,67 @@ struct RealLifeTracks {
         let area=intersection.width*intersection.height
         return area/max(0.000001,a.width*a.height+b.width*b.height-area)
     }
-    mutating func commit(_ values:[RealLifeDetection]) { last=values }
+    mutating func commit(_ values:[RealLifeDetection]) {
+        let updated=Dictionary(uniqueKeysWithValues:values.map{($0.id,$0)})
+        last=last.map{updated[$0.id] ?? $0}
+    }
+}
+
+/// The ranking belongs to a closed species catalog. Show agreement as a hypothesis.
+struct PlantVisualMatch:Equatable {
+    let taxon:String
+    let score:Float
+    let genusOnly:Bool
+    static let commonNames=[
+        "Helianthus annuus":"Girassol", "Ficus carica":"Figueira", "Jacaranda mimosifolia":"Jacarandá-mimoso",
+        "Eucalyptus globulus":"Eucalipto-azul", "Tipuana tipu":"Tipuana", "Olea europaea":"Oliveira",
+        "Morus alba":"Amoreira-branca", "Morus nigra":"Amoreira-preta", "Pinus pinea":"Pinheiro-manso",
+        "Ricinus communis":"Mamona", "Nerium oleander":"Espirradeira", "Carica papaya":"Mamoeiro"
+    ]
+    var name:String { genusOnly ? taxon : Self.commonNames[taxon] ?? taxon }
+    var qualifiedName:String {
+        if genusOnly && taxon=="Helianthus" { return "Parece um girassol (Helianthus)" }
+        return genusOnly ? "Possível gênero \(name)" : "Possível \(Self.commonNames[taxon]?.lowercased() ?? taxon)"
+    }
+    static let guidance="Ainda não distingui a espécie. Mostre uma folha inteira com o ramo ou o botão. Para árvores, também ajuda enquadrar a casca ou o fruto."
+    static func candidate(_ ranked:[(String,Float)])->Self? {
+        guard let (label,score)=ranked.first,score.isFinite else { return nil }
+        let words=label.split(separator:" ")
+        guard words.count>=2 else { return nil }
+        let genus=String(words[0])
+        let taxon=words.prefix(words[1]=="×" ? 3:2).joined(separator:" ")
+        let second=ranked.dropFirst().first?.1 ?? 0
+        if score>=0.22 && score-second>=0.09 {
+            return Self(taxon:taxon,score:score,genusOnly:false)
+        }
+        let related=ranked.prefix(5).filter{$0.0.hasPrefix(genus+" ")}
+        let support=related.reduce(Float(0)){$0+$1.1}
+        let rival=ranked.prefix(5).first{!$0.0.hasPrefix(genus+" ")}?.1 ?? 0
+        guard related.count>=2,support>=0.14,support>=4*rival else { return nil }
+        return Self(taxon:genus,score:support,genusOnly:true)
+    }
+
+    static func vegetation(_ identifier:String,confidence:Float)->Bool {
+        guard confidence>=0.26 else { return false }
+        let key=identifier.lowercased().replacingOccurrences(of:"_",with:" ")
+        let tokens=Set(key.split(whereSeparator:{!$0.isLetter}).map(String.init))
+        return RealLifeSceneTag.plantNames[key] != nil || !tokens.isDisjoint(with:[
+            "plant","plants","flower","flowers","tree","trees","leaf","leaves","foliage",
+            "bark","branch","branches","shrub","forest","woodland","botany","bud","fern","herb","seedling"
+        ])
+    }
+}
+
+struct PlantVisualVote {
+    private var last:PlantVisualMatch?
+    private(set) var sampledAt = -Double.infinity
+    private(set) var match:PlantVisualMatch?
+    mutating func observe(_ value:PlantVisualMatch?,time:Double) {
+        guard time>sampledAt else { return }
+        match = value != nil && value?.taxon==last?.taxon && time-sampledAt<=4 ? value:nil
+        sampledAt=time
+        last=value
+    }
 }
 
 enum RealLifeColor {
@@ -171,6 +235,7 @@ struct RealLifeSceneTag:Identifiable,Equatable {
     let name:String
     let confidence:Float
     let biological:Bool
+    var plant:PlantVisualMatch?
     static let plantNames:[String:String]=[
         "rose":"Rosa","tulip":"Tulipa","sunflower":"Girassol","daisy":"Margarida",
         "orchid":"Orquídea","lily":"Lírio","lavender":"Lavanda","hibiscus":"Hibisco",

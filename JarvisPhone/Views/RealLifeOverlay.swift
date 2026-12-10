@@ -77,6 +77,7 @@ import UniformTypeIdentifiers
         GeometryReader { bounds in
             ZStack(alignment:.topLeading) {
                 RealLifeScannerHUD(detections:engine.recognitionNotice != nil ? []:engine.detections,headset:headset,showDetails:!showReply || hudReply.isEmpty)
+                SkyHUD(tracker:engine.sky)
                 VStack {
                     if let notice=engine.recognitionNotice {
                         Text(notice).font(.system(size:11,weight:.medium)).lineLimit(3).padding(8).background(.black.opacity(0.75),in:RoundedRectangle(cornerRadius:8))
@@ -119,12 +120,12 @@ import UniformTypeIdentifiers
                         }.padding(.trailing,12).padding(.bottom,headset || clean ? 40 : 155)
                     }
                 }
-                if !engine.sceneTags.isEmpty && engine.detections.isEmpty {
+                if !engine.paused && !engine.sceneTags.isEmpty && (engine.detections.isEmpty || engine.sceneTags.contains(where:{$0.plant != nil})) {
                     VStack(alignment:.leading,spacing:3) {
                         Label("NO ENQUADRAMENTO",systemImage:"viewfinder").font(.system(size:9,weight:.medium,design:.monospaced)).foregroundStyle(.white.opacity(0.55))
-                        ForEach(engine.sceneTags) { tag in
+                        ForEach(engine.sceneTags.filter{engine.detections.isEmpty || $0.plant != nil}.prefix(2)) { tag in
                             HStack(spacing:5) { Image(systemName:tag.biological ? "leaf":"cube");Text(tag.name);Text(String(Int(tag.confidence*100))+"%").foregroundStyle(.white.opacity(0.6)) }.font(.system(size:12,weight:.semibold)).foregroundStyle(.cyan)
-                            if tag.biological { Text("Grupo visual · espécie não confirmada").font(.system(size:9)).foregroundStyle(.white.opacity(0.6)) }
+                            if tag.biological { Text(tag.plant.map{$0.genusOnly ? "Espécie em aberto":$0.taxon} ?? "Grupo visual · espécie não confirmada").font(.system(size:9)).foregroundStyle(.white.opacity(0.6)) }
                         }
                     }.padding(8).background(.black.opacity(0.72),in:RoundedRectangle(cornerRadius:10)).padding(.top,60).padding(.leading,10)
                 }
@@ -289,7 +290,7 @@ enum RealLifeHUDLayout {
         var id:UUID { detection.id }
     }
     static func visible(_ rows:[RealLifeDetection])->[RealLifeDetection] {
-        rows.filter { $0.box.minX.isFinite && $0.box.minY.isFinite && $0.box.width.isFinite && $0.box.height.isFinite && $0.box.width>0.015 && $0.box.height>0.015 && $0.confidence>=0.5 }
+        rows.filter { $0.box.minX.isFinite && $0.box.minY.isFinite && $0.box.width.isFinite && $0.box.height.isFinite && $0.box.width>0.015 && $0.box.height>0.015 && $0.visibleEvidence }
             .sorted { a,b in a.confidence == b.confidence ? a.id.uuidString<b.id.uuidString:a.confidence>b.confidence }
     }
     static func entries(_ rows:[RealLifeDetection],size:CGSize,headset:Bool)->[Entry] {
@@ -319,9 +320,9 @@ enum RealLifeHUDLayout {
     private func tint(_ row:RealLifeDetection)->Color {
         row.isAnimal ? Color(red:0.5,green:0.96,blue:0.69):row.isVehicle ? Color(red:0.40,green:0.91,blue:1):Color(red:1,green:0.79,blue:0.39)
     }
-    private func primary(_ row:RealLifeDetection)->String { row.carMatch?.name ?? row.device?.name ?? row.title }
-    private func category(_ row:RealLifeDetection)->String { row.isVehicle ? "VEÍCULO":row.isAnimal ? "ANIMAL":"OBJETO" }
-    private func symbol(_ row:RealLifeDetection)->String { row.isVehicle ? "car.side":row.isAnimal ? "pawprint":"viewfinder" }
+    private func primary(_ row:RealLifeDetection)->String { row.plant?.name ?? row.visualName }
+    private func category(_ row:RealLifeDetection)->String { row.isPlant ? "PLANTA":row.label=="airplane" ? "AVIÃO · CÂMERA":row.isVehicle ? "VEÍCULO":row.isAnimal ? "ANIMAL":"OBJETO" }
+    private func symbol(_ row:RealLifeDetection)->String { row.isPlant ? "leaf":row.label=="airplane" ? "airplane":row.isVehicle ? "car.side":row.isAnimal ? "pawprint":"viewfinder" }
     var body:some View {
         GeometryReader { geometry in
             let size=geometry.size,entries=RealLifeHUDLayout.entries(detections,size:geometry.size,headset:headset)
@@ -366,7 +367,7 @@ enum RealLifeHUDLayout {
         }.frame(width:rect.width,height:rect.height).position(x:rect.midX,y:rect.midY)
     }
     private func information(_ row:RealLifeDetection)->some View {
-        let confidence=row.carMatch?.confidence ?? Double(row.confidence)
+        let confidence=row.plant.map{Double($0.score)} ?? row.carMatch?.confidence ?? Double(row.confidence)
         let score="Score \(Int(confidence*100))%"
         return VStack(alignment:.leading,spacing:3) {
             HStack(spacing:5) {
@@ -378,7 +379,8 @@ enum RealLifeHUDLayout {
                 Text(score)
             }.font(.system(size:10,weight:.medium,design:.monospaced)).foregroundStyle(.white.opacity(0.67))
             if let record=row.registration { Text(record.hudText).font(.system(size:10,weight:.medium)).foregroundStyle(tint(row)).lineLimit(1) }
-            else if row.isVehicle,row.carMatch == nil { Text("Modelo ainda não confirmado").font(.system(size:9)).foregroundStyle(.white.opacity(0.5)) }
+            else if row.isPlant { Text(row.plant.map{$0.genusOnly ? "Possível gênero · espécie em aberto":"Possível espécie · "+$0.taxon} ?? "Analisando folhas e botões").font(.system(size:9)).foregroundStyle(.white.opacity(0.72)) }
+            else if row.isVehicle,row.carMatch == nil { Text("Veículo detectado · modelo em análise").font(.system(size:9)).foregroundStyle(.white.opacity(0.5)) }
             else if row.device != nil { Text("Modelo lido em texto visível").font(.system(size:9)).foregroundStyle(.white.opacity(0.5)) }
             else if row.carMatch != nil { Text("Identificação por aparência").font(.system(size:9)).foregroundStyle(.white.opacity(0.5)) }
         }.padding(.horizontal,10).padding(.vertical,8)

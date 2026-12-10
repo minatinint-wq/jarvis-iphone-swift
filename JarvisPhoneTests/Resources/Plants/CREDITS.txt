@@ -1,0 +1,5 @@
+Real photographs used only in the test target. Reduced size, EXIF removed.
+bud1.jpg: Rifat R, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Common_Sunflower_Bud_(Top_View).jpg
+bud2.jpg: A S M Jobaer, CC BY-SA 4.0 (including this resized copy), https://commons.wikimedia.org/wiki/File:Unopened_sunflower_bud_(Helianthus_annuus)_in_close-up.jpg
+fig.jpg: Forest and Kim Starr, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Starr_000501-1304_Ficus_carica.jpg
+https://creativecommons.org/licenses/by/4.0/  https://creativecommons.org/licenses/by-sa/4.0/  https://creativecommons.org/licenses/by/3.0/

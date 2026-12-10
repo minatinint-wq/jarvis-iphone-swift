@@ -795,7 +795,7 @@ import ActivityKit
             if openRealLife(mode:.libras) { realLifeAction=action }
             return
         }
-        if let action=Self.realLifeLocalAction(localWords),action.hasPrefix("identificar ") || action == "o que estou vendo" || action == "consultar ano veiculo" {
+        if let action=Self.realLifeLocalAction(localWords),action.hasPrefix("identificar ") || action == "o que estou vendo" || action == "consultar ano veiculo" || action == "abrir ceu" {
             if openIdentificationWorkspace() { realLifeAction=action }
             return
         }
@@ -885,6 +885,9 @@ import ActivityKit
             return content.isEmpty ? nil : "soletrar "+String(content.prefix(80))
         }
         let actions:[String:[String]]=[
+            "abrir ceu":["god eye","god eye view","gods eye","modo ceu","abrir ceu","mostrar ceu","o que tem no ceu","mostrar avioes","que aviao e esse","mostrar planetas"],
+            "fechar ceu":["fechar ceu","ocultar ceu","desligar god eye"],
+            "identificar planta":["que planta e essa","qual e essa planta","que planta e essa aqui","qual planta e essa","identifica essa planta","identifique essa planta","que arvore e essa","que arvore e aquela","qual e essa arvore","qual arvore e essa","identifica essa arvore","que flor e essa","qual e a especie dessa planta","qual e a especie dessa arvore","de que arvore e essa folha"],
             "consultar ano veiculo":["qual ano","qual o ano","qual e o ano","de que ano e esse carro","qual ano desse carro","consulta o ano desse carro","qual e o ano desse veiculo"],
             "identificar cena":["identifica","identifique","identificar","identifica isso","identifique isso","o que e isso","oque e isso","que e isso","o que e aquilo","que objeto e esse"],
             "identificar objeto":["identifica esse objeto","identifique esse objeto","qual e esse objeto","qual esse objeto"],

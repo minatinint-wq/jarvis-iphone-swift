@@ -600,3 +600,10 @@ resources:
 - JarvisPhone/Resources/CarVisualConfusions.json
 - JarvisPhone/Resources/CarVisualCalibration.json
 - JarvisPhone/Resources/CarVisual-LICENSE.txt
+
+- JarvisPhone/Resources/StreetFlora.mlpackage
+- JarvisPhone/Resources/astronomy.browser.min.js
+- JarvisPhone/Resources/SkyEphemeris.js
+- JarvisPhone/Resources/SkyStars.json
+- JarvisPhone/Resources/SkyStars-LICENSE.txt
+- JarvisPhone/Resources/StreetFlora-LICENSE.txt

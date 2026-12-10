@@ -1,4 +1,5 @@
 import XCTest
+import CoreLocation
 import CoreML
 import Vision
 import CoreImage
@@ -122,6 +123,46 @@ final class CarVisualTests:XCTestCase {
         XCTAssertNil(first.vehicle)
         let count=await transport.calls;XCTAssertEqual(count,1)
     }
+    func testBotanyFromAutomaticFramesWithBudsAndLeaves() throws {
+        let folder=try XCTUnwrap(Bundle(for:Self.self).url(forResource:"Plants",withExtension:nil))
+        for (file,expected) in [("bud1","Helianthus"),("bud2","Helianthus"),("fig","Ficus")] {
+            let image=try XCTUnwrap(CIImage(contentsOf:folder.appendingPathComponent(file+".jpg")))
+            var pixels:CVPixelBuffer?
+            XCTAssertEqual(CVPixelBufferCreate(nil,Int(image.extent.width),Int(image.extent.height),kCVPixelFormatType_32BGRA,
+                [kCVPixelBufferCGImageCompatibilityKey:true,kCVPixelBufferCGBitmapContextCompatibilityKey:true] as CFDictionary,&pixels),kCVReturnSuccess)
+            let buffer=try XCTUnwrap(pixels);CIContext().render(image,to:buffer)
+            let processor=RealLifeFrameProcessor()
+            var frame=RealLifeFrameResult()
+            for t in [1.0,2.1,3.2,4.3] {
+                let done=expectation(description:file)
+                processor.submit(buffer,orientation:.up,transform:.identity,time:t,mode:.vision) { frame=$0;done.fulfill() }
+                wait(for:[done],timeout:25)
+            }
+            let observed=frame.detections.compactMap(\.plant)+frame.sceneTags.compactMap(\.plant)
+            XCTAssertTrue(observed.contains{$0.taxon.hasPrefix(expected)},"\(file): \(observed); tags=\(frame.sceneTags)")
+        }
+    }
+    func testWeakBoxesNeedTwoFramesAndSurviveOneMissWithoutGhostBoxes() {
+        var tracks=RealLifeTracks()
+        let car=RealLifeDetection(label:"car",box:CGRect(x:0.1,y:0.1,width:0.55,height:0.4),confidence:0.43)
+        XCTAssertTrue(tracks.update([car],time:1).isEmpty)
+        let id=tracks.update([car],time:1.35).first?.id
+        XCTAssertNotNil(id);XCTAssertTrue(tracks.update([],time:1.7).isEmpty)
+        XCTAssertEqual(tracks.update([car],time:2).first?.id,id)
+        XCTAssertTrue(tracks.update([car],time:4).isEmpty)
+    }
+    @MainActor func testPlantVoiceAndADSBAircraftDirectionAndExpiry() throws {
+        XCTAssertEqual(RemoteAssistant.realLifeLocalAction("Jarvis, que árvore é essa?"),"identificar planta")
+        XCTAssertEqual(RemoteAssistant.realLifeLocalAction("mostrar aviões"),"abrir ceu")
+        let json=#"{"time":1000,"states":[["abc123","TEST",null,999,1000,-46.50,-23.45,3000,false,0,0,0,null,3100]]}"#
+        let flight=try XCTUnwrap(SkyFlight.decode(Data(json.utf8),now:1001).first)
+        let loc=CLLocation(latitude:-23.50,longitude:-46.50)
+        let (d,_,age)=try XCTUnwrap(flight.bearing(from:loc,now:1001))
+        XCTAssertEqual(d.azimuth,0,accuracy:0.2);XCTAssertTrue((22...35).contains(d.altitude));XCTAssertEqual(age,2)
+        XCTAssertNil(flight.bearing(from:loc,now:1040))
+        XCTAssertTrue(try SkyFlight.decode(Data(json.utf8),now:1040).isEmpty)
+    }
+
     func testGeneralARClassifiesCarsFromAutomaticCameraFramesWithoutACommand()throws {
         let folder=try XCTUnwrap(Bundle(for:Self.self).url(forResource:"CarVision",withExtension:nil))
         let image=try XCTUnwrap(CIImage(contentsOf:folder.appendingPathComponent("civic_test.jpg")))

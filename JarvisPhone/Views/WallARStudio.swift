@@ -755,6 +755,7 @@ enum WallMeasureMode { case none, outline, opening }
 
     func setForeground(_ active: Bool) {
         if active && started { remote.start() } else if !active { remote.stop() }
+        if !active { realLife.sky.suspend() }
         foreground = active
         if active && started && !recoveryBusy {
             if realLife.mode == .vision,environmentRequested,!roomWall.aligned,!roomRecovery.exhausted { beginForestRegistration() }
@@ -1034,10 +1035,11 @@ enum WallMeasureMode { case none, outline, opening }
     }
     func session(_ session: ARSession, didUpdate frame: ARFrame) { receive(frame) }
     private func receive(_ frame: ARFrame) {
-        guard foreground, !stopped,!recoveryBusy,!fatal,frameInput.accept(frame.timestamp) else { return }
+        guard foreground, !stopped,!fatal,frameInput.accept(frame.timestamp) else { return }
         updateRecognitionPriority()
-        if case .limited(.relocalizing)=frame.camera.trackingState { realLife.setSpatialCapturePriority(true) }
+        // A street scene can never match the saved bedroom. Its live 2D pixels remain valid.
         realLife.frame(frame,view:view)
+        guard !recoveryBusy else { return }
         // Reading existing anchor poses is distinct from scanning surfaces or
         // rebuilding meshes. This also recovers callbacks hidden by a renderer.
         receiveTrackedAnchors(frame.anchors)
