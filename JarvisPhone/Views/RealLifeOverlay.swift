@@ -76,7 +76,7 @@ import UniformTypeIdentifiers
     private var content:some View {
         GeometryReader { bounds in
             ZStack(alignment:.topLeading) {
-                RealLifeScannerHUD(detections:engine.paused ? []:engine.detections,headset:headset,showDetails:!showReply || hudReply.isEmpty)
+                RealLifeScannerHUD(detections:engine.recognitionNotice != nil ? []:engine.detections,headset:headset,showDetails:!showReply || hudReply.isEmpty)
                 VStack {
                     if let notice=engine.recognitionNotice {
                         Text(notice).font(.system(size:11,weight:.medium)).lineLimit(3).padding(8).background(.black.opacity(0.75),in:RoundedRectangle(cornerRadius:8))
@@ -118,7 +118,7 @@ import UniformTypeIdentifiers
                         }.padding(.trailing,12).padding(.bottom,headset || clean ? 40 : 155)
                     }
                 }
-                if !engine.sceneTags.isEmpty {
+                if !engine.sceneTags.isEmpty && engine.detections.isEmpty {
                     VStack(alignment:.leading,spacing:3) {
                         Label("NO ENQUADRAMENTO",systemImage:"viewfinder").font(.system(size:9,weight:.medium,design:.monospaced)).foregroundStyle(.white.opacity(0.55))
                         ForEach(engine.sceneTags) { tag in
@@ -280,22 +280,34 @@ private struct RealLifeShare:UIViewControllerRepresentable {
 }
 
 
-/// All coordinates are camera-view coordinates, never claimed eye tracking.
+/// Several live tracks own independent labels. No center aim or gaze selection.
 enum RealLifeHUDLayout {
-    static func focus(_ rows:[RealLifeDetection])->RealLifeDetection? {
-        let candidates=rows.filter { $0.box.width>0.015 && $0.box.height>0.015 && $0.confidence>=0.5 }
-        let underAim=candidates.filter{$0.box.contains(CGPoint(x:0.5,y:0.5))}
-        let pool=underAim.isEmpty ? candidates:underAim
-        return pool.filter { underAim.count>0 || hypot($0.box.midX-0.5,$0.box.midY-0.5)<0.3 }
-            .min { a,b in
-                let da=hypot(a.box.midX-0.5,a.box.midY-0.5)+(a.label == "person" ? 0.12:0)
-                let db=hypot(b.box.midX-0.5,b.box.midY-0.5)+(b.label == "person" ? 0.12:0)
-                return da<db
-            }
+    struct Entry:Identifiable {
+        let detection:RealLifeDetection
+        let rect:CGRect
+        var id:UUID { detection.id }
     }
-    static func infoRect(size:CGSize,headset:Bool)->CGRect {
-        let width=min(headset ? CGFloat(230):270,max(1,size.width-28))
-        return CGRect(x:14,y:max(58,size.height-(headset ? 126:200)),width:width,height:108)
+    static func visible(_ rows:[RealLifeDetection])->[RealLifeDetection] {
+        rows.filter { $0.box.minX.isFinite && $0.box.minY.isFinite && $0.box.width.isFinite && $0.box.height.isFinite && $0.box.width>0.015 && $0.box.height>0.015 && $0.confidence>=0.5 }
+            .sorted { a,b in a.confidence == b.confidence ? a.id.uuidString<b.id.uuidString:a.confidence>b.confidence }
+    }
+    static func entries(_ rows:[RealLifeDetection],size:CGSize,headset:Bool)->[Entry] {
+        let chosen=Array(visible(rows).prefix(headset ? 4:6)).sorted { a,b in a.box.midX == b.box.midX ? a.id.uuidString<b.id.uuidString:a.box.midX<b.box.midX }
+        guard !chosen.isEmpty else { return [] }
+        let width=min(headset ? CGFloat(160):170,max(1,(size.width-44)/2)),height:CGFloat=80
+        let top:CGFloat=headset ? 44:60,bottom=max(top,size.height-height-(headset ? 30:94))
+        let split=(chosen.count+1)/2
+        var result:[Entry]=[]
+        for column in 0...1 {
+            let group=Array((column==0 ? chosen.prefix(split):chosen.suffix(chosen.count-split))).sorted { a,b in a.box.midY == b.box.midY ? a.id.uuidString<b.id.uuidString:a.box.midY<b.box.midY }
+            for (index,row) in group.enumerated() {
+                let right=chosen.count==1 ? row.box.midX>=0.5:column==1
+                let x=right ? size.width-14-width:14
+                let y=group.count==1 ? (row.box.midY<0.5 ? top:bottom):top+(bottom-top)*CGFloat(index)/CGFloat(group.count-1)
+                result.append(Entry(detection:row,rect:CGRect(x:x,y:y,width:width,height:height)))
+            }
+        }
+        return result
     }
 }
 
@@ -303,7 +315,6 @@ enum RealLifeHUDLayout {
     let detections:[RealLifeDetection]
     var headset:Bool
     var showDetails=true
-    private var target:RealLifeDetection? { RealLifeHUDLayout.focus(detections) }
     private func tint(_ row:RealLifeDetection)->Color {
         row.isAnimal ? Color(red:0.5,green:0.96,blue:0.69):row.isVehicle ? Color(red:0.40,green:0.91,blue:1):Color(red:1,green:0.79,blue:0.39)
     }
@@ -312,34 +323,27 @@ enum RealLifeHUDLayout {
     private func symbol(_ row:RealLifeDetection)->String { row.isVehicle ? "car.side":row.isAnimal ? "pawprint":"viewfinder" }
     var body:some View {
         GeometryReader { geometry in
-            let size=geometry.size,focus=target,card=RealLifeHUDLayout.infoRect(size:size,headset:headset)
+            let size=geometry.size,entries=RealLifeHUDLayout.entries(detections,size:geometry.size,headset:headset)
+            let detailed=Set(entries.map(\.id))
             ZStack(alignment:.topLeading) {
-                ForEach(Array(detections.sorted { a,b in
-                    if a.id==focus?.id { return b.id != focus?.id }
-                    if b.id==focus?.id { return false }
-                    return a.box.width*a.box.height>b.box.width*b.box.height
-                }.prefix(headset ? 4:5))) { row in
-                    marker(row,size:size,focused:row.id==focus?.id)
+                ForEach(Array(RealLifeHUDLayout.visible(detections).prefix(16))) { row in
+                    marker(row,size:size,focused:detailed.contains(row.id))
                 }
                 Canvas { context,_ in
-                    let center=CGPoint(x:size.width/2,y:size.height/2)
-                    var cross=Path()
-                    cross.move(to:CGPoint(x:center.x-8,y:center.y));cross.addLine(to:CGPoint(x:center.x-3,y:center.y))
-                    cross.move(to:CGPoint(x:center.x+3,y:center.y));cross.addLine(to:CGPoint(x:center.x+8,y:center.y))
-                    cross.move(to:CGPoint(x:center.x,y:center.y-8));cross.addLine(to:CGPoint(x:center.x,y:center.y-3))
-                    cross.move(to:CGPoint(x:center.x,y:center.y+3));cross.addLine(to:CGPoint(x:center.x,y:center.y+8))
-                    context.stroke(cross,with:.color(focus.map{tint($0)} ?? .white.opacity(0.45)),lineWidth:0.8)
-                    if let focus,showDetails {
-                        let from=CGPoint(x:focus.box.midX*size.width,y:focus.box.midY*size.height)
-                        let to=CGPoint(x:card.maxX-18,y:card.minY),elbow=CGPoint(x:to.x,y:max(from.y+12,to.y-16))
+                    if showDetails { for entry in entries {
+                        let row=entry.detection,card=entry.rect
+                        let from=CGPoint(x:row.box.midX*size.width,y:row.box.midY*size.height)
+                        let to=CGPoint(x:card.midX<size.width/2 ? card.maxX:card.minX,y:card.midY)
+                        let elbow=CGPoint(x:to.x+(card.midX<size.width/2 ? 12:-12),y:from.y)
                         var leader=Path();leader.move(to:from);leader.addLine(to:elbow);leader.addLine(to:to)
-                        context.stroke(leader,with:.color(tint(focus).opacity(0.55)),style:StrokeStyle(lineWidth:0.8,lineCap:.round,lineJoin:.round))
-                        context.fill(Path(ellipseIn:CGRect(x:from.x-2,y:from.y-2,width:4,height:4)),with:.color(tint(focus)))
-                    }
+                        context.stroke(leader,with:.color(tint(row).opacity(0.55)),style:StrokeStyle(lineWidth:0.8,lineCap:.round,lineJoin:.round))
+                        context.fill(Path(ellipseIn:CGRect(x:from.x-2,y:from.y-2,width:4,height:4)),with:.color(tint(row)))
+                    } }
                 }.allowsHitTesting(false)
-                if let focus,showDetails {
-                    information(focus).frame(width:card.width,height:card.height,alignment:.topLeading)
-                        .position(x:card.midX,y:card.midY)
+                if showDetails { ForEach(entries) { entry in
+                    information(entry.detection).frame(width:entry.rect.width,height:entry.rect.height,alignment:.topLeading)
+                        .position(x:entry.rect.midX,y:entry.rect.midY)
+                }
                 }
             }
         }.allowsHitTesting(false).accessibilityElement(children:.combine)
@@ -363,12 +367,11 @@ enum RealLifeHUDLayout {
     private func information(_ row:RealLifeDetection)->some View {
         let confidence=row.carMatch?.confidence ?? Double(row.confidence)
         let score="Score \(Int(confidence*100))%"
-        return VStack(alignment:.leading,spacing:5) {
+        return VStack(alignment:.leading,spacing:3) {
             HStack(spacing:5) {
-                Image(systemName:symbol(row));Text(category(row)).tracking(1.3);Spacer()
-                Text("VISUAL").foregroundStyle(.white.opacity(0.45))
+                Image(systemName:symbol(row));Text(category(row)).tracking(0.8);Spacer()
             }.font(.system(size:8,weight:.semibold,design:.monospaced)).foregroundStyle(tint(row))
-            Text(primary(row)).font(.system(size:headset ? 15:17,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.72).foregroundStyle(.white)
+            Text(primary(row)).font(.system(size:headset ? 13:14,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.85).foregroundStyle(.white)
             HStack(spacing:7) {
                 if let color=row.color { Text(color.capitalized) }
                 Text(score)
@@ -377,7 +380,7 @@ enum RealLifeHUDLayout {
             else if row.isVehicle,row.carMatch == nil { Text("Modelo ainda não confirmado").font(.system(size:9)).foregroundStyle(.white.opacity(0.5)) }
             else if row.device != nil { Text("Modelo lido em texto visível").font(.system(size:9)).foregroundStyle(.white.opacity(0.5)) }
             else if row.carMatch != nil { Text("Identificação por aparência").font(.system(size:9)).foregroundStyle(.white.opacity(0.5)) }
-        }.padding(.horizontal,12).padding(.vertical,10)
+        }.padding(.horizontal,10).padding(.vertical,8)
             .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
             .background(Color(red:0.02,green:0.045,blue:0.055).opacity(0.88),in:RoundedRectangle(cornerRadius:9))
             .overlay(alignment:.leading) { RoundedRectangle(cornerRadius:1).fill(tint(row)).frame(width:2).padding(.vertical,12) }

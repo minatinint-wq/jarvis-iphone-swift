@@ -62,14 +62,22 @@ final class RealLifeCoreTests:XCTestCase {
         XCTAssertFalse(RealLifeMode.cars.capturesHands);XCTAssertFalse(RealLifeMode.translate.capturesHands)
         XCTAssertGreaterThanOrEqual(RealLifeMode.libras.frameInterval,1,"Background classification must leave time for the hands")
     }
-    func testTargetSelectionAndInformationBoxStayInsidePhoneAndVREyes() {
+    func testMultipleAutomaticObjectCardsStaySeparateInsideBothVREyes() {
         let central=RealLifeDetection(label:"bottle",box:CGRect(x:0.4,y:0.3,width:0.2,height:0.4),confidence:0.9)
         let side=RealLifeDetection(label:"chair",box:CGRect(x:0.05,y:0.1,width:0.2,height:0.3),confidence:0.99)
-        XCTAssertEqual(RealLifeHUDLayout.focus([side,central])?.id,central.id)
-        XCTAssertNil(RealLifeHUDLayout.focus([]))
-        XCTAssertNil(RealLifeHUDLayout.focus([side]),"Distant objects must not claim to be under the aim")
+        XCTAssertTrue(RealLifeHUDLayout.entries([],size:CGSize(width:400,height:400),headset:true).isEmpty)
+        let rows=[side,central]+(0..<4).map { index in RealLifeDetection(label:"laptop",box:CGRect(x:0.1+Double(index)*0.2,y:0.65,width:0.12,height:0.2),confidence:0.85) }
         for (size,headset) in [(CGSize(width:390,height:844),false),(CGSize(width:400,height:400),true)] {
-            XCTAssertTrue(CGRect(origin:.zero,size:size).contains(RealLifeHUDLayout.infoRect(size:size,headset:headset)))
+            let cards=RealLifeHUDLayout.entries(rows,size:size,headset:headset)
+            XCTAssertEqual(cards.count,headset ? 4:6)
+            XCTAssertTrue(cards.contains{$0.id==side.id},"Objects away from the center must receive automatic information too")
+            for (index,card) in cards.enumerated() {
+                XCTAssertTrue(CGRect(origin:.zero,size:size).contains(card.rect))
+                for other in cards.dropFirst(index+1) { XCTAssertFalse(card.rect.intersects(other.rect),"Independent information cards must not cover each other") }
+            }
+            let reversed=RealLifeHUDLayout.entries(Array(rows.reversed()),size:size,headset:headset)
+            XCTAssertEqual(cards.map(\.id),reversed.map(\.id),"Detector result ordering must not reshuffle the card assignments")
+            XCTAssertEqual(cards.map(\.rect),reversed.map(\.rect))
         }
     }
 

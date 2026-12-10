@@ -207,8 +207,10 @@ em centímetros do quarto real.
 
 Base instalada: 122839c4e9824a52c080288393334543f522f05c (58), 111 testes.
 A pesquisa de APIs está em APIS_VIDA_REAL_20261210.md; não integra chamadas novas.
-Contrato visual: HUD_VIDA_REAL_59.md, 390x844 e 820x400. HUD mira pela câmera,
-sem alegar eye tracking, com leader line e box de atributos realmente disponíveis.
+Contrato visual: HUD_VIDA_REAL_59.md, 390x844 e 820x400. Vários objetos rastreados
+automaticamente, cada um com linha e box de atributos disponíveis. Sem mira fixa
+central, eye tracking ou clique para iniciar. Até quatro boxes por olho no VR,
+seis no celular; marcas compactas para os outros alvos, sem pedir troca de modo.
 Carrossel de modos removido da entrada. Ajustes ficam recolhidos. Comandos de
 ferramenta ainda definem o foco de mão; perguntas de identificação não trocam esse
 foco nem reiniciam a sessão/mapa. Voz define o instrumento no engine compartilhado.

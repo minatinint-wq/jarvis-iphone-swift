@@ -34,7 +34,13 @@ final class CarVisualTests:XCTestCase {
                 var row=RealLifeDetection(label:"car",box:CGRect(x:0.1,y:0.25,width:0.8,height:0.52),confidence:0.94)
                 row.color="cinza"
                 if state == "confirmed" { row.carMatch=CarVisualMatch(key:"civic",brand:"Honda",model:"Civic",confidence:0.93,years:nil) }
-                engine.setSpatialCapturePriority(false);engine.setPaused(false);engine.receiveDetections(["empty","loading"].contains(state) ? []:[row])
+                var rows=[row]
+                if state == "confirmed" {
+                    rows[0].box=CGRect(x:0.32,y:0.32,width:0.4,height:0.4)
+                    rows.append(RealLifeDetection(label:"bottle",box:CGRect(x:0.04,y:0.15,width:0.14,height:0.23),confidence:0.92))
+                    rows.append(RealLifeDetection(label:"laptop",box:CGRect(x:0.76,y:0.57,width:0.20,height:0.25),confidence:0.91))
+                }
+                engine.setSpatialCapturePriority(false);engine.setPaused(false);engine.receiveDetections(["empty","loading"].contains(state) ? []:rows)
                 if state == "paused" { engine.setPaused(true) }
                 if state == "error" { engine.showStatus("Detector local indisponível. Reinstale o pacote Vida Real.") }
                 engine.setSpatialCapturePriority(state == "loading")
@@ -61,6 +67,8 @@ final class CarVisualTests:XCTestCase {
                         try VNImageRequestHandler(cgImage:crop).perform([ocr])
                         let words=(ocr.results ?? []).compactMap{$0.topCandidates(1).first?.string}.joined(separator:" ")
                         XCTAssertTrue(words.lowercased().contains("honda civic"),words)
+                        XCTAssertTrue(words.lowercased().contains("garrafa"),"The peripheral object must also appear in each eye: "+words)
+                        XCTAssertTrue(words.lowercased().contains("notebook"),"Multiple tracks need independent cards: "+words)
                         XCTAssertFalse(words.lowercased().contains("modo carros"),"No tool carousel should cover the camera")
                     }
                 }

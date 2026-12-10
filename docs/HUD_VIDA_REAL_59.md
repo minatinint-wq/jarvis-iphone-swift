@@ -4,8 +4,11 @@ Superfície: câmera AR/VR de uso contínuo, sem obrigar tirar o visor para ferr
 Direção: scanner urbano de ficção científica, com vidro escuro discreto, ciano
 suave, âmbar para hipóteses e verde para biologia. Sem flashes, pulsação ou fundo
 animado. Tipografia curta em dois níveis; quatro alvos secundários no máximo.
-Detalhe principal: cantos interrompidos no alvo central, linha de chamada e uma
-etiqueta pequena. O centro e a maior parte da câmera ficam livres.
+Detalhe principal: cantos interrompidos nos próprios objetos, cada um com linha
+de chamada e etiqueta própria. Detecção automática de vários alvos; sem mira
+central, seleção pelo centro ou clique para analisar. Até quatro caixas de
+informação por olho no VR e seis no celular, sem se sobrepor; demais alvos mantêm
+marcações compactas. As caixas ficam nas laterais e são iguais nos dois olhos.
 
 Viewports de conferência: 390x844 (celular), 820x400 (VR, dois olhos iguais).
 Empty/loading: só moldura/estado real da escuta; não inventar objetos.

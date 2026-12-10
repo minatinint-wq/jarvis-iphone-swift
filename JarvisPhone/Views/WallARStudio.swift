@@ -1339,7 +1339,7 @@ struct WallCameraView: UIViewRepresentable {
     private var cameraLayers: some View {
         ZStack {
             WallCameraView(controller:controller,headset:controller.headset).frame(maxWidth:.infinity,maxHeight:.infinity).ignoresSafeArea(edges:controller.headset || immersive ? .all : .bottom).allowsHitTesting(webModule == nil && !controller.recoveryBusy)
-            if !controller.headset && !immersive && !panelVisible && (!controller.selected || controller.measureMode != .none) {
+            if !controller.headset && !immersive && !panelVisible && controller.measureMode != .none {
                 Image(systemName:"plus").font(.title.weight(.ultraLight)).foregroundStyle(.white)
                     .shadow(color:.black,radius:2).allowsHitTesting(false)
             }
