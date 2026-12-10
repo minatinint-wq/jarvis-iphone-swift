@@ -17,3 +17,43 @@ function skyAt(milliseconds, latitude, longitude, elevation, stars) {
     }
     return result;
 }
+
+let orbitRecord;
+function loadISS(record, now) {
+    const epoch = Date.parse(String(record.EPOCH).replace(/Z?$/, "Z"));
+    if (Number(record.NORAD_CAT_ID) !== 25544 || !Number.isFinite(epoch) ||
+        Math.abs(now - epoch) > 3 * 86400000 || !(record.MEAN_MOTION > 0)) return false;
+    orbitRecord = satellite.json2satrec(record);
+    return orbitRecord.error === 0;
+}
+
+function issAt(time, lat, lon, meters) {
+    if (!orbitRecord) return null;
+    const date = new Date(time);
+    const state = satellite.propagate(orbitRecord, date);
+    if (!state || !state.position) return null;
+    const radians = Math.PI / 180;
+    const observer = {latitude: lat * radians, longitude: lon * radians, height: meters / 1000};
+    const position = satellite.eciToEcf(state.position, satellite.gstime(date));
+    const look = satellite.ecfToLookAngles(observer, position);
+    return [look.azimuth / radians, look.elevation / radians, look.rangeSat];
+}
+
+// First geometric horizon crossing, refined to a second. Daylight and cloud
+// cover affect naked-eye visibility even when the station is above the horizon.
+function nextISSPass(time, lat, lon, meters) {
+    const step = 60000;
+    for (let t = time + step; t <= time + 36 * 3600000; t += step) {
+        const at = issAt(t,lat,lon,meters);
+        if (!at) return null;
+        if (at[1] <= 0) continue;
+        let low = t-step, high = t;
+        while (high-low > 1000) {
+            const mid = (low+high)/2;
+            if (issAt(mid,lat,lon,meters)[1] > 0) high=mid;
+            else low=mid;
+        }
+        return high;
+    }
+    return null;
+}

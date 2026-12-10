@@ -50,7 +50,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Usar a câmera no Vida Real para AR, gestos, Libras, desenho e leitura local de textos e veículos. Outras análises só enviam imagens quando você as solicita explicitamente.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>O Jarvis usa sua localização para clima, mapas e céu. Para localizar aviões, envia a região aproximada à adsb.lol.</string>
+	<string>O Jarvis usa sua localização para clima, mapas e céu. Para localizar aviões, envia a região aproximada à adsb.lol. Ao pedir uma rota, o Mapas da Apple recebe a partida e o destino.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Reconhecer “Oi Jarvis” e o pedido seguinte no próprio iPhone quando você ativa a escuta.</string>
 	<key>UIBackgroundModes</key>

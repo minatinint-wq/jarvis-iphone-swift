@@ -78,6 +78,7 @@ import UniformTypeIdentifiers
             ZStack(alignment:.topLeading) {
                 RealLifeScannerHUD(detections:engine.recognitionNotice != nil ? []:engine.detections,headset:headset,showDetails:!showReply || hudReply.isEmpty)
                 SkyHUD(tracker:engine.sky)
+                WalkingRouteHUD(route:engine.sky.route)
                 VStack {
                     if let notice=engine.recognitionNotice {
                         Text(notice).font(.system(size:11,weight:.medium)).lineLimit(3).padding(8).background(.black.opacity(0.75),in:RoundedRectangle(cornerRadius:8))

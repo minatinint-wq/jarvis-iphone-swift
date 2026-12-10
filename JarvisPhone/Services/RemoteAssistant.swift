@@ -795,7 +795,7 @@ import ActivityKit
             if openRealLife(mode:.libras) { realLifeAction=action }
             return
         }
-        if let action=Self.realLifeLocalAction(localWords),action.hasPrefix("identificar ") || action == "o que estou vendo" || action == "consultar ano veiculo" || action == "abrir ceu" {
+        if let action=Self.realLifeLocalAction(localWords),action.hasPrefix("identificar ") || action.hasPrefix("rota para ") || action == "o que estou vendo" || action == "consultar ano veiculo" || action == "abrir ceu" || action == "mostrar iss" {
             if openIdentificationWorkspace() { realLifeAction=action }
             return
         }
@@ -880,11 +880,17 @@ import ActivityKit
     static func realLifeLocalAction(_ text:String)->String? {
         let words=PhoneVoiceControl.wakeBody(text) ?? PhoneVoiceControl.words(text)
         if RealLifeSignProfile.command(words) != nil { return words }
+        for prefix in ["ir para ","ir pra ","rota para ","rota pra ","me leve para ","me leva para ","me leva pra ","como chego em "] where words.hasPrefix(prefix) {
+            let destination=String(words.dropFirst(prefix.count)).trimmingCharacters(in:.whitespacesAndNewlines)
+            return destination.isEmpty ? nil : "rota para "+String(destination.prefix(180))
+        }
         for prefix in ["soletrar ","soletre ","soletra "] where words.hasPrefix(prefix) {
             let content=String(words.dropFirst(prefix.count)).trimmingCharacters(in:.whitespacesAndNewlines)
             return content.isEmpty ? nil : "soletrar "+String(content.prefix(80))
         }
         let actions:[String:[String]]=[
+            "mostrar iss":["mostrar iss","onde esta a iss","cade a iss","ver a iss","mostrar estacao espacial","onde esta a estacao espacial","proxima passagem da iss","mostrar a iss"],
+            "cancelar rota":["cancelar rota","cancela a rota","cancelar a rota","parar navegacao","encerrar rota","fechar rota"],
             "abrir ceu":["god eye","god eye view","gods eye","modo ceu","abrir ceu","mostrar ceu","o que tem no ceu","mostrar avioes","que aviao e esse","tem aviao por perto","quais avioes estao perto","que aviao esta passando","mostrar planetas","mostrar estrelas"],
             "fechar ceu":["fechar ceu","ocultar ceu","desligar god eye"],
             "identificar planta":["que planta e essa","qual e essa planta","que planta e essa aqui","qual planta e essa","identifica essa planta","identifique essa planta","que arvore e essa","que arvore e aquela","qual e essa arvore","qual arvore e essa","identifica essa arvore","que flor e essa","qual e a especie dessa planta","qual e a especie dessa arvore","de que arvore e essa folha"],

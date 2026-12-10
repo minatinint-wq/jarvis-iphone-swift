@@ -55,7 +55,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
         if plantModel==nil {
             do {
                 guard let url=Bundle.main.url(forResource:"StreetFlora",withExtension:"mlmodelc") else { throw CocoaError(.fileNoSuchFile) }
-                let config=MLModelConfiguration();config.computeUnits = .all
+                let config=MLModelConfiguration();config.computeUnits = .cpuAndNeuralEngine
                 plantModel=try VNCoreMLModel(for:MLModel(contentsOf:url,configuration:config))
             } catch { plantLoadFailed=true;return nil }
         }
@@ -63,8 +63,8 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
         let request=VNCoreMLRequest(model:plantModel)
         request.imageCropAndScaleOption = .scaleFill
         let rect=VNImageRectForNormalizedRect(region,Int(image.extent.width),Int(image.extent.height)).intersection(image.extent)
-        guard rect.width>=64,rect.height>=64,
-              (try? VNImageRequestHandler(ciImage:image.cropped(to:rect)).perform([request])) != nil else { return nil }
+        guard rect.width>=64,rect.height>=64,let pixels=context.createCGImage(image,from:rect),
+              (try? VNImageRequestHandler(cgImage:pixels).perform([request])) != nil else { return nil }
         let ranked=(request.results as? [VNClassificationObservation] ?? []).prefix(5)
         return PlantVisualMatch.candidate(ranked.map{($0.identifier,$0.confidence)})
     }
@@ -90,12 +90,29 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
     private var previousTags:Set<String>=[]
     private var sceneTags:[RealLifeSceneTag]=[]
     private let context=CIContext(options:[.cacheIntermediates:false])
+    // Cheap trigger for the botanical classifier when the general scene classifier
+    // misses foliage. Color alone never supplies a genus or a species.
+    private func hasFoliageColors(_ image:CIImage)->Bool {
+        let n=20,e=image.extent
+        guard e.width>0,e.height>0 else { return false }
+        let small=image.transformed(by:CGAffineTransform(translationX:-e.minX,y:-e.minY))
+            .transformed(by:CGAffineTransform(scaleX:CGFloat(n)/e.width,y:CGFloat(n)/e.height))
+        var bytes=[UInt8](repeating:0,count:n*n*4)
+        bytes.withUnsafeMutableBytes { data in
+            context.render(small,toBitmap:data.baseAddress!,rowBytes:n*4,bounds:CGRect(x:0,y:0,width:n,height:n),format:.RGBA8,colorSpace:CGColorSpaceCreateDeviceRGB())
+        }
+        var green=0
+        for i in stride(from:0,to:bytes.count,by:4) {
+            let r=Int(bytes[i]),g=Int(bytes[i+1]),b=Int(bytes[i+2])
+            if g>40,g*100>r*106,g-b>15 { green+=1 }
+        }
+        return green*5 >= n*n
+    }
     func submit(_ pixels:CVPixelBuffer,orientation:CGImagePropertyOrientation,transform:CGAffineTransform,time:Double,mode:RealLifeMode,readText:Bool=false,enrich:Bool=true,plantRequested:Bool=false,plateTarget:UUID? = nil,completion:@escaping(RealLifeFrameResult)->Void) {
         lock.lock();guard !busy,!suspended else { lock.unlock();return };busy=true;lock.unlock()
         queue.async { [self] in
-            defer { lock.lock();busy=false;lock.unlock() }
-            autoreleasepool {
-                guard !isSuspended() else { return }
+            let completed:RealLifeFrameResult?=autoreleasepool {
+                guard !isSuspended() else { return nil }
                 let start=ProcessInfo.processInfo.systemUptime
                 var result=RealLifeFrameResult()
                 do {
@@ -113,7 +130,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                         let image=CIImage(cvPixelBuffer:pixels).oriented(orientation)
                         var observations=try objects(VNImageRequestHandler(cvPixelBuffer:pixels,orientation:orientation),model:detector)
                         // Reinspect the middle at a larger scale when the overview misses a subject.
-                        if enrich,!isSuspended(),time>=nextDetailProbe || useDetailView {
+                        if enrich,!isSuspended(),!observations.contains(where:{$0.label=="car" && $0.confidence>=0.5}),time>=nextDetailProbe || useDetailView {
                             let region=CGRect(x:0.18,y:0.18,width:0.64,height:0.64)
                             let rect=VNImageRectForNormalizedRect(region,Int(image.extent.width),Int(image.extent.height))
                             let detail=(try? objects(VNImageRequestHandler(ciImage:image.cropped(to:rect)),model:detector,region:region)) ?? []
@@ -200,6 +217,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                                     sceneTags=current.filter{previousTags.contains($0.name)}
                                     previousTags=Set(current.map(\.name))
                                 } else { sceneTags=[];previousTags=[];vegetationInScene=false }
+                                if !vegetationInScene,vehicles.isEmpty { vegetationInScene=hasFoliageColors(image) }
                             }
                             result.sceneTags=mode == .vision ? sceneTags:[]
                             result.vegetation=mode == .vision && vegetationInScene
@@ -244,8 +262,11 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                     }
                     if result.message.isEmpty { result.message=modelError ?? (mode == .translate ? (result.text.isEmpty ? "Não consegui ler. Aproxime o texto e melhore a luz." : "Texto lido no iPhone.") : "Reconhecimento local · \(result.detections.count) objetos") }
                 } catch { result.message="Não consegui analisar este quadro. A câmera continua ativa; melhore a luz e tente novamente." }
-                result.milliseconds=(ProcessInfo.processInfo.systemUptime-start)*1000;completion(result)
+                result.milliseconds=(ProcessInfo.processInfo.systemUptime-start)*1000
+                return result
             }
+            lock.lock();busy=false;lock.unlock()
+            if let completed { completion(completed) }
         }
     }
     static func displayBox(_ box:CGRect,orientation:CGImagePropertyOrientation,transform:CGAffineTransform)->CGRect {
@@ -474,6 +495,9 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         let value=PhoneVoiceControl.words(command)
         if ["limpar cordas","apagar cordas","remover cordas"].contains(value) { clearAirStrings();return "Cordas removidas." }
         if ["desfazer corda","desfazer ultima corda"].contains(value) { undoAirString();return "Última corda removida." }
+        if value.hasPrefix("rota para ") { sky.route.begin(String(value.dropFirst("rota para ".count)));return "Buscando o caminho a pé." }
+        if value == "cancelar rota" { sky.route.end();return "Rota encerrada." }
+        if value == "mostrar iss" { sky.focusISS();return "Localizando a Estação Espacial." }
         if value == "abrir ceu" { sky.select(true);return "God Eye ativo. Aponte para o céu." }
         if value == "fechar ceu" { sky.select(false);return "Céu desativado." }
         if value == "consultar ano veiculo" { requestVehicleYear();return nil }
@@ -621,7 +645,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     func stop() {
         identificationTimeout?.cancel();identificationPending=false;identification="";identificationReply=nil
         cancelYearRequest();Task { await plateLookup.cancelPending() }
-        sky.suspend();stopped=true;generation=UUID();airBoard.clear();airStringsVisible=false;player.stop();pixels=nil;detections=[];sceneTags=[];text=[];translated=[:];sign=nil;selectedCar=nil;carAnnouncements=[]
+        sky.suspend();sky.route.end();stopped=true;generation=UUID();airBoard.clear();airStringsVisible=false;player.stop();pixels=nil;detections=[];sceneTags=[];text=[];translated=[:];sign=nil;selectedCar=nil;carAnnouncements=[]
         signs.reset();processor.reset()
     }
 }

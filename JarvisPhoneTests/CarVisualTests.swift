@@ -4,6 +4,7 @@ import CoreML
 import Vision
 import CoreImage
 import JavaScriptCore
+import MapKit
 import SwiftUI
 @testable import JarvisPhone
 
@@ -140,7 +141,15 @@ final class CarVisualTests:XCTestCase {
                 wait(for:[done],timeout:25)
             }
             let observed=frame.detections.compactMap(\.plant)+frame.sceneTags.compactMap(\.plant)
-            XCTAssertTrue(observed.contains{$0.taxon.hasPrefix(expected)},"\(file): \(observed); tags=\(frame.sceneTags)")
+            if !observed.contains(where:{$0.taxon.hasPrefix(expected)}) {
+                let native=try MLModel(contentsOf:XCTUnwrap(Bundle.main.url(forResource:"StreetFlora",withExtension:"mlmodelc")))
+                let request=VNCoreMLRequest(model:try VNCoreMLModel(for:native));request.imageCropAndScaleOption = .scaleFill
+                let crop=image.extent.insetBy(dx:image.extent.width*0.08,dy:image.extent.height*0.08)
+                let cg=try XCTUnwrap(CIContext().createCGImage(image,from:crop))
+                try VNImageRequestHandler(cgImage:cg).perform([request])
+                let rank=(request.results as? [VNClassificationObservation])?.prefix(5).map{"\($0.identifier) \($0.confidence)"} ?? []
+                XCTFail("\(file): \(frame.message); foliage=\(frame.vegetation); objects=\(frame.detections.map(\.label)); rank=\(rank)")
+            }
         }
     }
     func testWeakBoxesNeedTwoFramesAndSurviveOneMissWithoutGhostBoxes() {
@@ -170,7 +179,7 @@ final class CarVisualTests:XCTestCase {
 
     @MainActor func testSkyUsesPackagedEphemerisAndRejectsAnObstructedSightline() throws {
         let js=try XCTUnwrap(JSContext())
-        for file in ["astronomy.browser.min","SkyEphemeris"] {
+        for file in ["astronomy.browser.min","satellite.min","SkyEphemeris"] {
             let url=try XCTUnwrap(Bundle.main.url(forResource:file,withExtension:"js"))
             js.evaluateScript(try String(contentsOf:url,encoding:.utf8))
             XCTAssertNil(js.exception)
@@ -184,6 +193,16 @@ final class CarVisualTests:XCTestCase {
         let rows=try XCTUnwrap(result?.toArray() as? [[Any]])
         let sun=try XCTUnwrap(rows.first{($0.first as? String)=="Sol"})
         XCTAssertGreaterThan(try XCTUnwrap(sun[3] as? Double),78)
+        let epoch=noon.timeIntervalSince1970*1000
+        let orbit:[String:Any]=["NORAD_CAT_ID":25544,"EPOCH":"2026-12-10T15:00:00","MEAN_MOTION":15.49,"INCLINATION":51.6,
+                                "ECCENTRICITY":0.0004,"RA_OF_ASC_NODE":20,"ARG_OF_PERICENTER":12,"MEAN_ANOMALY":30,
+                                "MEAN_MOTION_DOT":0.0001,"MEAN_MOTION_DDOT":0,"BSTAR":0.00015]
+        XCTAssertTrue(js.objectForKeyedSubscript("loadISS").call(withArguments:[orbit,epoch]).toBool())
+        let pass=js.objectForKeyedSubscript("nextISSPass").call(withArguments:[epoch,-23.55,-46.63,760]).toDouble()
+        XCTAssertTrue((epoch...epoch+36*3600000).contains(pass))
+        let station=try XCTUnwrap(js.objectForKeyedSubscript("issAt").call(withArguments:[pass,-23.55,-46.63,760]).toArray() as? [Double])
+        XCTAssertTrue((0...1).contains(station[1]))
+        XCTAssertFalse(js.objectForKeyedSubscript("loadISS").call(withArguments:[orbit,epoch+4*86400000]).toBool())
         func buffer(_ format:OSType)throws->CVPixelBuffer {
             var value:CVPixelBuffer?
             XCTAssertEqual(CVPixelBufferCreate(nil,2,1,format,nil,&value),kCVReturnSuccess)
@@ -197,6 +216,22 @@ final class CarVisualTests:XCTestCase {
         CVPixelBufferUnlockBaseAddress(confidence,[]);CVPixelBufferUnlockBaseAddress(map,[])
         XCTAssertTrue(SkyObservation.occluded(map:map,quality:confidence,pixel:CGPoint(x:0.2,y:0.5)))
         XCTAssertFalse(SkyObservation.occluded(map:map,quality:confidence,pixel:CGPoint(x:0.8,y:0.5)))
+    }
+
+    @MainActor func testSpokenWalkingDestinationFollowsTheStreetCorner() throws {
+        XCTAssertEqual(RemoteAssistant.realLifeLocalAction("Jarvis, ir para Avenida Paulista"),"rota para avenida paulista")
+        XCTAssertEqual(RemoteAssistant.realLifeLocalAction("Jarvis, mostrar a ISS"),"mostrar iss")
+        XCTAssertEqual(RemoteAssistant.realLifeLocalAction("Jarvis, cancelar a rota"),"cancelar rota")
+        let start=MKMapPoint(CLLocationCoordinate2D(latitude:0,longitude:0))
+        let scale=MKMapPointsPerMeterAtLatitude(0)
+        let corner=MKMapPoint(x:start.x+100*scale,y:start.y),end=MKMapPoint(x:corner.x,y:corner.y-180*scale)
+        let leg=WalkingLeg(instruction:"Siga",points:[start,corner,end])
+        let result=try XCTUnwrap(leg.guidance(from:start))
+        XCTAssertEqual(result.target.y,start.y,accuracy:0.001)
+        XCTAssertEqual(start.distance(to:result.target),25,accuracy:0.5)
+        XCTAssertEqual(result.remaining,280,accuracy:2)
+        let atCorner=try XCTUnwrap(leg.guidance(from:corner))
+        XCTAssertLessThan(atCorner.target.y,corner.y)
     }
 
     func testGeneralARClassifiesCarsFromAutomaticCameraFramesWithoutACommand()throws {

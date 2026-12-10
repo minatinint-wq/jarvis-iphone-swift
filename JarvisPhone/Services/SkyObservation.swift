@@ -72,11 +72,13 @@ struct SkyFlight {
 struct SkyMarker:Identifiable {
     let id:String, name:String, detail:String, aircraft:Bool
     let point:CGPoint
+    var edgeAngle:Double?=nil
 }
 
 @MainActor final class SkyObservation:ObservableObject {
     @Published private(set) var marks:[SkyMarker]=[]
     @Published private(set) var status=""
+    let route=WalkingRouteGuide()
     private let location=LocationService(accuracy:kCLLocationAccuracyBest)
     private let motion=CMMotionManager()
     private var script:JSContext?
@@ -90,14 +92,28 @@ struct SkyMarker:Identifiable {
     private var networkState="adsb.lol · ODbL"
     private var requestedLocation=false
     private var skyLocation:CLLocation?
+    private var issFocus=false
+    private var orbitTask:Task<Void,Never>?,loadedOrbit:Data?
+    private var orbitDirection:SkyDirection?,orbitHint=""
+    private var lastOrbitTick=Date.distantPast,nextPassCheck=Date.distantPast
+    private var lastPassSite:CLLocation?,nextPass:Date?
+    private var nextOrbitAttempt=Date.distantPast
+    private let defaults=UserDefaults.standard
+
+    func focusISS() { select(true);issFocus=true }
 
     func select(_ value:Bool) {
+        issFocus=false
         enabled=value;requested=value;requestedLocation=value
-        if value { nextGPS = .distantPast } else { suspend() }
+        if value { nextGPS = .distantPast } else {
+            fetch?.cancel();fetch=nil;orbitTask?.cancel();orbitTask=nil;clearHUD()
+            if !route.active { motion.stopDeviceMotionUpdates() }
+        }
     }
 
     func suspend() {
         motion.stopDeviceMotionUpdates()
+        route.pause();orbitTask?.cancel();orbitTask=nil
         gps?.cancel();gps=nil;fetch?.cancel();fetch=nil
         marks=[];status="";nextFrame = -.infinity
     }
@@ -124,7 +140,7 @@ struct SkyMarker:Identifiable {
         nextStars=now.addingTimeInterval(30)
         if script==nil {
             guard let js=JSContext() else { return }
-            for file in ["astronomy.browser.min","SkyEphemeris"] {
+            for file in ["astronomy.browser.min","satellite.min","SkyEphemeris"] {
                 guard let url=Bundle.main.url(forResource:file,withExtension:"js"),let code=try? String(contentsOf:url,encoding:.utf8) else { return }
                 js.evaluateScript(code);guard js.exception==nil else { return }
             }
@@ -137,6 +153,64 @@ struct SkyMarker:Identifiable {
         sky=(rows ?? []).compactMap { r in
             guard r.count==4,let n=r[0] as? String,let k=r[1] as? String,let a=r[2] as? Double,let h=r[3] as? Double else { return nil }
             return SkyDirection(name:n,kind:k,azimuth:a,altitude:h)
+        }
+    }
+
+    private func updateISS(at loc:CLLocation,now:Date) {
+        guard let script,now.timeIntervalSince(lastOrbitTick)>=1 else { return }
+        lastOrbitTick=now
+        let fetched=defaults.object(forKey:"sky.iss.fetched") as? Date ?? .distantPast
+        if orbitTask==nil,now>=nextOrbitAttempt,now.timeIntervalSince(fetched)>=6*3600 {
+            nextOrbitAttempt=now.addingTimeInterval(600)
+            orbitTask=Task { [weak self] in
+                guard let self else { return }
+                do {
+                    let url=URL(string:"https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=JSON")!
+                    let (data,raw)=try await URLSession.shared.data(for:URLRequest(url:url,timeoutInterval:8))
+                    guard !Task.isCancelled else { return }
+                    if (raw as? HTTPURLResponse)?.statusCode==200,data.count<=64000,
+                       let rows=(try? JSONSerialization.jsonObject(with:data)) as? [[String:Any]],let row=rows.first,
+                       script.objectForKeyedSubscript("loadISS")?.call(withArguments:[row,Date().timeIntervalSince1970*1000])?.toBool()==true {
+                        defaults.set(data,forKey:"sky.iss.omm");defaults.set(Date(),forKey:"sky.iss.fetched")
+                        loadedOrbit=data;nextPassCheck = .distantPast
+                    }
+                } catch { if Task.isCancelled { return } }
+                orbitTask=nil
+            }
+        }
+        let data=defaults.data(forKey:"sky.iss.omm")
+        guard now.timeIntervalSince(fetched)<3*86400,let data,
+              let rows=(try? JSONSerialization.jsonObject(with:data)) as? [[String:Any]],let row=rows.first else {
+            orbitDirection=nil;orbitHint=orbitTask==nil ? "Órbita recente da ISS indisponível":"Buscando a órbita da ISS…";return
+        }
+        if loadedOrbit != data || now>=nextPassCheck {
+            guard script.objectForKeyedSubscript("loadISS")?.call(withArguments:[row,now.timeIntervalSince1970*1000])?.toBool()==true else {
+                orbitDirection=nil;orbitHint="Órbita da ISS desatualizada";return
+            }
+            if loadedOrbit != data { nextPassCheck = .distantPast }
+            loadedOrbit=data
+        }
+        let args:[Any]=[now.timeIntervalSince1970*1000,loc.coordinate.latitude,loc.coordinate.longitude,loc.altitude]
+        guard let a=script.objectForKeyedSubscript("issAt")?.call(withArguments:args)?.toArray() as? [Double],a.count==3 else {
+            orbitDirection=nil;orbitHint="Órbita da ISS indisponível";return
+        }
+        if a[1]>0 {
+            orbitDirection=SkyDirection(name:"ISS",kind:"satélite",azimuth:a[0],altitude:a[1])
+            orbitHint="ISS · \(Int(a[1].rounded()))° · \(Int(a[2].rounded())) km"
+            nextPass=nil;nextPassCheck = .distantPast
+        } else {
+            orbitDirection=nil
+            guard issFocus else { return }
+            if now>=nextPassCheck || (lastPassSite?.distance(from:loc) ?? .infinity)>10_000 {
+                let value=script.objectForKeyedSubscript("nextISSPass")?.call(withArguments:args)
+                nextPass=value?.isNumber==true ? Date(timeIntervalSince1970:value!.toDouble()/1000):nil
+                nextPassCheck=nextPass ?? now.addingTimeInterval(1800);lastPassSite=loc
+            }
+            if let nextPass {
+                let when=DateFormatter();when.locale=Locale(identifier:"pt_BR");when.doesRelativeDateFormatting=true
+                when.dateStyle = .short;when.timeStyle = .short
+                orbitHint="ISS abaixo do horizonte · passagem prevista "+when.string(from:nextPass)
+            } else { orbitHint="ISS abaixo do horizonte · sem passagem nas próximas 36 h" }
         }
     }
 
@@ -177,26 +251,31 @@ struct SkyMarker:Identifiable {
     }
 
     func update(frame:ARFrame,orientation:UIInterfaceOrientation,size:CGSize) {
-        guard enabled,frame.timestamp>=nextFrame,size.width>0,size.height>0 else { return }
+        guard (enabled || route.active),frame.timestamp>=nextFrame,size.width>0,size.height>0 else { return }
         nextFrame=frame.timestamp+0.10
         let elevation=asin(min(1,max(-1,-frame.camera.transform.columns.2.y)))*180 / .pi
-        guard elevation >= (requested ? -12:15) else {
+        let lookingAtSky=enabled && (issFocus || elevation >= (requested ? -12:15))
+        guard lookingAtSky || route.active else {
             if motion.isDeviceMotionActive { motion.stopDeviceMotionUpdates() };clearHUD();return
         }
-        refreshPosition()
-        guard let loc=skyLocation,loc.horizontalAccuracy>=0,loc.horizontalAccuracy<=5000,abs(loc.timestamp.timeIntervalSinceNow)<180 else {
-            if requested && status.isEmpty { status="Aguardando localização do iPhone" };if !marks.isEmpty { marks=[] };return
-        }
+        if route.active { route.resume() }
+        if lookingAtSky { refreshPosition() }
         if !motion.isDeviceMotionActive, CMMotionManager.availableAttitudeReferenceFrames().contains(.xTrueNorthZVertical) {
             motion.deviceMotionUpdateInterval=1.0/30
             motion.startDeviceMotionUpdates(using:.xTrueNorthZVertical)
         }
         guard let sample=motion.deviceMotion,abs(sample.timestamp-frame.timestamp)<0.4,sample.magneticField.accuracy != .uncalibrated else {
-            status="Aguardando orientação da bússola";marks=[];return
+            route.setHeading(nil);status="Aguardando orientação da bússola";marks=[];return
+        }
+        let rot=sample.attitude.rotationMatrix
+        if route.active { route.setHeading(hypot(rot.m31,rot.m32)>0.12 ? atan2(rot.m32,-rot.m31)*180 / .pi:nil) }
+        guard lookingAtSky else { clearHUD();return }
+        guard let loc=skyLocation,loc.horizontalAccuracy>=0,loc.horizontalAccuracy<=5000,abs(loc.timestamp.timeIntervalSinceNow)<180 else {
+            if requested && status.isEmpty { status="Aguardando localização do iPhone" };if !marks.isEmpty { marks=[] };return
         }
         let now=Date()
-        ephemeris(at:loc,now:now);refreshFlights(at:loc,now:now)
-        let rot=sample.attitude.rotationMatrix
+        ephemeris(at:loc,now:now);updateISS(at:loc,now:now)
+        if !issFocus || elevation>0 { refreshFlights(at:loc,now:now) }
         let portraitToWorld=simd_inverse(frame.camera.viewMatrix(for:.portrait))
         let display=frame.displayTransform(for:orientation,viewportSize:size).inverted()
         let depth=frame.sceneDepth ?? frame.smoothedSceneDepth
@@ -206,14 +285,24 @@ struct SkyMarker:Identifiable {
             let x=rot.m11*v.x+rot.m12*v.y+rot.m13*v.z
             let y=rot.m21*v.x+rot.m22*v.y+rot.m23*v.z
             let z=rot.m31*v.x+rot.m32*v.y+rot.m33*v.z
-            guard z < -0.05 else { return }
-            let w=portraitToWorld*SIMD4(Float(x)*20,Float(y)*20,Float(z)*20,1)
+            let guide=issFocus && id=="iss"
+            guard z < -0.05 || guide else { return }
+            let w=portraitToWorld*SIMD4(Float(x)*20,Float(y)*20,Float(min(-0.05,z))*20,1)
             let screen=frame.camera.projectPoint(SIMD3(w.x,w.y,w.z),orientation:orientation,viewportSize:size)
             let p=CGPoint(x:screen.x/size.width,y:screen.y/size.height)
-            guard (0.02...0.98).contains(p.x),(0.04...0.96).contains(p.y),
-                  !Self.occluded(depth,pixel:p.applying(display)) else { return }
+            if z >= -0.05 || !(0.06...0.94).contains(p.x) || !(0.08...0.9).contains(p.y) {
+                guard guide else { return }
+                var dx=screen.x-size.width/2,dy=screen.y-size.height/2
+                if hypot(dx,dy)<2 { dx=size.width;dy=0 }
+                let scale=min(size.width*0.36/max(0.01,abs(dx)),size.height*0.32/max(0.01,abs(dy)))
+                items.append(SkyMarker(id:id,name:"ISS",detail:"Gire nesta direção",aircraft:false,
+                    point:CGPoint(x:0.5+dx*scale/size.width,y:0.5+dy*scale/size.height),edgeAngle:Double(atan2(dx,-dy))*180 / .pi))
+                return
+            }
+            guard !Self.occluded(depth,pixel:p.applying(display)) else { return }
             items.append(SkyMarker(id:id,name:d.name,detail:detail,aircraft:isPlane,point:p))
         }
+        if let d=orbitDirection { project(d,id:"iss",detail:"Órbita prevista",isPlane:false) }
         for flight in aircraft where loc.verticalAccuracy>=0 {
             if let (d,km,age)=flight.bearing(from:loc,now:now.timeIntervalSince1970) {
                 project(d,id:flight.id,detail:"ADS-B · \(Int(km.rounded())) km · \(age)s",isPlane:true)
@@ -223,6 +312,7 @@ struct SkyMarker:Identifiable {
         marks=Array(items.prefix(10))
         status=loc.verticalAccuracy<0 || loc.horizontalAccuracy>500
             ? "GPS impreciso para aviões · "+networkState : networkState
+        if issFocus { status=orbitHint }
     }
 
     static func occluded(_ depth:ARDepthData?,pixel:CGPoint)->Bool {
@@ -256,7 +346,8 @@ struct SkyHUD:View {
                         .frame(maxWidth:.infinity,alignment:.trailing)
                 }
                 ForEach(tracker.marks) { m in
-                    Image(systemName:m.aircraft ? "airplane":"sparkle")
+                    Image(systemName:m.edgeAngle != nil ? "arrow.up.circle.fill" : m.id=="iss" ? "scope":m.aircraft ? "airplane":"sparkle")
+                        .rotationEffect(.degrees(m.edgeAngle ?? 0))
                         .font(.system(size:13)).foregroundStyle(m.aircraft ? Color.cyan:Color.white)
                         .shadow(color:.black,radius:2)
                         .overlay(alignment:.top) {

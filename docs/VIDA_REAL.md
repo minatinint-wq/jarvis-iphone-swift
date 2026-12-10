@@ -2,6 +2,10 @@
 
 ## Céu, plantas e veículos na revisão 60
 
+“Jarvis, ir para Avenida Paulista, São Paulo” calcula uma rota a pé da sua posição atual até o destino encontrado pelo Mapas da Apple. O cartão mostra o nome escolhido, a direção do caminho e a distância até a próxima manobra. “Jarvis, cancelar a rota” encerra o GPS de navegação. A busca de destino e o cálculo de rota usam internet. As setas aparecem por cima da câmera que já está aberta, inclusive nas duas vistas do VR.
+
+“Jarvis, mostrar a ISS” destaca a Estação Espacial. Acima do horizonte, uma seta na borda orienta o olhar até o alvo entrar no quadro. Abaixo, o cartão mostra a próxima passagem geométrica prevista. A órbita vem da CelesTrak e é calculada localmente com SGP4. Elementos recentes ficam em cache. A visibilidade a olho nu depende também da luz e das nuvens. [CelesTrak](https://celestrak.org/NORAD/documentation/gp-data-formats.php)
+
 Com o Espaço AR aberto e a localização autorizada, apontar o iPhone para cima ativa o céu nas duas vistas do VR Box. “Jarvis, mostrar aviões” também ativa o céu perto do horizonte. “Jarvis, fechar céu” oculta a camada. O marcador de cada avião mostra o indicativo disponível, a distância estimada e quantos segundos se passaram desde a posição transmitida. O app descarta posições com mais de 35 segundos. Uma leitura LiDAR confiável de um obstáculo próximo pode esconder o marcador naquela direção.
 
 Os voos vêm da rede de receptores da adsb.lol. A consulta envia uma região arredondada. O cálculo com sua posição precisa acontece no iPhone. Uma área sem retornos pode ter cobertura insuficiente. Os astros são calculados localmente a partir da posição e da hora. [API da adsb.lol](https://www.adsb.lol/docs/open-data/api) · [Licença ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
