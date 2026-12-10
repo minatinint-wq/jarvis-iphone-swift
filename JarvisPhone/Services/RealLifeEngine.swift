@@ -149,7 +149,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                         }
                     }
                     if (mode == .translate || readText) && !isSuspended() {
-                        let request=VNRecognizeTextRequest();request.recognitionLevel = mode == .translate ? .accurate : .fast
+                        let request=VNRecognizeTextRequest();request.recognitionLevel = .accurate
                         request.automaticallyDetectsLanguage=true;request.usesLanguageCorrection=true
                         try VNImageRequestHandler(cvPixelBuffer:pixels,orientation:orientation).perform([request])
                         result.text=(request.results ?? []).prefix(18).compactMap { line in
@@ -267,7 +267,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
             if airBoard.strings.isEmpty { airBoard.preset(guitar:instrument == .guitar || instrument == .electricGuitar);airBoard.mode = .automatic }
             airStringsVisible=true;player.sharesVoiceSession=true;_=player.configure(instrument)
         }
-        status = value == .libras ? "Letras e gestos locais · mostre uma mão inteira por um instante." : value == .strings ? "Una indicador e polegar para tocar; abra para soltar. A altura escolhe a nota." : value == .sketch ? "Indicador estendido desenha. Abra a mão para interromper o traço." : value == .camera ? "Captura protegida na mesma câmera. Imagens exportadas têm fundo borrado." : "Modo \(value.title) · a câmera continua aberta."
+        status = value == .libras ? "Letras e gestos locais · mostre uma mão inteira por um instante." : value == .strings ? "Pinça no espaço livre, estique e solte para criar. Puxe uma corda existente para tocar." : value == .sketch ? "Indicador estendido desenha. Abra a mão para interromper o traço." : value == .camera ? "Captura protegida na mesma câmera. Imagens exportadas têm fundo borrado." : "Modo \(value.title) · a câmera continua aberta."
     }
     func togglePause() { setPaused(!paused) }
     func setSpatialCapturePriority(_ value:Bool) {
