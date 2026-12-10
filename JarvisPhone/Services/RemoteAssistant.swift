@@ -987,6 +987,36 @@ import ActivityKit
         }
     }
 
+    // All clips are from the selected Jarvis voice at 24 kHz. Common turns
+    // can play on a walk even when the PC bridge cannot be reached.
+    static func walkingAudio(for text: String) -> Data? {
+        if let whole = quickReplies[text] { return whole }
+        guard text.hasPrefix("Em "), let comma = text.range(of:", ") else { return nil }
+        let distance = String(text[...comma.lowerBound])
+        let rest = text[comma.upperBound...]
+        let action = rest.prefix(1).uppercased() + String(rest.dropFirst())
+        guard let first = quickReplies[distance], let last = quickReplies[action] else { return nil }
+        var pcm = first
+        pcm.append(last)
+        return pcm
+    }
+
+    func speakWalkingInstruction(_ cue: WalkingVoiceCue) async {
+        while Date().timeIntervalSince(cue.createdAt) < 7 {
+            guard !Task.isCancelled,studioMode == "wallAR",!quietUntilCalled,
+                  UIApplication.shared.applicationState == .active else { return }
+            if !busy,!recording,!isSpeaking,!wake.receivingCommand {
+                if let pcm = Self.walkingAudio(for:cue.text), playJarvisPCM(pcm) {
+                    spokenWords = PhoneVoiceControl.words(cue.text)
+                } else {
+                    speakJarvis(cue.text,append:false)
+                }
+                return
+            }
+            do { try await Task.sleep(for:.milliseconds(160)) } catch { return }
+        }
+    }
+
     private func studioWentOffline() {
         if studioMode == "libras" { studioMode = nil }
         else if studioMode != nil { localStudio = true }

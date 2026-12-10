@@ -48,6 +48,7 @@ import UniformTypeIdentifiers
                     .font(.caption).padding(8).background(.black.opacity(0.8),in:Capsule()).padding(.top,80).frame(maxHeight:.infinity,alignment:.top)
             }
         }.foregroundStyle(.white)
+        .background(WalkingRouteVoice(route:engine.sky.route,assistant:assistant))
         .task(id:hudReply) {
             showReply = !hudReply.isEmpty
             guard showReply else { return }
@@ -238,6 +239,20 @@ import UniformTypeIdentifiers
                 Text("Identificação estimada pela imagem, no iPhone. Não consulta a placa; o ano exato do veículo não é determinado pela aparência.").font(.caption)
             }.navigationTitle("Carro detectado").toolbar { Button("Fechar") { engine.selectedCar=nil } }
         }
+    }
+}
+
+/// Mounted once outside the per-eye views, even when both eyes draw the route.
+@MainActor private struct WalkingRouteVoice: View {
+    @ObservedObject var route: WalkingRouteGuide
+    let assistant: RemoteAssistant
+    var body: some View {
+        Color.clear.allowsHitTesting(false).accessibilityHidden(true)
+            .task(id:route.voiceCue?.id) {
+                guard let cue=route.voiceCue else { return }
+                await assistant.speakWalkingInstruction(cue)
+                route.finishVoiceCue(cue.id)
+            }
     }
 }
 

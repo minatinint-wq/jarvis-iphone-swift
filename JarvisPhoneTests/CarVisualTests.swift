@@ -218,6 +218,33 @@ final class CarVisualTests:XCTestCase {
         XCTAssertFalse(SkyObservation.occluded(map:map,quality:confidence,pixel:CGPoint(x:0.8,y:0.5)))
     }
 
+    @MainActor func testWalkingVoiceAnnouncesDistanceAndTurnOncePerManeuver() {
+        var voice = WalkingVoiceGuidance()
+        let left = "Vire à esquerda na Rua do Mercado"
+        func check(_ leg: Int, _ distance: Double, _ action: String?, _ expected: String?, line: UInt = #line) {
+            XCTAssertEqual(voice.instruction(leg:leg,remaining:distance,turnRadius:8,next:action),expected,line:line)
+        }
+        check(0,170,left,nil)
+        check(0,101,left,"Em 100 metros, vire à esquerda.")
+        check(0,97,left,nil)
+        check(0,103,left,nil)
+        check(0,7,left,"Vire à esquerda.")
+        check(0,11,left,nil)
+        check(0,5,left,nil)
+        check(1,32,"Turn right onto Main Street","Em 30 metros, vire à direita.")
+        check(1,4,"Turn right onto Main Street","Vire à direita.")
+        check(2,5,nil,nil)
+        var replacement = WalkingVoiceGuidance()
+        XCTAssertEqual(replacement.instruction(leg:0,remaining:4,turnRadius:8,next:left),"Vire à esquerda.")
+        for phrase in ["Em 100 metros, vire à esquerda.","Em 30 metros, vire à direita.","Siga em frente.",
+                       "Recalculando a rota.","Você chegou ao destino."] {
+            let pcm = RemoteAssistant.walkingAudio(for:phrase)
+            XCTAssertGreaterThan(pcm?.count ?? 0,4800,phrase)
+            XCTAssertEqual((pcm?.count ?? 1) % 2,0,phrase)
+        }
+        XCTAssertNil(RemoteAssistant.walkingAudio(for:"Instrução específica de uma rua"))
+    }
+
     @MainActor func testSpokenWalkingDestinationFollowsTheStreetCorner() throws {
         XCTAssertEqual(RemoteAssistant.realLifeLocalAction("Jarvis, ir para Avenida Paulista"),"rota para avenida paulista")
         XCTAssertEqual(RemoteAssistant.realLifeLocalAction("Jarvis, mostrar a ISS"),"mostrar iss")
