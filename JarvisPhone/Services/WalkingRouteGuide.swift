@@ -45,29 +45,71 @@ struct WalkingVoiceCue: Identifiable {
 }
 
 struct WalkingVoiceGuidance {
+    private var lastLongPreview = -1
     private var lastPreview = -1
     private var lastTurn = -1
+    private var nextQuip = 0
+    private var quipAfter = -Double.infinity
+    private var lastQuipLeg = -1
+    static let quips = ["Antes que você invente um atalho.",
+                        "Seu senso de direção está oficialmente de folga.",
+                        "O passeio pelo bairro errado fica para outro dia."]
+
+    mutating func replaceItinerary() {
+        lastLongPreview = -1; lastPreview = -1; lastTurn = -1; lastQuipLeg = -1
+    }
 
     mutating func instruction(leg: Int, remaining: Double, turnRadius: Double,
-                              next: String?) -> String? {
+                              next: String?, time: Double = ProcessInfo.processInfo.systemUptime) -> String? {
         guard let next, remaining.isFinite, remaining >= 0 else { return nil }
         let action = Self.spokenAction(next)
+        guard lastTurn != leg else { return nil }
         if remaining <= turnRadius {
-            guard lastTurn != leg else { return nil }
             lastTurn = leg
             lastPreview = leg
             return action + "."
         }
-        guard remaining <= 105, lastPreview != leg else { return nil }
-        lastPreview = leg
-        let meters = max(10, Int((remaining / 10).rounded()) * 10)
-        return "Em \(meters) metros, " + action.prefix(1).lowercased() + action.dropFirst() + "."
+        let meters: Int
+        if (290...310).contains(remaining), lastLongPreview != leg, lastPreview != leg {
+            lastLongPreview = leg
+            meters = 300
+        } else if remaining <= 105, lastPreview != leg {
+            lastPreview = leg
+            meters = max(10, Int((remaining / 10).rounded()) * 10)
+        } else { return nil }
+        let prompt = "Em \(meters) metros, " + action.prefix(1).lowercased() + action.dropFirst() + "."
+        guard (meters == 100 || meters == 300), lastQuipLeg != leg, time >= quipAfter,
+              ["Vire à esquerda","Vire à direita","Siga em frente"].contains(action) else { return prompt }
+        let comment = Self.quips[nextQuip]
+        nextQuip = (nextQuip+1) % Self.quips.count
+        lastQuipLeg = leg; quipAfter = time+180
+        return prompt+" "+comment
     }
 
     private static func spokenAction(_ instruction: String) -> String {
         let trimmed = instruction.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".")))
         let key = trimmed.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "pt_BR")).lowercased()
+        if key.contains("rotatoria") || key.contains("roundabout") {
+            for (index, ordinal) in ["primeira","segunda","terceira","quarta"].enumerated() {
+                if key.contains(ordinal+" saida") || key.contains(["first exit","second exit","third exit","fourth exit"][index]) ||
+                    key.contains(["1st exit","2nd exit","3rd exit","4th exit"][index]) ||
+                    key.contains("\(index+1)ª saida") { return "Pegue a "+ordinal+" saída da rotatória" }
+            }
+            if key.hasPrefix("saia") || key.hasPrefix("exit") { return "Saia da rotatória" }
+            if key.hasPrefix("entre") || key.hasPrefix("enter") { return "Entre na rotatória" }
+        }
         for (prefix, spoken) in [
+            ("mantenha-se a esquerda","Mantenha-se à esquerda"), ("keep left","Mantenha-se à esquerda"),
+            ("mantenha-se a direita","Mantenha-se à direita"), ("keep right","Mantenha-se à direita"),
+            ("vire ligeiramente a esquerda","Faça uma curva suave à esquerda"), ("turn slightly left","Faça uma curva suave à esquerda"), ("slight left","Faça uma curva suave à esquerda"),
+            ("vire ligeiramente a direita","Faça uma curva suave à direita"), ("turn slightly right","Faça uma curva suave à direita"), ("slight right","Faça uma curva suave à direita"),
+            ("turn sharp left","Faça uma curva fechada à esquerda"), ("turn sharply left","Faça uma curva fechada à esquerda"),
+            ("turn sharp right","Faça uma curva fechada à direita"), ("turn sharply right","Faça uma curva fechada à direita"),
+            ("faca o retorno","Faça o retorno"), ("make a u-turn","Faça o retorno"),
+            ("atravesse","Atravesse a via"), ("cross the street","Atravesse a via"), ("cross the road","Atravesse a via"),
+            ("suba as escadas","Suba as escadas"), ("desca as escadas","Desça as escadas"),
+            ("take the stairs","Pegue as escadas"), ("pegue as escadas","Pegue as escadas"),
+            ("siga pela passarela","Siga pela passarela"), ("siga pelo tunel","Siga pelo túnel"),
             ("vire a esquerda", "Vire à esquerda"), ("vire a direita", "Vire à direita"),
             ("vire para a esquerda", "Vire à esquerda"), ("vire para a direita", "Vire à direita"),
             ("turn left", "Vire à esquerda"), ("turn right", "Vire à direita"),
@@ -75,7 +117,7 @@ struct WalkingVoiceGuidance {
         ] where key == prefix || key.hasPrefix(prefix + " ") {
             return spoken
         }
-        return trimmed.isEmpty ? "Siga pelo caminho indicado" : trimmed
+        return "Confira a próxima instrução no visor"
     }
 }
 
@@ -92,6 +134,7 @@ struct WalkingVoiceGuidance {
     private var nextAttempt=Date.distantPast
     private var offRouteSince:Date?
     private var announcedReroute=false
+    private var lastReportedIssue: String?
     private var lastFix=Date.distantPast
     var active:Bool { !query.isEmpty }
 
@@ -101,11 +144,13 @@ struct WalkingVoiceGuidance {
         manager.activityType = .fitness;manager.distanceFilter=2
     }
     func begin(_ name:String) {
-        end();query=name;title=name;message="Localizando ponto de partida…";resume()
+        end();query=name;title=name;message="Localizando ponto de partida…"
+        voiceCue=WalkingVoiceCue(text:"Buscando o caminho a pé.");resume()
     }
-    func end() {
+    func end(announce: Bool = false) {
         pause();query="";title="";message="";destination=nil;legs=[];index=0
-        nextAttempt = .distantPast;offRouteSince=nil;announcedReroute=false;narration=WalkingVoiceGuidance()
+        nextAttempt = .distantPast;offRouteSince=nil;announcedReroute=false;lastReportedIssue=nil;narration=WalkingVoiceGuidance()
+        if announce { voiceCue=WalkingVoiceCue(text:"Rota encerrada.") }
     }
     func pause() {
         session=UUID();running=false;manager.stopUpdatingLocation()
@@ -121,14 +166,18 @@ struct WalkingVoiceGuidance {
         switch manager.authorizationStatus {
         case .notDetermined:manager.requestWhenInUseAuthorization()
         case .authorizedWhenInUse,.authorizedAlways:manager.startUpdatingLocation()
-        default:message="Permita a localização para iniciar a rota."
+        default:report("Permita a localização para iniciar a rota.")
         }
+    }
+    private func report(_ text:String) {
+        if lastReportedIssue != text { voiceCue=WalkingVoiceCue(text:text);lastReportedIssue=text }
+        message=text
     }
     nonisolated func locationManagerDidChangeAuthorization(_ manager:CLLocationManager) {
         Task { @MainActor [weak self] in
             guard let self,self.running else { return }
             if [.authorizedAlways,.authorizedWhenInUse].contains(self.manager.authorizationStatus) { self.manager.startUpdatingLocation() }
-            else if self.manager.authorizationStatus != .notDetermined { self.arrow=nil;self.message="Localização desativada para a rota." }
+            else if self.manager.authorizationStatus != .notDetermined { self.arrow=nil;self.bearing=nil;self.report("Permita a localização para iniciar a rota.") }
         }
     }
     nonisolated func locationManager(_ manager:CLLocationManager,didUpdateLocations locations:[CLLocation]) {
@@ -138,7 +187,7 @@ struct WalkingVoiceGuidance {
     nonisolated func locationManager(_ manager:CLLocationManager,didFailWithError error:Error) {
         Task { @MainActor [weak self] in
             guard let self,self.running else { return }
-            self.bearing=nil;self.arrow=nil;self.message="Aguardando sinal de GPS"
+            self.bearing=nil;self.arrow=nil;self.report("Aguardando sinal de GPS.")
         }
     }
     func setHeading(_ value:Double?) {
@@ -170,7 +219,7 @@ struct WalkingVoiceGuidance {
             if let start=offRouteSince,Date().timeIntervalSince(start)>5 { calculate(from:fix) }
             return
         }
-        offRouteSince=nil;announcedReroute=false
+        offRouteSince=nil;announcedReroute=false;lastReportedIssue=nil
         let threshold=max(6,min(14,fix.horizontalAccuracy))
         if !alreadyAdvanced,info.distance<=threshold,fix.horizontalAccuracy<=20,
            let text=narration.instruction(leg:index,remaining:info.remaining,turnRadius:threshold,
@@ -214,7 +263,7 @@ struct WalkingVoiceGuidance {
                     let lookup=MKLocalSearch(request:request);search=lookup
                     let response=try await lookup.start()
                     guard session==ticket,!Task.isCancelled else { return }
-                    guard let first=response.mapItems.first else { message="Destino não encontrado. Diga o nome e o bairro.";return }
+                    guard let first=response.mapItems.first else { report("Destino não encontrado. Diga o nome e o bairro.");return }
                     item=first;destination=first;title=first.name ?? query
                 }
                 let request=MKDirections.Request()
@@ -223,15 +272,18 @@ struct WalkingVoiceGuidance {
                 let directions=MKDirections(request:request);engine=directions
                 let response=try await directions.calculate()
                 guard session==ticket,!Task.isCancelled else { return }
-                guard let route=response.routes.first else { message="Não encontrei um caminho a pé.";return }
+                guard let route=response.routes.first else { report("Não encontrei um caminho a pé.");return }
                 let parts=route.steps.compactMap(WalkingLeg.init)
-                guard !parts.isEmpty else { message="O mapa não retornou trechos a pé.";return }
-                legs=parts;index=0;offRouteSince=nil;narration=WalkingVoiceGuidance()
+                guard !parts.isEmpty else { report("Não encontrei um caminho a pé.");return }
+                legs=parts;index=0;offRouteSince=nil;narration.replaceItinerary()
                 if !rerouting { voiceCue=WalkingVoiceCue(text:"Rota iniciada.") }
                 update(manager.location ?? fix)
             } catch {
                 guard session==ticket,!Task.isCancelled else { return }
-                bearing=nil;arrow=nil;message="Rota indisponível. Confira a conexão ou diga outro destino."
+                bearing=nil;arrow=nil
+                if let error=error as? MKError,error.code == .directionsNotFound { report("Não encontrei um caminho a pé.") }
+                else if let error=error as? MKError,error.code == .placemarkNotFound { report("Destino não encontrado. Diga o nome e o bairro.") }
+                else { report("Confira a conexão para calcular a rota.") }
             }
         }
     }

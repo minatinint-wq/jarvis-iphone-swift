@@ -987,18 +987,26 @@ import ActivityKit
         }
     }
 
-    // All clips are from the selected Jarvis voice at 24 kHz. Common turns
-    // can play on a walk even when the PC bridge cannot be reached.
+    private static let walkingVoiceIndex: [String:[Int]] = {
+        guard let url=Bundle.main.url(forResource:"WalkingVoiceIndex",withExtension:"json"),
+              let data=try? Data(contentsOf:url),
+              let index=try? JSONDecoder().decode([String:[Int]].self,from:data) else { return [:] }
+        return index
+    }()
+
+    // Each indexed range is a complete pre-rendered utterance. Seeking to
+    // one packet-aligned range avoids loading the whole voice bank.
     static func walkingAudio(for text: String) -> Data? {
-        if let whole = quickReplies[text] { return whole }
-        guard text.hasPrefix("Em "), let comma = text.range(of:", ") else { return nil }
-        let distance = String(text[...comma.lowerBound])
-        let rest = text[comma.upperBound...]
-        let action = rest.prefix(1).uppercased() + String(rest.dropFirst())
-        guard let first = quickReplies[distance], let last = quickReplies[action] else { return nil }
-        var pcm = first
-        pcm.append(last)
-        return pcm
+        guard let range=walkingVoiceIndex[text],range.count==2,range[0]>=0,(1...480000).contains(range[1]),
+              let url=Bundle.main.url(forResource:"WalkingVoice",withExtension:"caf"),
+              let audio=try? AVAudioFile(forReading:url,commonFormat:.pcmFormatInt16,interleaved:true),
+              audio.processingFormat.sampleRate==24000,audio.processingFormat.channelCount==1,
+              range[0]+range[1]<=audio.length,
+              let buffer=AVAudioPCMBuffer(pcmFormat:audio.processingFormat,frameCapacity:AVAudioFrameCount(range[1])) else { return nil }
+        audio.framePosition=AVAudioFramePosition(range[0])
+        do { try audio.read(into:buffer,frameCount:buffer.frameCapacity) } catch { return nil }
+        guard buffer.frameLength==buffer.frameCapacity,let samples=buffer.int16ChannelData?[0] else { return nil }
+        return Data(bytes:samples,count:Int(buffer.frameLength)*2)
     }
 
     func speakWalkingInstruction(_ cue: WalkingVoiceCue) async {
@@ -1008,9 +1016,7 @@ import ActivityKit
             if !busy,!recording,!isSpeaking,!wake.receivingCommand {
                 if let pcm = Self.walkingAudio(for:cue.text), playJarvisPCM(pcm) {
                     spokenWords = PhoneVoiceControl.words(cue.text)
-                } else {
-                    speakJarvis(cue.text,append:false)
-                }
+                } else { message=cue.text }
                 return
             }
             do { try await Task.sleep(for:.milliseconds(160)) } catch { return }

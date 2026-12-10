@@ -495,8 +495,8 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         let value=PhoneVoiceControl.words(command)
         if ["limpar cordas","apagar cordas","remover cordas"].contains(value) { clearAirStrings();return "Cordas removidas." }
         if ["desfazer corda","desfazer ultima corda"].contains(value) { undoAirString();return "Última corda removida." }
-        if value.hasPrefix("rota para ") { sky.route.begin(String(value.dropFirst("rota para ".count)));return "Buscando o caminho a pé." }
-        if value == "cancelar rota" { sky.route.end();return "Rota encerrada." }
+        if value.hasPrefix("rota para ") { sky.route.begin(String(value.dropFirst("rota para ".count)));return nil }
+        if value == "cancelar rota" { sky.route.end(announce:true);return nil }
         if value == "mostrar iss" { sky.focusISS();return "Localizando a Estação Espacial." }
         if value == "abrir ceu" { sky.select(true);return "God Eye ativo. Aponte para o céu." }
         if value == "fechar ceu" { sky.select(false);return "Céu desativado." }

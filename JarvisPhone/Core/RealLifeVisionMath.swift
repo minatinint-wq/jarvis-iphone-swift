@@ -138,7 +138,12 @@ struct PlantVisualMatch:Equatable {
         let related=ranked.prefix(5).filter{$0.0.hasPrefix(genus+" ")}
         let support=related.reduce(Float(0)){$0+$1.1}
         let rival=ranked.prefix(5).first{!$0.0.hasPrefix(genus+" ")}?.1 ?? 0
-        guard related.count>=2,support>=0.14,support>=4*rival else { return nil }
+        // On unopened flowers, two species of the same genus can lead a
+        // diffuse distribution. Only allow the lower floor when both lead
+        // and the genus is far ahead of any competing genus.
+        let sameLeaders = ranked.count>=2 && ranked[1].0.hasPrefix(genus+" ")
+        let concentratedGenus = sameLeaders && support>=0.115 && support>=6*rival
+        guard related.count>=2, (support>=0.14 && support>=4*rival) || concentratedGenus else { return nil }
         return Self(taxon:genus,score:support,genusOnly:true)
     }
 

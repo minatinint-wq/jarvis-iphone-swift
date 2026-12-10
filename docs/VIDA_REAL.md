@@ -4,7 +4,9 @@
 
 “Jarvis, ir para Avenida Paulista, São Paulo” calcula uma rota a pé da sua posição atual até o destino encontrado pelo Mapas da Apple. O cartão mostra o nome escolhido, a direção do caminho e a distância até a próxima manobra. As instruções usam a voz do Jarvis no iPhone. Por exemplo, ele diz “Em 100 metros, vire à esquerda” e avisa ao chegar à curva. O GPS determina a distância. A mesma manobra recebe um aviso antecipado e um de execução. O modo mudo também silencia a navegação.
 
-O app inclui gravações da voz do Jarvis para esquerda, direita, seguir em frente, as distâncias usuais, recálculo e chegada. Instruções fora desse vocabulário usam a voz pela ponte ou o áudio já armazenado. “Jarvis, cancelar a rota” encerra o GPS de navegação. A busca de destino e o cálculo de rota usam internet. As setas aparecem por cima da câmera que já está aberta, inclusive nas duas vistas do VR.
+Todas as falas de navegação estão pré-gravadas no iPhone na voz do Jarvis. Os avisos incluem curvas, bifurcações, retornos, rotatórias, travessias, escadas, recálculo, chegada e cancelamento. Em trechos longos, o Jarvis pode dizer “Em 300 metros, vire à direita. Antes que você invente um atalho.” Há no máximo uma brincadeira por curva, com pelo menos três minutos entre elas. O aviso na hora de virar é curto. Para uma manobra fora do vocabulário gravado, ele pede para conferir o visor, que exibe a instrução original do MapKit.
+
+“Jarvis, cancelar a rota” encerra o GPS de navegação. A busca de destino e o cálculo ou recálculo da rota usam internet. Tocar os avisos funciona offline, sem GPT, síntese de voz ou conexão com o PC. As setas aparecem por cima da câmera que já está aberta, inclusive nas duas vistas do VR.
 
 “Jarvis, mostrar a ISS” destaca a Estação Espacial. Acima do horizonte, uma seta na borda orienta o olhar até o alvo entrar no quadro. Abaixo, o cartão mostra a próxima passagem geométrica prevista. A órbita vem da CelesTrak e é calculada localmente com SGP4. Elementos recentes ficam em cache. A visibilidade a olho nu depende também da luz e das nuvens. [CelesTrak](https://celestrak.org/NORAD/documentation/gp-data-formats.php)
 

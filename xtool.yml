@@ -12,6 +12,8 @@ resources:
 - JarvisPhone/Resources/RoomFX_brick_NormalGL.jpg
 - JarvisPhone/Resources/RoomFX_brick_Roughness.jpg
 - JarvisPhone/Resources/JarvisQuickReplies.json
+- JarvisPhone/Resources/WalkingVoice.caf
+- JarvisPhone/Resources/WalkingVoiceIndex.json
 - JarvisPhone/Resources/JARVIS Sistema.shortcut
 - JarvisPhone/Resources/PrivacyInfo.xcprivacy
 - JarvisPhone/Resources/jarvis-greeting.pcm

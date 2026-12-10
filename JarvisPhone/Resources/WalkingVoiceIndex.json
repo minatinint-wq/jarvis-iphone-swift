@@ -1,0 +1,1310 @@
+{
+ "Vire à esquerda.": [
+  0,
+  23335
+ ],
+ "Vire à direita.": [
+  23360,
+  27793
+ ],
+ "Siga em frente.": [
+  51200,
+  26679
+ ],
+ "Mantenha-se à esquerda.": [
+  77888,
+  27793
+ ],
+ "Mantenha-se à direita.": [
+  105728,
+  34481
+ ],
+ "Faça uma curva suave à esquerda.": [
+  140224,
+  50084
+ ],
+ "Faça uma curva suave à direita.": [
+  190336,
+  43397
+ ],
+ "Faça uma curva fechada à esquerda.": [
+  233792,
+  51199
+ ],
+ "Faça uma curva fechada à direita.": [
+  284992,
+  50084
+ ],
+ "Faça o retorno.": [
+  335104,
+  30022
+ ],
+ "Entre na rotatória.": [
+  365184,
+  30022
+ ],
+ "Saia da rotatória.": [
+  395264,
+  31137
+ ],
+ "Pegue a primeira saída da rotatória.": [
+  426432,
+  44512
+ ],
+ "Pegue a segunda saída da rotatória.": [
+  470976,
+  46741
+ ],
+ "Pegue a terceira saída da rotatória.": [
+  517760,
+  48970
+ ],
+ "Pegue a quarta saída da rotatória.": [
+  566784,
+  50084
+ ],
+ "Atravesse a via.": [
+  616896,
+  30022
+ ],
+ "Suba as escadas.": [
+  646976,
+  27793
+ ],
+ "Desça as escadas.": [
+  674816,
+  26679
+ ],
+ "Pegue as escadas.": [
+  701504,
+  27793
+ ],
+ "Siga pela passarela.": [
+  729344,
+  27793
+ ],
+ "Siga pelo túnel.": [
+  757184,
+  30022
+ ],
+ "Confira a próxima instrução no visor.": [
+  787264,
+  53428
+ ],
+ "Buscando o caminho a pé.": [
+  840704,
+  34481
+ ],
+ "Rota iniciada.": [
+  875200,
+  31137
+ ],
+ "Rota encerrada.": [
+  906368,
+  31137
+ ],
+ "Recalculando a rota.": [
+  937536,
+  27793
+ ],
+ "Você chegou ao destino.": [
+  965376,
+  38939
+ ],
+ "Aguardando sinal de GPS.": [
+  1004352,
+  43397
+ ],
+ "Não encontrei um caminho a pé.": [
+  1047808,
+  38939
+ ],
+ "Confira a conexão para calcular a rota.": [
+  1086784,
+  52313
+ ],
+ "Permita a localização para iniciar a rota.": [
+  1139136,
+  60115
+ ],
+ "Destino não encontrado. Diga o nome e o bairro.": [
+  1199296,
+  77948
+ ],
+ "Em 10 metros, vire à esquerda.": [
+  1277248,
+  47784
+ ],
+ "Em 20 metros, vire à esquerda.": [
+  1325056,
+  55657
+ ],
+ "Em 30 metros, vire à esquerda.": [
+  1380736,
+  57816
+ ],
+ "Em 40 metros, vire à esquerda.": [
+  1438592,
+  58930
+ ],
+ "Em 50 metros, vire à esquerda.": [
+  1497536,
+  59001
+ ],
+ "Em 60 metros, vire à esquerda.": [
+  1556544,
+  60045
+ ],
+ "Em 70 metros, vire à esquerda.": [
+  1616640,
+  51128
+ ],
+ "Em 80 metros, vire à esquerda.": [
+  1667776,
+  55586
+ ],
+ "Em 90 metros, vire à esquerda.": [
+  1723392,
+  57816
+ ],
+ "Em 100 metros, vire à esquerda.": [
+  1781248,
+  50084
+ ],
+ "Em 100 metros, vire à esquerda. Antes que você invente um atalho.": [
+  1831360,
+  106927
+ ],
+ "Em 100 metros, vire à esquerda. Seu senso de direção está oficialmente de folga.": [
+  1938304,
+  134791
+ ],
+ "Em 100 metros, vire à esquerda. O passeio pelo bairro errado fica para outro dia.": [
+  2073152,
+  120301
+ ],
+ "Em 110 metros, vire à esquerda.": [
+  2193472,
+  61159
+ ],
+ "Em 300 metros, vire à esquerda.": [
+  2254656,
+  48970
+ ],
+ "Em 300 metros, vire à esquerda. Antes que você invente um atalho.": [
+  2303680,
+  100239
+ ],
+ "Em 300 metros, vire à esquerda. Seu senso de direção está oficialmente de folga.": [
+  2403968,
+  137020
+ ],
+ "Em 300 metros, vire à esquerda. O passeio pelo bairro errado fica para outro dia.": [
+  2540992,
+  132562
+ ],
+ "Em 10 metros, vire à direita.": [
+  2673600,
+  52242
+ ],
+ "Em 20 metros, vire à direita.": [
+  2725888,
+  51199
+ ],
+ "Em 30 metros, vire à direita.": [
+  2777088,
+  62274
+ ],
+ "Em 40 metros, vire à direita.": [
+  2839424,
+  63388
+ ],
+ "Em 50 metros, vire à direita.": [
+  2902848,
+  48970
+ ],
+ "Em 60 metros, vire à direita.": [
+  2951872,
+  64503
+ ],
+ "Em 70 metros, vire à direita.": [
+  3016384,
+  55586
+ ],
+ "Em 80 metros, vire à direita.": [
+  3072000,
+  60044
+ ],
+ "Em 90 metros, vire à direita.": [
+  3132096,
+  62274
+ ],
+ "Em 100 metros, vire à direita.": [
+  3194432,
+  38939
+ ],
+ "Em 100 metros, vire à direita. Antes que você invente um atalho.": [
+  3233408,
+  118072
+ ],
+ "Em 100 metros, vire à direita. Seu senso de direção está oficialmente de folga.": [
+  3351488,
+  120301
+ ],
+ "Em 100 metros, vire à direita. O passeio pelo bairro errado fica para outro dia.": [
+  3471808,
+  124760
+ ],
+ "Em 110 metros, vire à direita.": [
+  3596608,
+  65617
+ ],
+ "Em 300 metros, vire à direita.": [
+  3662272,
+  56772
+ ],
+ "Em 300 metros, vire à direita. Antes que você invente um atalho.": [
+  3719104,
+  139249
+ ],
+ "Em 300 metros, vire à direita. Seu senso de direção está oficialmente de folga.": [
+  3858368,
+  128103
+ ],
+ "Em 300 metros, vire à direita. O passeio pelo bairro errado fica para outro dia.": [
+  3986496,
+  123645
+ ],
+ "Em 10 metros, siga em frente.": [
+  4110144,
+  51128
+ ],
+ "Em 20 metros, siga em frente.": [
+  4161280,
+  57886
+ ],
+ "Em 30 metros, siga em frente.": [
+  4219200,
+  61160
+ ],
+ "Em 40 metros, siga em frente.": [
+  4280384,
+  62274
+ ],
+ "Em 50 metros, siga em frente.": [
+  4342720,
+  62344
+ ],
+ "Em 60 metros, siga em frente.": [
+  4405120,
+  63389
+ ],
+ "Em 70 metros, siga em frente.": [
+  4468544,
+  54472
+ ],
+ "Em 80 metros, siga em frente.": [
+  4523072,
+  58930
+ ],
+ "Em 90 metros, siga em frente.": [
+  4582016,
+  61160
+ ],
+ "Em 100 metros, siga em frente.": [
+  4643200,
+  60115
+ ],
+ "Em 100 metros, siga em frente. Antes que você invente um atalho.": [
+  4703360,
+  105812
+ ],
+ "Em 100 metros, siga em frente. Seu senso de direção está oficialmente de folga.": [
+  4809216,
+  123645
+ ],
+ "Em 100 metros, siga em frente. O passeio pelo bairro errado fica para outro dia.": [
+  4932864,
+  126989
+ ],
+ "Em 110 metros, siga em frente.": [
+  5059904,
+  64503
+ ],
+ "Em 300 metros, siga em frente.": [
+  5124416,
+  57886
+ ],
+ "Em 300 metros, siga em frente. Antes que você invente um atalho.": [
+  5182336,
+  98010
+ ],
+ "Em 300 metros, siga em frente. Seu senso de direção está oficialmente de folga.": [
+  5280384,
+  134791
+ ],
+ "Em 300 metros, siga em frente. O passeio pelo bairro errado fica para outro dia.": [
+  5415232,
+  143707
+ ],
+ "Em 10 metros, mantenha-se à esquerda.": [
+  5558976,
+  52242
+ ],
+ "Em 20 metros, mantenha-se à esquerda.": [
+  5611264,
+  57815
+ ],
+ "Em 30 metros, mantenha-se à esquerda.": [
+  5669120,
+  62274
+ ],
+ "Em 40 metros, mantenha-se à esquerda.": [
+  5731456,
+  63388
+ ],
+ "Em 50 metros, mantenha-se à esquerda.": [
+  5794880,
+  61159
+ ],
+ "Em 60 metros, mantenha-se à esquerda.": [
+  5856064,
+  64503
+ ],
+ "Em 70 metros, mantenha-se à esquerda.": [
+  5920576,
+  55586
+ ],
+ "Em 80 metros, mantenha-se à esquerda.": [
+  5976192,
+  60044
+ ],
+ "Em 90 metros, mantenha-se à esquerda.": [
+  6036288,
+  62274
+ ],
+ "Em 100 metros, mantenha-se à esquerda.": [
+  6098624,
+  58930
+ ],
+ "Em 110 metros, mantenha-se à esquerda.": [
+  6157568,
+  65617
+ ],
+ "Em 300 metros, mantenha-se à esquerda.": [
+  6223232,
+  63388
+ ],
+ "Em 10 metros, mantenha-se à direita.": [
+  6286656,
+  58930
+ ],
+ "Em 20 metros, mantenha-se à direita.": [
+  6345600,
+  64503
+ ],
+ "Em 30 metros, mantenha-se à direita.": [
+  6410112,
+  68962
+ ],
+ "Em 40 metros, mantenha-se à direita.": [
+  6479104,
+  70076
+ ],
+ "Em 50 metros, mantenha-se à direita.": [
+  6549184,
+  67847
+ ],
+ "Em 60 metros, mantenha-se à direita.": [
+  6617088,
+  71191
+ ],
+ "Em 70 metros, mantenha-se à direita.": [
+  6688320,
+  62274
+ ],
+ "Em 80 metros, mantenha-se à direita.": [
+  6750656,
+  66732
+ ],
+ "Em 90 metros, mantenha-se à direita.": [
+  6817408,
+  68962
+ ],
+ "Em 100 metros, mantenha-se à direita.": [
+  6886400,
+  65618
+ ],
+ "Em 110 metros, mantenha-se à direita.": [
+  6952064,
+  72305
+ ],
+ "Em 300 metros, mantenha-se à direita.": [
+  7024384,
+  70076
+ ],
+ "Em 10 metros, faça uma curva suave à esquerda.": [
+  7094464,
+  74533
+ ],
+ "Em 20 metros, faça uma curva suave à esquerda.": [
+  7169024,
+  80106
+ ],
+ "Em 30 metros, faça uma curva suave à esquerda.": [
+  7249152,
+  84565
+ ],
+ "Em 40 metros, faça uma curva suave à esquerda.": [
+  7333760,
+  85679
+ ],
+ "Em 50 metros, faça uma curva suave à esquerda.": [
+  7419456,
+  83450
+ ],
+ "Em 60 metros, faça uma curva suave à esquerda.": [
+  7502912,
+  86794
+ ],
+ "Em 70 metros, faça uma curva suave à esquerda.": [
+  7589760,
+  77877
+ ],
+ "Em 80 metros, faça uma curva suave à esquerda.": [
+  7667648,
+  82335
+ ],
+ "Em 90 metros, faça uma curva suave à esquerda.": [
+  7750016,
+  84565
+ ],
+ "Em 100 metros, faça uma curva suave à esquerda.": [
+  7834624,
+  81221
+ ],
+ "Em 110 metros, faça uma curva suave à esquerda.": [
+  7915904,
+  87908
+ ],
+ "Em 300 metros, faça uma curva suave à esquerda.": [
+  8003840,
+  85679
+ ],
+ "Em 10 metros, faça uma curva suave à direita.": [
+  8089536,
+  67846
+ ],
+ "Em 20 metros, faça uma curva suave à direita.": [
+  8157440,
+  73419
+ ],
+ "Em 30 metros, faça uma curva suave à direita.": [
+  8230912,
+  77878
+ ],
+ "Em 40 metros, faça uma curva suave à direita.": [
+  8308800,
+  78992
+ ],
+ "Em 50 metros, faça uma curva suave à direita.": [
+  8387840,
+  76763
+ ],
+ "Em 60 metros, faça uma curva suave à direita.": [
+  8464640,
+  80107
+ ],
+ "Em 70 metros, faça uma curva suave à direita.": [
+  8544768,
+  71190
+ ],
+ "Em 80 metros, faça uma curva suave à direita.": [
+  8616000,
+  75648
+ ],
+ "Em 90 metros, faça uma curva suave à direita.": [
+  8691648,
+  77878
+ ],
+ "Em 100 metros, faça uma curva suave à direita.": [
+  8769536,
+  74534
+ ],
+ "Em 110 metros, faça uma curva suave à direita.": [
+  8844096,
+  81221
+ ],
+ "Em 300 metros, faça uma curva suave à direita.": [
+  8925376,
+  78992
+ ],
+ "Em 10 metros, faça uma curva fechada à esquerda.": [
+  9004416,
+  75648
+ ],
+ "Em 20 metros, faça uma curva fechada à esquerda.": [
+  9080064,
+  81221
+ ],
+ "Em 30 metros, faça uma curva fechada à esquerda.": [
+  9161344,
+  85680
+ ],
+ "Em 40 metros, faça uma curva fechada à esquerda.": [
+  9247040,
+  86794
+ ],
+ "Em 50 metros, faça uma curva fechada à esquerda.": [
+  9333888,
+  84565
+ ],
+ "Em 60 metros, faça uma curva fechada à esquerda.": [
+  9418496,
+  87909
+ ],
+ "Em 70 metros, faça uma curva fechada à esquerda.": [
+  9506432,
+  78992
+ ],
+ "Em 80 metros, faça uma curva fechada à esquerda.": [
+  9585472,
+  83450
+ ],
+ "Em 90 metros, faça uma curva fechada à esquerda.": [
+  9668928,
+  85680
+ ],
+ "Em 100 metros, faça uma curva fechada à esquerda.": [
+  9754624,
+  82336
+ ],
+ "Em 110 metros, faça uma curva fechada à esquerda.": [
+  9836992,
+  89023
+ ],
+ "Em 300 metros, faça uma curva fechada à esquerda.": [
+  9926016,
+  86794
+ ],
+ "Em 10 metros, faça uma curva fechada à direita.": [
+  10012864,
+  74533
+ ],
+ "Em 20 metros, faça uma curva fechada à direita.": [
+  10087424,
+  80106
+ ],
+ "Em 30 metros, faça uma curva fechada à direita.": [
+  10167552,
+  84565
+ ],
+ "Em 40 metros, faça uma curva fechada à direita.": [
+  10252160,
+  85679
+ ],
+ "Em 50 metros, faça uma curva fechada à direita.": [
+  10337856,
+  83450
+ ],
+ "Em 60 metros, faça uma curva fechada à direita.": [
+  10421312,
+  86794
+ ],
+ "Em 70 metros, faça uma curva fechada à direita.": [
+  10508160,
+  77877
+ ],
+ "Em 80 metros, faça uma curva fechada à direita.": [
+  10586048,
+  82335
+ ],
+ "Em 90 metros, faça uma curva fechada à direita.": [
+  10668416,
+  84565
+ ],
+ "Em 100 metros, faça uma curva fechada à direita.": [
+  10753024,
+  81221
+ ],
+ "Em 110 metros, faça uma curva fechada à direita.": [
+  10834304,
+  87908
+ ],
+ "Em 300 metros, faça uma curva fechada à direita.": [
+  10922240,
+  85679
+ ],
+ "Em 10 metros, faça o retorno.": [
+  11007936,
+  54471
+ ],
+ "Em 20 metros, faça o retorno.": [
+  11062464,
+  60044
+ ],
+ "Em 30 metros, faça o retorno.": [
+  11122560,
+  64503
+ ],
+ "Em 40 metros, faça o retorno.": [
+  11187072,
+  65617
+ ],
+ "Em 50 metros, faça o retorno.": [
+  11252736,
+  63388
+ ],
+ "Em 60 metros, faça o retorno.": [
+  11316160,
+  66732
+ ],
+ "Em 70 metros, faça o retorno.": [
+  11382912,
+  57815
+ ],
+ "Em 80 metros, faça o retorno.": [
+  11440768,
+  62273
+ ],
+ "Em 90 metros, faça o retorno.": [
+  11503104,
+  64503
+ ],
+ "Em 100 metros, faça o retorno.": [
+  11567616,
+  61159
+ ],
+ "Em 110 metros, faça o retorno.": [
+  11628800,
+  67846
+ ],
+ "Em 300 metros, faça o retorno.": [
+  11696704,
+  65617
+ ],
+ "Em 10 metros, entre na rotatória.": [
+  11762368,
+  54471
+ ],
+ "Em 20 metros, entre na rotatória.": [
+  11816896,
+  60044
+ ],
+ "Em 30 metros, entre na rotatória.": [
+  11876992,
+  64503
+ ],
+ "Em 40 metros, entre na rotatória.": [
+  11941504,
+  65617
+ ],
+ "Em 50 metros, entre na rotatória.": [
+  12007168,
+  63388
+ ],
+ "Em 60 metros, entre na rotatória.": [
+  12070592,
+  66732
+ ],
+ "Em 70 metros, entre na rotatória.": [
+  12137344,
+  57815
+ ],
+ "Em 80 metros, entre na rotatória.": [
+  12195200,
+  62273
+ ],
+ "Em 90 metros, entre na rotatória.": [
+  12257536,
+  64503
+ ],
+ "Em 100 metros, entre na rotatória.": [
+  12322048,
+  61159
+ ],
+ "Em 110 metros, entre na rotatória.": [
+  12383232,
+  67846
+ ],
+ "Em 300 metros, entre na rotatória.": [
+  12451136,
+  65617
+ ],
+ "Em 10 metros, saia da rotatória.": [
+  12516800,
+  55586
+ ],
+ "Em 20 metros, saia da rotatória.": [
+  12572416,
+  61159
+ ],
+ "Em 30 metros, saia da rotatória.": [
+  12633600,
+  65618
+ ],
+ "Em 40 metros, saia da rotatória.": [
+  12699264,
+  66732
+ ],
+ "Em 50 metros, saia da rotatória.": [
+  12766016,
+  64503
+ ],
+ "Em 60 metros, saia da rotatória.": [
+  12830528,
+  67847
+ ],
+ "Em 70 metros, saia da rotatória.": [
+  12898432,
+  58930
+ ],
+ "Em 80 metros, saia da rotatória.": [
+  12957376,
+  63388
+ ],
+ "Em 90 metros, saia da rotatória.": [
+  13020800,
+  65618
+ ],
+ "Em 100 metros, saia da rotatória.": [
+  13086464,
+  62274
+ ],
+ "Em 110 metros, saia da rotatória.": [
+  13148800,
+  68961
+ ],
+ "Em 300 metros, saia da rotatória.": [
+  13217792,
+  66732
+ ],
+ "Em 10 metros, pegue a primeira saída da rotatória.": [
+  13284544,
+  68961
+ ],
+ "Em 20 metros, pegue a primeira saída da rotatória.": [
+  13353536,
+  74534
+ ],
+ "Em 30 metros, pegue a primeira saída da rotatória.": [
+  13428096,
+  78993
+ ],
+ "Em 40 metros, pegue a primeira saída da rotatória.": [
+  13507136,
+  80107
+ ],
+ "Em 50 metros, pegue a primeira saída da rotatória.": [
+  13587264,
+  77878
+ ],
+ "Em 60 metros, pegue a primeira saída da rotatória.": [
+  13665152,
+  81222
+ ],
+ "Em 70 metros, pegue a primeira saída da rotatória.": [
+  13746432,
+  72305
+ ],
+ "Em 80 metros, pegue a primeira saída da rotatória.": [
+  13818752,
+  76763
+ ],
+ "Em 90 metros, pegue a primeira saída da rotatória.": [
+  13895552,
+  78993
+ ],
+ "Em 100 metros, pegue a primeira saída da rotatória.": [
+  13974592,
+  75649
+ ],
+ "Em 110 metros, pegue a primeira saída da rotatória.": [
+  14050304,
+  82336
+ ],
+ "Em 300 metros, pegue a primeira saída da rotatória.": [
+  14132672,
+  80107
+ ],
+ "Em 10 metros, pegue a segunda saída da rotatória.": [
+  14212800,
+  71190
+ ],
+ "Em 20 metros, pegue a segunda saída da rotatória.": [
+  14284032,
+  76763
+ ],
+ "Em 30 metros, pegue a segunda saída da rotatória.": [
+  14360832,
+  81222
+ ],
+ "Em 40 metros, pegue a segunda saída da rotatória.": [
+  14442112,
+  82336
+ ],
+ "Em 50 metros, pegue a segunda saída da rotatória.": [
+  14524480,
+  80107
+ ],
+ "Em 60 metros, pegue a segunda saída da rotatória.": [
+  14604608,
+  83451
+ ],
+ "Em 70 metros, pegue a segunda saída da rotatória.": [
+  14688064,
+  74534
+ ],
+ "Em 80 metros, pegue a segunda saída da rotatória.": [
+  14762624,
+  78992
+ ],
+ "Em 90 metros, pegue a segunda saída da rotatória.": [
+  14841664,
+  81222
+ ],
+ "Em 100 metros, pegue a segunda saída da rotatória.": [
+  14922944,
+  77878
+ ],
+ "Em 110 metros, pegue a segunda saída da rotatória.": [
+  15000832,
+  84565
+ ],
+ "Em 300 metros, pegue a segunda saída da rotatória.": [
+  15085440,
+  82336
+ ],
+ "Em 10 metros, pegue a terceira saída da rotatória.": [
+  15167808,
+  73419
+ ],
+ "Em 20 metros, pegue a terceira saída da rotatória.": [
+  15241280,
+  78992
+ ],
+ "Em 30 metros, pegue a terceira saída da rotatória.": [
+  15320320,
+  83451
+ ],
+ "Em 40 metros, pegue a terceira saída da rotatória.": [
+  15403776,
+  84565
+ ],
+ "Em 50 metros, pegue a terceira saída da rotatória.": [
+  15488384,
+  82336
+ ],
+ "Em 60 metros, pegue a terceira saída da rotatória.": [
+  15570752,
+  85680
+ ],
+ "Em 70 metros, pegue a terceira saída da rotatória.": [
+  15656448,
+  76763
+ ],
+ "Em 80 metros, pegue a terceira saída da rotatória.": [
+  15733248,
+  81221
+ ],
+ "Em 90 metros, pegue a terceira saída da rotatória.": [
+  15814528,
+  83451
+ ],
+ "Em 100 metros, pegue a terceira saída da rotatória.": [
+  15897984,
+  80107
+ ],
+ "Em 110 metros, pegue a terceira saída da rotatória.": [
+  15978112,
+  86794
+ ],
+ "Em 300 metros, pegue a terceira saída da rotatória.": [
+  16064960,
+  84565
+ ],
+ "Em 10 metros, pegue a quarta saída da rotatória.": [
+  16149568,
+  74533
+ ],
+ "Em 20 metros, pegue a quarta saída da rotatória.": [
+  16224128,
+  80106
+ ],
+ "Em 30 metros, pegue a quarta saída da rotatória.": [
+  16304256,
+  84565
+ ],
+ "Em 40 metros, pegue a quarta saída da rotatória.": [
+  16388864,
+  85679
+ ],
+ "Em 50 metros, pegue a quarta saída da rotatória.": [
+  16474560,
+  83450
+ ],
+ "Em 60 metros, pegue a quarta saída da rotatória.": [
+  16558016,
+  86794
+ ],
+ "Em 70 metros, pegue a quarta saída da rotatória.": [
+  16644864,
+  77877
+ ],
+ "Em 80 metros, pegue a quarta saída da rotatória.": [
+  16722752,
+  82335
+ ],
+ "Em 90 metros, pegue a quarta saída da rotatória.": [
+  16805120,
+  84565
+ ],
+ "Em 100 metros, pegue a quarta saída da rotatória.": [
+  16889728,
+  81221
+ ],
+ "Em 110 metros, pegue a quarta saída da rotatória.": [
+  16971008,
+  87908
+ ],
+ "Em 300 metros, pegue a quarta saída da rotatória.": [
+  17058944,
+  85679
+ ],
+ "Em 10 metros, atravesse a via.": [
+  17144640,
+  54471
+ ],
+ "Em 20 metros, atravesse a via.": [
+  17199168,
+  60044
+ ],
+ "Em 30 metros, atravesse a via.": [
+  17259264,
+  64503
+ ],
+ "Em 40 metros, atravesse a via.": [
+  17323776,
+  65617
+ ],
+ "Em 50 metros, atravesse a via.": [
+  17389440,
+  63388
+ ],
+ "Em 60 metros, atravesse a via.": [
+  17452864,
+  66732
+ ],
+ "Em 70 metros, atravesse a via.": [
+  17519616,
+  57815
+ ],
+ "Em 80 metros, atravesse a via.": [
+  17577472,
+  62273
+ ],
+ "Em 90 metros, atravesse a via.": [
+  17639808,
+  64503
+ ],
+ "Em 100 metros, atravesse a via.": [
+  17704320,
+  61159
+ ],
+ "Em 110 metros, atravesse a via.": [
+  17765504,
+  67846
+ ],
+ "Em 300 metros, atravesse a via.": [
+  17833408,
+  65617
+ ],
+ "Em 10 metros, suba as escadas.": [
+  17899072,
+  52242
+ ],
+ "Em 20 metros, suba as escadas.": [
+  17951360,
+  57815
+ ],
+ "Em 30 metros, suba as escadas.": [
+  18009216,
+  62274
+ ],
+ "Em 40 metros, suba as escadas.": [
+  18071552,
+  63388
+ ],
+ "Em 50 metros, suba as escadas.": [
+  18134976,
+  61159
+ ],
+ "Em 60 metros, suba as escadas.": [
+  18196160,
+  64503
+ ],
+ "Em 70 metros, suba as escadas.": [
+  18260672,
+  55586
+ ],
+ "Em 80 metros, suba as escadas.": [
+  18316288,
+  60044
+ ],
+ "Em 90 metros, suba as escadas.": [
+  18376384,
+  62274
+ ],
+ "Em 100 metros, suba as escadas.": [
+  18438720,
+  58930
+ ],
+ "Em 110 metros, suba as escadas.": [
+  18497664,
+  65617
+ ],
+ "Em 300 metros, suba as escadas.": [
+  18563328,
+  63388
+ ],
+ "Em 10 metros, desça as escadas.": [
+  18626752,
+  51128
+ ],
+ "Em 20 metros, desça as escadas.": [
+  18677888,
+  56701
+ ],
+ "Em 30 metros, desça as escadas.": [
+  18734592,
+  61160
+ ],
+ "Em 40 metros, desça as escadas.": [
+  18795776,
+  62274
+ ],
+ "Em 50 metros, desça as escadas.": [
+  18858112,
+  60045
+ ],
+ "Em 60 metros, desça as escadas.": [
+  18918208,
+  63389
+ ],
+ "Em 70 metros, desça as escadas.": [
+  18981632,
+  54472
+ ],
+ "Em 80 metros, desça as escadas.": [
+  19036160,
+  58930
+ ],
+ "Em 90 metros, desça as escadas.": [
+  19095104,
+  61160
+ ],
+ "Em 100 metros, desça as escadas.": [
+  19156288,
+  57816
+ ],
+ "Em 110 metros, desça as escadas.": [
+  19214144,
+  64503
+ ],
+ "Em 300 metros, desça as escadas.": [
+  19278656,
+  62274
+ ],
+ "Em 10 metros, pegue as escadas.": [
+  19340992,
+  52242
+ ],
+ "Em 20 metros, pegue as escadas.": [
+  19393280,
+  57815
+ ],
+ "Em 30 metros, pegue as escadas.": [
+  19451136,
+  62274
+ ],
+ "Em 40 metros, pegue as escadas.": [
+  19513472,
+  63388
+ ],
+ "Em 50 metros, pegue as escadas.": [
+  19576896,
+  61159
+ ],
+ "Em 60 metros, pegue as escadas.": [
+  19638080,
+  64503
+ ],
+ "Em 70 metros, pegue as escadas.": [
+  19702592,
+  55586
+ ],
+ "Em 80 metros, pegue as escadas.": [
+  19758208,
+  60044
+ ],
+ "Em 90 metros, pegue as escadas.": [
+  19818304,
+  62274
+ ],
+ "Em 100 metros, pegue as escadas.": [
+  19880640,
+  58930
+ ],
+ "Em 110 metros, pegue as escadas.": [
+  19939584,
+  65617
+ ],
+ "Em 300 metros, pegue as escadas.": [
+  20005248,
+  63388
+ ],
+ "Em 10 metros, siga pela passarela.": [
+  20068672,
+  52242
+ ],
+ "Em 20 metros, siga pela passarela.": [
+  20120960,
+  57815
+ ],
+ "Em 30 metros, siga pela passarela.": [
+  20178816,
+  62274
+ ],
+ "Em 40 metros, siga pela passarela.": [
+  20241152,
+  63388
+ ],
+ "Em 50 metros, siga pela passarela.": [
+  20304576,
+  61159
+ ],
+ "Em 60 metros, siga pela passarela.": [
+  20365760,
+  64503
+ ],
+ "Em 70 metros, siga pela passarela.": [
+  20430272,
+  55586
+ ],
+ "Em 80 metros, siga pela passarela.": [
+  20485888,
+  60044
+ ],
+ "Em 90 metros, siga pela passarela.": [
+  20545984,
+  62274
+ ],
+ "Em 100 metros, siga pela passarela.": [
+  20608320,
+  58930
+ ],
+ "Em 110 metros, siga pela passarela.": [
+  20667264,
+  65617
+ ],
+ "Em 300 metros, siga pela passarela.": [
+  20732928,
+  63388
+ ],
+ "Em 10 metros, siga pelo túnel.": [
+  20796352,
+  54471
+ ],
+ "Em 20 metros, siga pelo túnel.": [
+  20850880,
+  60044
+ ],
+ "Em 30 metros, siga pelo túnel.": [
+  20910976,
+  64503
+ ],
+ "Em 40 metros, siga pelo túnel.": [
+  20975488,
+  65617
+ ],
+ "Em 50 metros, siga pelo túnel.": [
+  21041152,
+  63388
+ ],
+ "Em 60 metros, siga pelo túnel.": [
+  21104576,
+  66732
+ ],
+ "Em 70 metros, siga pelo túnel.": [
+  21171328,
+  57815
+ ],
+ "Em 80 metros, siga pelo túnel.": [
+  21229184,
+  62273
+ ],
+ "Em 90 metros, siga pelo túnel.": [
+  21291520,
+  64503
+ ],
+ "Em 100 metros, siga pelo túnel.": [
+  21356032,
+  61159
+ ],
+ "Em 110 metros, siga pelo túnel.": [
+  21417216,
+  67846
+ ],
+ "Em 300 metros, siga pelo túnel.": [
+  21485120,
+  65617
+ ],
+ "Em 10 metros, confira a próxima instrução no visor.": [
+  21550784,
+  77877
+ ],
+ "Em 20 metros, confira a próxima instrução no visor.": [
+  21628672,
+  83450
+ ],
+ "Em 30 metros, confira a próxima instrução no visor.": [
+  21712128,
+  87909
+ ],
+ "Em 40 metros, confira a próxima instrução no visor.": [
+  21800064,
+  89023
+ ],
+ "Em 50 metros, confira a próxima instrução no visor.": [
+  21889088,
+  86794
+ ],
+ "Em 60 metros, confira a próxima instrução no visor.": [
+  21975936,
+  90138
+ ],
+ "Em 70 metros, confira a próxima instrução no visor.": [
+  22066112,
+  81221
+ ],
+ "Em 80 metros, confira a próxima instrução no visor.": [
+  22147392,
+  85679
+ ],
+ "Em 90 metros, confira a próxima instrução no visor.": [
+  22233088,
+  87909
+ ],
+ "Em 100 metros, confira a próxima instrução no visor.": [
+  22321024,
+  84565
+ ],
+ "Em 110 metros, confira a próxima instrução no visor.": [
+  22405632,
+  91252
+ ],
+ "Em 300 metros, confira a próxima instrução no visor.": [
+  22496896,
+  89023
+ ]
+}
