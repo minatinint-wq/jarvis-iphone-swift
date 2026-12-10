@@ -361,7 +361,9 @@ enum RealLifeHUDLayout {
         }.frame(width:rect.width,height:rect.height).position(x:rect.midX,y:rect.midY)
     }
     private func information(_ row:RealLifeDetection)->some View {
-        VStack(alignment:.leading,spacing:5) {
+        let confidence=row.carMatch?.confidence ?? Double(row.confidence)
+        let score="Score \(Int(confidence*100))%"
+        return VStack(alignment:.leading,spacing:5) {
             HStack(spacing:5) {
                 Image(systemName:symbol(row));Text(category(row)).tracking(1.3);Spacer()
                 Text("VISUAL").foregroundStyle(.white.opacity(0.45))
@@ -369,7 +371,7 @@ enum RealLifeHUDLayout {
             Text(primary(row)).font(.system(size:headset ? 15:17,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.72).foregroundStyle(.white)
             HStack(spacing:7) {
                 if let color=row.color { Text(color.capitalized) }
-                Text("Score "+String(Int((row.carMatch?.confidence ?? row.confidence)*100))+"%")
+                Text(score)
             }.font(.system(size:10,weight:.medium,design:.monospaced)).foregroundStyle(.white.opacity(0.67))
             if let record=row.registration { Text(record.hudText).font(.system(size:10,weight:.medium)).foregroundStyle(tint(row)).lineLimit(1) }
             else if row.isVehicle,row.carMatch == nil { Text("Modelo ainda não confirmado").font(.system(size:9)).foregroundStyle(.white.opacity(0.5)) }
