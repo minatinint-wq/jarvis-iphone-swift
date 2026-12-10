@@ -82,6 +82,7 @@ struct RealLifeDetection:Identifiable {
 struct RealLifeTracks {
     private var last:[RealLifeDetection]=[]
     private var seen:[UUID:Double]=[:]
+    var recentIDs:Set<UUID> { Set(seen.keys) }
     mutating func update(_ values:[RealLifeDetection],time:Double)->[RealLifeDetection] {
         let previous=last.filter{time-(seen[$0.id] ?? 0)<1.5}
         var used:Set<UUID>=[]

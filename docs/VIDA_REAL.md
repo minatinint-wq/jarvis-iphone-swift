@@ -1,4 +1,14 @@
-# Vida Real — revisão 48
+# Vida Real
+
+## Céu, plantas e veículos na revisão 60
+
+Com o Espaço AR aberto e a localização autorizada, apontar o iPhone para cima ativa o céu nas duas vistas do VR Box. “Jarvis, mostrar aviões” também ativa o céu perto do horizonte. “Jarvis, fechar céu” oculta a camada. O marcador de cada avião mostra o indicativo disponível, a distância estimada e quantos segundos se passaram desde a posição transmitida. O app descarta posições com mais de 35 segundos. Uma leitura LiDAR confiável de um obstáculo próximo pode esconder o marcador naquela direção.
+
+Os voos vêm da rede de receptores da adsb.lol. A consulta envia uma região arredondada. O cálculo com sua posição precisa acontece no iPhone. Uma área sem retornos pode ter cobertura insuficiente. Os astros são calculados localmente a partir da posição e da hora. [API da adsb.lol](https://www.adsb.lol/docs/open-data/api) · [Licença ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
+
+Para identificar uma árvore, enquadre uma folha e parte do ramo. Um botão ou um fruto também pode ajudar. O Jarvis procura plantas automaticamente e aceita “Jarvis, que árvore é essa?”. Quando os quadros sustentam apenas o gênero, ele apresenta o gênero como hipótese. O catálogo inclui 7.806 táxons e foi treinado com flora predominantemente europeia. A cobertura da flora brasileira é parcial. [Modelo botânico do Pl@ntNet](https://huggingface.co/PlantNet/mobilenetv4-conv-s-plantclef2024)
+
+A câmera também analisa carros parados. Enquadre o veículo inteiro e aguarde a indicação de modelo no cartão. O comando “Jarvis, qual ano?” continua separado da identificação visual.
 
 ## Direção da entrega
 

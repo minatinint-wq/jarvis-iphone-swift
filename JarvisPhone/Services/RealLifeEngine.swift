@@ -15,6 +15,7 @@ struct RealLifeText:Identifiable {
 struct RealLifeFrameResult {
     var detections:[RealLifeDetection]=[]
     var sceneTags:[RealLifeSceneTag]=[]
+    var vegetation=false
     var text:[RealLifeText]=[]
     var message:String=""
     var milliseconds:Double=0
@@ -184,7 +185,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                                     result.detections[index].model=vote.confirmed?.model
                                 }
                             }
-                            let live=Set(result.detections.map(\.id));votes=votes.filter{live.contains($0.key)}
+                            let live=tracks.recentIDs;votes=votes.filter{live.contains($0.key)}
                             carVotes=carVotes.filter{live.contains($0.key)}
                             deviceVotes=deviceVotes.filter{live.contains($0.key)}
                             lastCarSamples=lastCarSamples.filter{time-$0.value<6}
@@ -201,6 +202,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                                 } else { sceneTags=[];previousTags=[];vegetationInScene=false }
                             }
                             result.sceneTags=mode == .vision ? sceneTags:[]
+                            result.vegetation=mode == .vision && vegetationInScene
                             let plants=result.detections.indices.filter{result.detections[$0].isPlant}
                             plantVotes=plantVotes.filter{time-$0.value.sampledAt<=4}
                             if !plants.isEmpty { scenePlantVote=PlantVisualVote() }
@@ -275,6 +277,10 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
 
 @MainActor final class RealLifeEngine:ObservableObject {
     let sky=SkyObservation()
+    private var vegetationInView=false
+    private var lookingAtPlant:Bool {
+        detections.contains(where:\.isPlant) || (detections.isEmpty && vegetationInView)
+    }
     @Published private(set) var mode=RealLifeMode.vision
     @Published private(set) var detections:[RealLifeDetection]=[]
     @Published private(set) var sceneTags:[RealLifeSceneTag]=[]
@@ -383,6 +389,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:.vision,readText:selected == .translate,enrich:(!selected.capturesHands && !airStringGestureActive) || identificationPending || yearRequested,plantRequested:identificationPending && identificationKind=="planta",plateTarget:yearRequested ? yearTarget:nil) { [weak self] result in
             Task { @MainActor in
                 guard let self,!self.stopped,self.generation==own,self.mode==selected,!self.paused,!self.spatialCapturePriority else { return }
+                self.vegetationInView=result.vegetation
                 self.sceneTags=result.sceneTags;self.receiveDetections(result.detections);self.text=result.text;self.status=result.message;self.latencyMS=result.milliseconds
                 self.lastDetectionArrival=ProcessInfo.processInfo.systemUptime
                 if self.identificationPending { self.finishIdentification() }
@@ -548,13 +555,13 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
             do { try await Task.sleep(for:.seconds(4)) } catch { return }
             guard let self,self.identificationPending,!self.stopped,!self.spatialCapturePriority else { return }
             self.identificationPending=false
-            self.identification=(self.identificationKind=="planta" || (self.identificationKind=="cena" && self.detections.contains(where: \.isPlant))) ? PlantVisualMatch.guidance : self.identificationKind=="veiculo" || self.mode == .cars ? "Ainda não confirmei o modelo do carro pela aparência. Aproxime e mantenha o veículo inteiro no quadro." : "A câmera ainda não confirmou uma identificação. Aponte e tente novamente."
+            self.identification=(self.identificationKind=="planta" || (self.identificationKind=="cena" && self.lookingAtPlant)) ? PlantVisualMatch.guidance : self.identificationKind=="veiculo" || self.mode == .cars ? "Ainda não confirmei o modelo do carro pela aparência. Aproxime e mantenha o veículo inteiro no quadro." : "A câmera ainda não confirmou uma identificação. Aponte e tente novamente."
             self.identificationReply=self.identification
         }
     }
     private func finishIdentification() {
         let botanical=detections.compactMap(\.plant).first ?? sceneTags.compactMap(\.plant).first
-        if identificationKind=="planta" || (identificationKind=="cena" && (botanical != nil || detections.contains(where: \.isPlant))) {
+        if identificationKind=="planta" || (identificationKind=="cena" && (botanical != nil || lookingAtPlant)) {
             guard let botanical else { return }
             identificationPending=false;identificationTimeout?.cancel()
             identification=botanical.qualifiedName+"."

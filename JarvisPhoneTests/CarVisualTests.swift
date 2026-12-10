@@ -3,6 +3,7 @@ import CoreLocation
 import CoreML
 import Vision
 import CoreImage
+import JavaScriptCore
 import SwiftUI
 @testable import JarvisPhone
 
@@ -154,13 +155,48 @@ final class CarVisualTests:XCTestCase {
     @MainActor func testPlantVoiceAndADSBAircraftDirectionAndExpiry() throws {
         XCTAssertEqual(RemoteAssistant.realLifeLocalAction("Jarvis, que árvore é essa?"),"identificar planta")
         XCTAssertEqual(RemoteAssistant.realLifeLocalAction("mostrar aviões"),"abrir ceu")
-        let json=#"{"time":1000,"states":[["abc123","TEST",null,999,1000,-46.50,-23.45,3000,false,0,0,0,null,3100]]}"#
-        let flight=try XCTUnwrap(SkyFlight.decode(Data(json.utf8),now:1001).first)
+        let json=#"{"now":1000000,"ac":[{"hex":"abc123","type":"adsb_icao","flight":"TEST","seen_pos":1,"lon":-46.50,"lat":-23.45,"alt_geom":10170,"alt_baro":10000},{"hex":"ground","type":"adsb_icao","seen_pos":0,"lon":-46.50,"lat":-23.45,"alt_baro":"ground","alt_geom":2000}]}"#
+        let flights=try SkyFlight.decode(Data(json.utf8),now:1001)
+        XCTAssertEqual(flights.count,1)
+        let flight=try XCTUnwrap(flights.first)
         let loc=CLLocation(latitude:-23.50,longitude:-46.50)
         let (d,_,age)=try XCTUnwrap(flight.bearing(from:loc,now:1001))
         XCTAssertEqual(d.azimuth,0,accuracy:0.2);XCTAssertTrue((22...35).contains(d.altitude));XCTAssertEqual(age,2)
+        let imprecise=CLLocation(coordinate:loc.coordinate,altitude:0,horizontalAccuracy:1200,verticalAccuracy:45,timestamp:Date())
+        XCTAssertNil(flight.bearing(from:imprecise,now:1001))
         XCTAssertNil(flight.bearing(from:loc,now:1040))
         XCTAssertTrue(try SkyFlight.decode(Data(json.utf8),now:1040).isEmpty)
+    }
+
+    @MainActor func testSkyUsesPackagedEphemerisAndRejectsAnObstructedSightline() throws {
+        let js=try XCTUnwrap(JSContext())
+        for file in ["astronomy.browser.min","SkyEphemeris"] {
+            let url=try XCTUnwrap(Bundle.main.url(forResource:file,withExtension:"js"))
+            js.evaluateScript(try String(contentsOf:url,encoding:.utf8))
+            XCTAssertNil(js.exception)
+        }
+        let url=try XCTUnwrap(Bundle.main.url(forResource:"SkyStars",withExtension:"json"))
+        let stars=try XCTUnwrap(JSONSerialization.jsonObject(with:Data(contentsOf:url)) as? [[Any]])
+        XCTAssertEqual(stars.count,62)
+        let noon=try XCTUnwrap(ISO8601DateFormatter().date(from:"2026-12-10T15:00:00Z"))
+        let result=js.objectForKeyedSubscript("skyAt")?.call(withArguments:[noon.timeIntervalSince1970*1000,-23.55,-46.63,760,stars])
+        XCTAssertNil(js.exception)
+        let rows=try XCTUnwrap(result?.toArray() as? [[Any]])
+        let sun=try XCTUnwrap(rows.first{($0.first as? String)=="Sol"})
+        XCTAssertGreaterThan(try XCTUnwrap(sun[3] as? Double),78)
+        func buffer(_ format:OSType)throws->CVPixelBuffer {
+            var value:CVPixelBuffer?
+            XCTAssertEqual(CVPixelBufferCreate(nil,2,1,format,nil,&value),kCVReturnSuccess)
+            return try XCTUnwrap(value)
+        }
+        let map=try buffer(kCVPixelFormatType_DepthFloat32),confidence=try buffer(kCVPixelFormatType_OneComponent8)
+        CVPixelBufferLockBaseAddress(map,[]);CVPixelBufferLockBaseAddress(confidence,[])
+        let depths=try XCTUnwrap(CVPixelBufferGetBaseAddress(map)).assumingMemoryBound(to:Float.self)
+        let qualities=try XCTUnwrap(CVPixelBufferGetBaseAddress(confidence)).assumingMemoryBound(to:UInt8.self)
+        depths[0]=2.5;depths[1] = .nan;qualities[0]=2;qualities[1]=2
+        CVPixelBufferUnlockBaseAddress(confidence,[]);CVPixelBufferUnlockBaseAddress(map,[])
+        XCTAssertTrue(SkyObservation.occluded(map:map,quality:confidence,pixel:CGPoint(x:0.2,y:0.5)))
+        XCTAssertFalse(SkyObservation.occluded(map:map,quality:confidence,pixel:CGPoint(x:0.8,y:0.5)))
     }
 
     func testGeneralARClassifiesCarsFromAutomaticCameraFramesWithoutACommand()throws {

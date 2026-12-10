@@ -25,23 +25,28 @@ struct SkyFlight {
 
     static func decode(_ data:Data,now:Double)throws->[Self] {
         guard let object=try JSONSerialization.jsonObject(with:data) as? [String:Any],
-              object["time"] is NSNumber else { throw CocoaError(.fileReadCorruptFile) }
-        if object["states"] is NSNull { return [] }
-        guard let states=object["states"] as? [[Any]] else { throw CocoaError(.fileReadCorruptFile) }
-        return states.compactMap { row in
-            guard row.count>13,let id=row[0] as? String,let ts=row[3] as? Double,
-                  now-ts >= -3,now-ts<=35, row[8] as? Bool == false,
-                  let lon=row[5] as? Double,let lat=row[6] as? Double,
+              let milliseconds=object["now"] as? Double,
+              let rows=object["ac"] as? [[String:Any]] else { throw CocoaError(.fileReadCorruptFile) }
+        let snapshot=milliseconds/1000
+        return rows.compactMap { row in
+            guard let id=row["hex"] as? String, !id.isEmpty,
+                  let type=row["type"] as? String,type.hasPrefix("adsb_"),
+                  let seconds=row["seen_pos"] as? Double,seconds>=0,seconds<=35,
+                  let lon=row["lon"] as? Double,let lat=row["lat"] as? Double,
                   (-180...180).contains(lon),(-90...90).contains(lat),
-                  let height=row[13] as? Double,height.isFinite else { return nil }
-            let call=(row[1] as? String)?.trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
-            return Self(id:id,name:call.isEmpty ? "Avião":String(call.prefix(10)),lat:lat,lon:lon,height:height,positionTime:ts,
-                        speed:row[9] as? Double ?? 0,course:row[10] as? Double ?? 0,climb:row[11] as? Double ?? 0)
+                  (row["alt_baro"] as? String) != "ground",
+                  let feet=row["alt_geom"] as? Double,feet.isFinite else { return nil }
+            let ts=snapshot-seconds
+            guard now-ts >= -3,now-ts<=35 else { return nil }
+            let call=(row["flight"] as? String)?.trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
+            let course=row["track"] as? Double
+            let knots=course != nil ? row["gs"] as? Double ?? 0 : 0
+            return Self(id:id,name:call.isEmpty ? "Avião":String(call.prefix(10)),lat:lat,lon:lon,height:feet*0.3048,positionTime:ts,
+                        speed:knots*0.514444,course:course ?? 0,climb:(row["geom_rate"] as? Double ?? 0)*0.3048/60)
         }
     }
 
-    // Local tangent plane with Earth curvature. OpenSky's geometric height and
-    // CLLocation.ellipsoidalAltitude are both ellipsoidal, unlike pressure altitude.
+    // Local tangent plane including Earth curvature, using geometric altitude.
     func bearing(from observer:CLLocation,now:Double)->(SkyDirection,Double,Int)? {
         let age=now-positionTime
         guard age >= -3,age<=35 else { return nil }
@@ -57,6 +62,9 @@ struct SkyFlight {
         let up=simd_dot(d,SIMD3(cos(lat0)*cos(lon0),cos(lat0)*sin(lon0),sin(lat0)))+dt*climb
         let distance=hypot(hypot(east,north),up)
         guard up>0,distance>=30,distance<=70_000 else { return nil }
+        // A coarse location can put the marker degrees away from a nearby aircraft.
+        let uncertainty=hypot(max(0,observer.horizontalAccuracy),max(0,observer.verticalAccuracy))
+        guard atan2(uncertainty,distance)<=5*radians else { return nil }
         return (SkyDirection(name:name,kind:"avião",azimuth:atan2(east,north)/radians,altitude:atan2(up,hypot(east,north))/radians),distance/1000,Int(max(0,age)))
     }
 }
@@ -69,7 +77,7 @@ struct SkyMarker:Identifiable {
 @MainActor final class SkyObservation:ObservableObject {
     @Published private(set) var marks:[SkyMarker]=[]
     @Published private(set) var status=""
-    private let location=LocationService()
+    private let location=LocationService(accuracy:kCLLocationAccuracyBest)
     private let motion=CMMotionManager()
     private var script:JSContext?
     private var catalog:[[Any]]=[]
@@ -79,7 +87,7 @@ struct SkyMarker:Identifiable {
     private var nextGPS=Date.distantPast, nextFlights=Date.distantPast, nextStars=Date.distantPast
     private var nextFrame = -Double.infinity
     private var enabled=true, requested=false
-    private var networkState="OpenSky"
+    private var networkState="adsb.lol · ODbL"
     private var requestedLocation=false
     private var skyLocation:CLLocation?
 
@@ -137,10 +145,8 @@ struct SkyMarker:Identifiable {
         nextFlights=now.addingTimeInterval(25)
         // Query a coarse geographic tile. Exact observer coordinates stay on-device.
         let lat=(loc.coordinate.latitude*2).rounded()/2,lon=(loc.coordinate.longitude*2).rounded()/2
-        var url=URLComponents(string:"https://opensky-network.org/api/states/all")!
-        let span=min(2,0.85/max(0.1,cos(lat * .pi/180)))
-        url.queryItems=[("lamin",max(-90,lat-0.85)),("lamax",min(90,lat+0.85)),("lomin",max(-180,lon-span)),("lomax",min(180,lon+span))].map{URLQueryItem(name:$0.0,value:String($0.1))}
-        guard let endpoint=url.url else { return }
+        // 65 nautical miles covers the 70 km display radius and rounding of the tile center.
+        guard let endpoint=URL(string:"https://api.adsb.lol/v2/lat/\(lat)/lon/\(lon)/dist/65") else { return }
         fetch=Task { [weak self] in
             guard let self else { return }
             do {
@@ -150,17 +156,17 @@ struct SkyMarker:Identifiable {
                 guard !Task.isCancelled else { return }
                 guard let response=raw as? HTTPURLResponse else { throw URLError(.badServerResponse) }
                 if response.statusCode==429 {
-                    let delay=Double(response.value(forHTTPHeaderField:"X-Rate-Limit-Retry-After-Seconds") ?? response.value(forHTTPHeaderField:"Retry-After") ?? "") ?? 300
-                    self.nextFlights=Date().addingTimeInterval(max(25,delay));self.networkState="OpenSky · limite de consultas"
+                    let delay=Double(response.value(forHTTPHeaderField:"Retry-After") ?? "") ?? 300
+                    self.nextFlights=Date().addingTimeInterval(max(25,delay));self.networkState="adsb.lol · limite de consultas"
                     self.aircraft=[]
                 } else {
                     guard response.statusCode==200 else { throw URLError(.badServerResponse) }
                     self.aircraft=try SkyFlight.decode(data,now:Date().timeIntervalSince1970)
-                    self.networkState=self.aircraft.isEmpty ? "Sem posições recentes · OpenSky":"OpenSky · ADS-B"
+                    self.networkState=self.aircraft.isEmpty ? "Sem posições recentes · adsb.lol · ODbL":"ADS-B · adsb.lol · ODbL"
                 }
             } catch {
                 guard !Task.isCancelled else { return }
-                self.networkState="OpenSky indisponível";self.aircraft=[]
+                self.networkState="adsb.lol indisponível";self.aircraft=[]
             }
             self.fetch=nil
         }
@@ -208,19 +214,26 @@ struct SkyMarker:Identifiable {
                   !Self.occluded(depth,pixel:p.applying(display)) else { return }
             items.append(SkyMarker(id:id,name:d.name,detail:detail,aircraft:isPlane,point:p))
         }
-        for flight in aircraft {
+        for flight in aircraft where loc.verticalAccuracy>=0 {
             if let (d,km,age)=flight.bearing(from:loc,now:now.timeIntervalSince1970) {
                 project(d,id:flight.id,detail:"ADS-B · \(Int(km.rounded())) km · \(age)s",isPlane:true)
             }
         }
         for d in sky { project(d,id:d.id,detail:"\(d.kind.capitalized) · previsto",isPlane:false) }
-        marks=Array(items.prefix(10));status=networkState
+        marks=Array(items.prefix(10))
+        status=loc.verticalAccuracy<0 || loc.horizontalAccuracy>500
+            ? "GPS impreciso para aviões · "+networkState : networkState
     }
 
     static func occluded(_ depth:ARDepthData?,pixel:CGPoint)->Bool {
-        guard let depth,let quality=depth.confidenceMap,(0..<1).contains(pixel.x),(0..<1).contains(pixel.y) else { return false }
-        let map=depth.depthMap
-        guard CVPixelBufferGetPixelFormatType(map)==kCVPixelFormatType_DepthFloat32 else { return false }
+        guard let depth,let quality=depth.confidenceMap else { return false }
+        return occluded(map:depth.depthMap,quality:quality,pixel:pixel)
+    }
+
+    static func occluded(map:CVPixelBuffer,quality:CVPixelBuffer,pixel:CGPoint)->Bool {
+        guard (0..<1).contains(pixel.x),(0..<1).contains(pixel.y),
+              CVPixelBufferGetPixelFormatType(map)==kCVPixelFormatType_DepthFloat32,
+              CVPixelBufferGetPixelFormatType(quality)==kCVPixelFormatType_OneComponent8 else { return false }
         CVPixelBufferLockBaseAddress(map,.readOnly);CVPixelBufferLockBaseAddress(quality,.readOnly)
         defer { CVPixelBufferUnlockBaseAddress(quality,.readOnly);CVPixelBufferUnlockBaseAddress(map,.readOnly) }
         guard let db=CVPixelBufferGetBaseAddress(map),let qb=CVPixelBufferGetBaseAddress(quality) else { return false }

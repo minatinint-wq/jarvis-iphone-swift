@@ -885,7 +885,7 @@ import ActivityKit
             return content.isEmpty ? nil : "soletrar "+String(content.prefix(80))
         }
         let actions:[String:[String]]=[
-            "abrir ceu":["god eye","god eye view","gods eye","modo ceu","abrir ceu","mostrar ceu","o que tem no ceu","mostrar avioes","que aviao e esse","mostrar planetas"],
+            "abrir ceu":["god eye","god eye view","gods eye","modo ceu","abrir ceu","mostrar ceu","o que tem no ceu","mostrar avioes","que aviao e esse","tem aviao por perto","quais avioes estao perto","que aviao esta passando","mostrar planetas","mostrar estrelas"],
             "fechar ceu":["fechar ceu","ocultar ceu","desligar god eye"],
             "identificar planta":["que planta e essa","qual e essa planta","que planta e essa aqui","qual planta e essa","identifica essa planta","identifique essa planta","que arvore e essa","que arvore e aquela","qual e essa arvore","qual arvore e essa","identifica essa arvore","que flor e essa","qual e a especie dessa planta","qual e a especie dessa arvore","de que arvore e essa folha"],
             "consultar ano veiculo":["qual ano","qual o ano","qual e o ano","de que ano e esse carro","qual ano desse carro","consulta o ano desse carro","qual e o ano desse veiculo"],
