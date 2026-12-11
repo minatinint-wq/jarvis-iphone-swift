@@ -1342,7 +1342,11 @@ final class PhoneCommandTests: XCTestCase {
         try archive.write(to:file)
         try SpatialArchive.activate(nil,at:file)
         XCTAssertFalse(FileManager.default.fileExists(atPath:file.path))
-        let backup=try XCTUnwrap(FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil).first)
+        let entries = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+        let archives = entries.filter { $0.lastPathComponent.hasPrefix("home-") && $0.pathExtension == "json" }
+        XCTAssertEqual(archives.count, 1)
+        let backup = try XCTUnwrap(archives.first)
+        XCTAssertTrue(entries.contains(backup.appendingPathExtension("mapinfo")))
         XCTAssertEqual(try SpatialArchive.load(from:backup)?.world,archive.world)
         try SpatialArchive.activate(backup,at:file)
         XCTAssertEqual(try SpatialArchive.load(from:file)?.world,archive.world)
