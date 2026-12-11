@@ -13,11 +13,23 @@ enum SpatialLibraryIndex {
         ("fantasia","Fantasia","wand.and.stars"),("criaturas","Criaturas","ant"),
         ("medieval","Medieval","building.columns"),("natureza","Natureza","leaf"),
         ("interiores","Interiores","sofa"),("aventura","Aventura","tent"),("outros","Coleção original","cube.box")]
+    private static let voiceAliases: [(String, String)] = {
+        let original: [String: String] = ["raiz":"animated_treant","granito":"animated_stone_golem","lodo":"animated_bog_monster","atlas":"animated_robot","faisca":"animated_fox","draco":"animated_dragon","monstro":"animated_bog_monster","guardiao de madeira":"animated_treant","guardiao":"animated_treant","golem":"animated_stone_golem","monstro de musgo":"animated_bog_monster","dragao":"animated_dragon","personagem":"animated_robot","robo":"animated_robot","raposa":"animated_fox","humanoide":"demo_human","caixa":"demo_box","cadeira":"demo_chair","mesa":"demo_table","abacate":"avocado","garrafa":"waterbottle","lanterna antiga":"lantern","carro":"toycar","peixe":"barramundifish","poltrona":"sheenchair","sofa de veludo":"glamvelvetsofa","tenis":"materialsvariantsshoe","capacete espacial":"scifihelmet","capacete de piloto":"flighthelmet","camera antiga":"antiquecamera","cone":"trafficcone","geladeira":"commercialrefrigerator","relogio":"chronographwatch","cadeira classica":"chairdamaskpurplegold","pufe":"specularsilkpouf","sofa de couro":"sheenwoodleathersofa","luminaria":"anisotropybarnlamp","concha":"iridescenceabalone","vaso de flores":"glassvaseflowers"]
+        var byName = original
+        for row in models {
+            for alias in row.aliases {
+                let name = PhoneIntentPhrases.normalized(alias)
+                if !name.isEmpty { byName[name] = row.id }
+            }
+        }
+        return byName.map { ($0.key, $0.value) }.sorted {
+            $0.0.count == $1.0.count ? $0.0 < $1.0 : $0.0.count > $1.0.count
+        }
+    }()
     static func model(in text:String)->String? {
-        models.flatMap { row in row.aliases.map{(PhoneIntentPhrases.normalized($0),row.id)} }
-            .sorted{$0.0.count>$1.0.count}.first { alias,_ in
-                text.range(of:"\\b"+NSRegularExpression.escapedPattern(for:alias)+"\\b",options:.regularExpression) != nil
-            }?.1
+        voiceAliases.first { alias,_ in
+            text.range(of:"\\b"+NSRegularExpression.escapedPattern(for:alias)+"\\b",options:.regularExpression) != nil
+        }?.1
     }
 }
 
@@ -133,9 +145,6 @@ enum WallARCommand: Equatable {
             for name in ["guardiao","monstro","golem","personagem","mecha","dinossauro"] {
                 if s.hasPrefix(name+" "),let action=creatureActions[String(s.dropFirst(name.count+1))] { return .character(action) }
             }
-            let models:[String:String] = ["raiz":"animated_treant","granito":"animated_stone_golem","lodo":"animated_bog_monster","atlas":"animated_robot","faisca":"animated_fox","draco":"animated_dragon","monstro":"animated_bog_monster","guardiao de madeira":"animated_treant","guardiao":"animated_treant","golem":"animated_stone_golem","monstro de musgo":"animated_bog_monster","dragao":"animated_dragon","personagem":"animated_robot","robo":"animated_robot","raposa":"animated_fox","humanoide":"demo_human","caixa":"demo_box","cadeira":"demo_chair","mesa":"demo_table","abacate":"avocado","garrafa":"waterbottle","lanterna antiga":"lantern","carro":"toycar","peixe":"barramundifish","poltrona":"sheenchair","sofa de veludo":"glamvelvetsofa","tenis":"materialsvariantsshoe","capacete espacial":"scifihelmet","capacete de piloto":"flighthelmet","camera antiga":"antiquecamera","cone":"trafficcone","geladeira":"commercialrefrigerator","relogio":"chronographwatch","cadeira classica":"chairdamaskpurplegold","pufe":"specularsilkpouf","sofa de couro":"sheenwoodleathersofa","luminaria":"anisotropybarnlamp","concha":"iridescenceabalone","vaso de flores":"glassvaseflowers"]
-            if s.range(of:#"^(?:coloca|coloque|cria|crie|adiciona|adicione)\b"#,options:.regularExpression) != nil,
-               let model=models.keys.sorted(by:{$0.count>$1.count}).first(where:{ s.range(of:"\\b"+NSRegularExpression.escapedPattern(for:$0)+"\\b",options:.regularExpression) != nil }).flatMap({models[$0]}) { return .model(model) }
             if ["aumente esse objeto","aumenta esse objeto","aumentar objeto"].contains(s) { return .resizeObject(1.15) }
             if ["diminua esse objeto","diminui esse objeto","diminuir objeto"].contains(s) { return .resizeObject(0.85) }
             if ["leve o objeto para a esquerda","mova o objeto para a esquerda"].contains(s) { return .moveObject(-0.1,0) }

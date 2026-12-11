@@ -479,12 +479,29 @@ enum SpatialPanelGeometry {
             for (index,card) in items(for:destination).enumerated() where PhoneIntentPhrases.normalized(card.0).contains(text) {
                 results.append(.init(module:destination,title:card.0,index:index))
             }
+            if destination == .scenes {
+                var slots: [String: Int] = [:]
+                for model in SpatialAssets.catalog {
+                    // Slot zero in each collection is the back button.
+                    slots[model.category, default: 0] += 1
+                    if PhoneIntentPhrases.normalized(model.title).contains(text) {
+                        results.append(.init(module: .scenes, title: model.title, index: slots[model.category], category: model.category))
+                    }
+                }
+            }
         }
         return results
     }
-    private func items() -> [(String,String,SpatialPanelAction)] { items(for:module) }
+    func openDirectory(_ entry: SpatialDirectoryEntry, tracking: Bool) {
+        guard tracking else { open(entry.module, tracking: false); return }
+        spatialCategory = entry.category
+        open(entry.module, tracking: true, page: entry.page)
+    }
+    private func items() -> [(String,String,SpatialPanelAction)] {
+        if module.canonical == .scenes, let category = spatialCategory { return modelCategoryItems(for: category) }
+        return items(for: module)
+    }
     private func items(for destination: SpatialModule) -> [(String,String,SpatialPanelAction)] {
-        if destination == .scenes || destination == .walls,spatialCategory != nil { return modelCategoryItems }
         switch destination {
         case .dashboard:
             return SpatialModule.navigationCases.filter{$0 != .dashboard}.map { ($0.title,$0.symbol,.module($0)) }
@@ -554,7 +571,7 @@ enum SpatialPanelGeometry {
     }
     private var radialItems:[(String,String,SpatialPanelAction)] {
         if effectsCatalog {
-            if spatialCategory != nil { return modelCategoryItems }
+            if let category = spatialCategory { return modelCategoryItems(for: category) }
             return [("Quarto cyberpunk","sparkles",.wall(.roomCyberpunk(true))),("Caçada da Floresta","scope",.wall(.forestGame("start"))),("Guardião","pawprint.fill",.model("animated_treant")),("Portal na porta","door.left.hand.open",.wall(.doorPortal)),("Quarto floresta","leaf.fill",.wall(.roomForest(true))),("Quarto real","house",.wall(.roomForest(false))), ("Portal na parede","door.left.hand.open",.wall(.portal)),("Fechar portal","xmark",.wall(.closePortal)),("Branco","paintbrush.fill",.wall(.roomWall("white"))),
                     ("Tijolos","square.grid.3x3.fill",.wall(.roomWall("brick"))),
                     ("Robô","figure.wave",.model("animated_robot")),
@@ -575,8 +592,8 @@ enum SpatialPanelGeometry {
         SpatialLibraryIndex.categories.filter{category in SpatialAssets.catalog.contains{$0.category==category.id}}
             .map{($0.title,$0.symbol,.catalogCategory($0.id))}
     }
-    private var modelCategoryItems:[(String,String,SpatialPanelAction)] {
-        [("Todas as coleções","chevron.left",.catalogCategory(nil))] + SpatialAssets.catalog.filter{$0.category==spatialCategory}.map{($0.title,"cube",.model($0.id))}
+    private func modelCategoryItems(for category: String) -> [(String,String,SpatialPanelAction)] {
+        [("Todas as coleções","chevron.left",.catalogCategory(nil))] + SpatialAssets.catalog.filter{$0.category==category}.map{($0.title,"cube",.model($0.id))}
     }
     func wristMenuImage()->UIImage {
         let format=UIGraphicsImageRendererFormat();format.scale=1

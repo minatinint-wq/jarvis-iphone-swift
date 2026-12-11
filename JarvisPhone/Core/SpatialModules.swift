@@ -77,7 +77,8 @@ struct SpatialDirectoryEntry: Identifiable {
     let module: SpatialModule
     let title: String
     let index: Int?
-    var id: String { module.rawValue + "/" + (index.map { String($0) } ?? "") }
+    var category: String? = nil
+    var id: String { [module.rawValue, category, index.map(String.init)].compactMap { $0 }.joined(separator: "/") }
     var page: Int { (index ?? 0) / 4 }
 }
 

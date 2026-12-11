@@ -1475,7 +1475,7 @@ struct WallCameraView: UIViewRepresentable {
                             ForEach(results) { result in
                                 Button {
                                     menuSheet=nil
-                                    controller.panel.open(result.module,tracking:controller.tracking,page:result.page)
+                                    controller.panel.openDirectory(result,tracking:controller.tracking)
                                 } label: {
                                     VStack(alignment:.leading) {
                                         Label(result.module.title,systemImage:result.module.symbol)

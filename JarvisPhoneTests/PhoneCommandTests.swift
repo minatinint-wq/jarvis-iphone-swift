@@ -723,6 +723,7 @@ final class PhoneCommandTests: XCTestCase {
         for (phrase,id) in [("carro","toycar"),("sofa de couro","sheenwoodleathersofa"),("capacete espacial","scifihelmet"),("vaso de flores","glassvaseflowers"),("raposa","animated_fox")] {
             XCTAssertEqual(WallARCommand.parse("coloca um "+phrase,inStudio:true),.model(id))
         }
+        XCTAssertEqual(WallARCommand.parse("coloque flores",inStudio:true),.model("q_nature_pack_flowers"))
     }
     @MainActor func testPortalRendersAnIrregularClippedWorldWithParallax() async throws {
         guard let device=MTLCreateSystemDefaultDevice(),let portal=SpatialPortalRenderer(device:device) else { throw XCTSkip("Metal unavailable") }
@@ -1072,19 +1073,19 @@ final class PhoneCommandTests: XCTestCase {
         XCTAssertFalse(controller.view.isHidden);XCTAssertFalse(controller.view.isPlaying)
         XCTAssertFalse(controller.view.rendersContinuously)
         XCTAssertTrue(controller.view.session === session)
-        XCTAssertEqual(host.eyeFrames[0].width,438);XCTAssertEqual(host.eyeFrames[1].minX,462)
-        XCTAssertEqual(controller.view.frame.width,438)
+        let expectedEyes = [CGRect(x:12,y:0,width:438,height:400), CGRect(x:450,y:0,width:438,height:400)]
+        XCTAssertEqual(host.eyeFrames, expectedEyes)
+        XCTAssertEqual(controller.view.frame, expectedEyes[0])
         XCTAssertEqual(host.eyes.count,2)
         XCTAssertTrue(host.eyes.allSatisfy{$0.clipsToBounds})
         XCTAssertFalse(host.eyes[0].video === host.eyes[1].video)
-        XCTAssertEqual(host.eyes[0].frame.width,438)
-        XCTAssertEqual(host.eyes[1].frame.minX,462)
+        XCTAssertEqual(host.eyes.map(\.frame), expectedEyes)
         let anchor=ARAnchor(name:"headset-event-probe",transform:simd_float4x4(SIMD4(1,0,0,0),SIMD4(0,1,0,0),SIMD4(0,0,1,0),SIMD4(0.3,0,0,1)))
         let marker=SCNNode();controller.worldAnchor=anchor;controller.painted=marker
         controller.receiveTrackedAnchors([anchor]);XCTAssertEqual(marker.position.x,0.3,accuracy:0.001)
         host.configure(headset:false);host.layoutIfNeeded()
         XCTAssertNil(host.output);XCTAssertFalse(controller.view.isHidden)
-        XCTAssertTrue(controller.view.session === session);XCTAssertEqual(controller.view.frame.width,900)
+        XCTAssertTrue(controller.view.session === session);XCTAssertEqual(controller.view.frame,host.bounds)
         marker.position=SCNVector3(-9,0,0);controller.receiveTrackedAnchors([anchor])
         XCTAssertEqual(marker.position.x,0.3,accuracy:0.001)
         controller.stop()
@@ -1119,12 +1120,22 @@ final class PhoneCommandTests: XCTestCase {
     @MainActor func testHoloVideoLayersDisplayBothEyesWithoutWaitingForWorldTracking() async throws {
         guard #available(iOS 17.4,*) else { throw XCTSkip("Video presentation readiness is exposed from iOS 17.4") }
         let controller=WallARController(),host=SpatialHeadsetSurface(controller:controller)
-        let window=UIWindow(frame:UIScreen.main.bounds),root=UIViewController()
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive })
+        let previous = scene.windows.first(where: \.isKeyWindow)
+        let window=UIWindow(windowScene:scene),root=UIViewController()
+        window.frame=scene.coordinateSpace.bounds
         window.rootViewController=root;window.makeKeyAndVisible()
         root.view.backgroundColor = .black
         host.frame=CGRect(x:0,y:100,width:window.bounds.width,height:320)
         root.view.addSubview(host);host.configure(headset:true);host.layoutIfNeeded()
-        defer { host.configure(headset:false);controller.stop();window.isHidden=true }
+        defer { host.configure(headset:false);controller.stop();window.isHidden=true;previous?.makeKeyAndVisible() }
+        XCTAssertEqual(host.eyes.count,2)
+        var clock: CMTimebase?
+        XCTAssertEqual(CMTimebaseCreateWithSourceClock(allocator:kCFAllocatorDefault,sourceClock:CMClockGetHostTimeClock(),timebaseOut:&clock),noErr)
+        let timebase = try XCTUnwrap(clock)
+        for eye in host.eyes { eye.video.controlTimebase = timebase }
+        XCTAssertEqual(CMTimebaseSetTime(timebase,time:.zero),noErr)
+        XCTAssertEqual(CMTimebaseSetRate(timebase,rate:1),noErr)
         var buffer:CVPixelBuffer?
         let attrs:[CFString:Any]=[kCVPixelBufferIOSurfacePropertiesKey:[:]]
         XCTAssertEqual(CVPixelBufferCreate(nil,240,320,kCVPixelFormatType_32BGRA,attrs as CFDictionary,&buffer),kCVReturnSuccess)
@@ -1140,15 +1151,43 @@ final class PhoneCommandTests: XCTestCase {
         }
         XCTAssertFalse(controller.videoRunning,"No world session was started for this camera-only proof")
         XCTAssertTrue(host.eyes.allSatisfy{$0.cameraFrames>0})
+        let readyDeadline = ContinuousClock.now + .seconds(4)
+        while host.eyes.contains(where: { !$0.video.isReadyForDisplay }) && ContinuousClock.now < readyDeadline {
+            try await Task.sleep(for:.milliseconds(25))
+        }
         XCTAssertTrue(host.eyes.allSatisfy{$0.video.isReadyForDisplay},"Both physical video layers must present, not only the shader test")
-        // Read the frame actually displayed by each renderer. XCUIScreen is a
-        // UI-test API and aborts an ordinary hosted XCTest process.
-        let displayed=try host.eyes.map { try XCTUnwrap($0.video.sampleBufferRenderer.displayedPixelBuffer()) }
-        let images=try displayed.map { try XCTUnwrap(CIContext().createCGImage(CIImage(cvPixelBuffer:$0),from:CGRect(x:0,y:0,width:240,height:320))) }
+        // AVSampleBufferVideoRenderer exposes its displayed buffer only at rate zero.
+        // Pause the shared clock after presentation and allow the render server to finish.
+        XCTAssertEqual(CMTimebaseSetRate(timebase,rate:0),noErr)
+        var displayed = [CVPixelBuffer]()
+        let deadline = ContinuousClock.now + .seconds(4)
+        repeat {
+            displayed = host.eyes.compactMap { $0.video.sampleBufferRenderer.displayedPixelBuffer() }
+            if displayed.count == 2 { break }
+            try await Task.sleep(for:.milliseconds(25))
+        } while ContinuousClock.now < deadline
+        XCTAssertEqual(displayed.count,2,"Both real layer renderers must expose a presented frame")
+        guard displayed.count == 2 else { return }
+        let context = CIContext()
+        let images = try displayed.map { buffer in
+            let image = CIImage(cvPixelBuffer:buffer)
+            for (stripe, bgra) in colors.enumerated() {
+                let x = floor(image.extent.width * (CGFloat(stripe) + 0.5) / CGFloat(colors.count))
+                let region = CGRect(x:x,y:floor(image.extent.midY),width:1,height:1)
+                var rgba = [UInt8](repeating:0,count:4)
+                rgba.withUnsafeMutableBytes { data in
+                    context.render(image,toBitmap:data.baseAddress!,rowBytes:4,bounds:region,format:.RGBA8,colorSpace:CGColorSpaceCreateDeviceRGB())
+                }
+                for channel in 0..<3 {
+                    XCTAssertLessThanOrEqual(abs(Int(rgba[channel])-Int(bgra[2-channel])),35,"Unexpected displayed stripe \(stripe)")
+                }
+            }
+            return try XCTUnwrap(context.createCGImage(image,from:image.extent))
+        }
         XCTAssertEqual(UIImage(cgImage:images[0]).pngData(),UIImage(cgImage:images[1]).pngData())
         for (i,image) in images.enumerated() { let attachment=XCTAttachment(image:UIImage(cgImage:image));attachment.name="Holo-displayed-eye-\(i)";attachment.lifetime = .keepAlways;add(attachment) }
         host.frame.size=CGSize(width:400,height:250);host.setNeedsLayout();host.layoutIfNeeded()
-        XCTAssertEqual(host.eyes[0].frame.width,188);XCTAssertEqual(host.eyes[1].frame.minX,212)
+        XCTAssertEqual(host.eyes.map(\.frame),[CGRect(x:12,y:0,width:188,height:250), CGRect(x:200,y:0,width:188,height:250)])
     }
     @MainActor func testHeadsetCompositorRepeatsWholeCameraAndScenePerEye() throws {
         guard let device=MTLCreateSystemDefaultDevice() else { throw XCTSkip("Metal unavailable") }
@@ -1311,23 +1350,58 @@ final class PhoneCommandTests: XCTestCase {
         XCTAssertThrowsError(try SpatialArchive.activate(bad,at:file))
         XCTAssertEqual(try SpatialArchive.load(from:file)?.world,archive.world)
     }
-    @MainActor func testCharactersHaveIndependentSkeletonsAndRealAnimationTracks() throws {
-        for id in SpatialRig.identifiers {
+    @MainActor private func installCatalogModels(_ identifiers: [String]) async throws {
+        let remote = identifiers.filter { !SpatialAssets.isBundled($0) }
+        for start in stride(from: 0, to: remote.count, by: 4) {
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                for id in remote[start..<min(start + 4, remote.count)] {
+                    group.addTask { try await SpatialCloudLibrary.shared.ensure(id) }
+                }
+                try await group.waitForAll()
+            }
+        }
+    }
+
+    @MainActor func testCharactersHaveIndependentSkeletonsAndRealAnimationTracks() async throws {
+        struct AuthoredRig: Decodable {
+            struct Bone: Decodable { let name: String }
+            struct Clip: Decodable { let name: String; let duration: Double }
+            let bones: [Bone]
+            let animations: [Clip]
+        }
+        let ids = SpatialRig.identifiers
+        XCTAssertEqual(Set(ids).count, 26)
+        try await installCatalogModels(ids)
+        for id in ids {
+            defer { SpatialAssets.clear() }
+            let entry = try XCTUnwrap(SpatialAssets.specifications.first { $0["id"] as? String == id }, id)
+            let resource = try XCTUnwrap(entry["rig"] as? String, id)
+            let url = try XCTUnwrap(SpatialAssets.file(resource), resource)
+            let rig = try JSONDecoder().decode(AuthoredRig.self, from: Data(contentsOf: url))
             let a=try SpatialAssets.load(id),b=try SpatialAssets.load(id)
             let jointA=try XCTUnwrap(a.childNode(withName:"rig-joint-0",recursively:true))
             let jointB=try XCTUnwrap(b.childNode(withName:"rig-joint-0",recursively:true))
             XCTAssertFalse(jointA === jointB)
+            XCTAssertGreaterThan(rig.bones.count, SpatialAssets.isBundled(id) ? 20 : 1, id)
             var skins=0
             a.enumerateChildNodes { node,_ in
                 if let skinner=node.skinner {
-                    skins+=1;XCTAssertGreaterThan(skinner.bones.count,20);XCTAssertNotNil(skinner.skeleton)
+                    skins+=1;XCTAssertEqual(skinner.bones.count,rig.bones.count,id);XCTAssertNotNil(skinner.skeleton)
                     XCTAssertEqual(skinner.boneIndices.bytesPerComponent,2)
                     XCTAssertEqual(skinner.boneWeights.vectorCount,skinner.boneIndices.vectorCount)
                 }
             }
-            XCTAssertGreaterThan(skins,0)
+            let parts = try XCTUnwrap(entry["parts"] as? [[String: Any]], id)
+            XCTAssertGreaterThan(parts.count, 0, id)
+            XCTAssertEqual(skins, parts.count, id)
             XCTAssertNotNil(jointA.animation(forKey:"rig-motion"))
-            XCTAssertTrue(SpatialRig.play(a,clip:id == "animated_robot" ? "Wave" : "Run"))
+            XCTAssertFalse(rig.animations.isEmpty, id)
+            XCTAssertEqual(SpatialRig.clips(in: a), rig.animations.map(\.name), id)
+            for clip in rig.animations {
+                XCTAssertTrue(SpatialRig.play(a, clip: clip.name), "\(id) / \(clip.name)")
+                let track = try XCTUnwrap(jointA.animation(forKey: "rig-motion"), id)
+                XCTAssertEqual(track.duration, clip.duration, accuracy: 0.001, "\(id) / \(clip.name)")
+            }
             XCTAssertFalse(SpatialRig.play(a,clip:"nonexistent"))
         }
         XCTAssertEqual(WallARCommand.parse("coloque um robô aqui",inStudio:true),.model("animated_robot"))
@@ -1482,18 +1556,34 @@ final class PhoneCommandTests: XCTestCase {
             world.stop()
         }
     }
-    @MainActor func testTwentyAdditionalModelsRenderActualGeometry() throws {
-        XCTAssertEqual(SpatialAssets.catalog.filter { !$0.id.hasPrefix("demo_") && !$0.id.hasPrefix("animated_") }.count,22)
+    @MainActor func testTwentyAdditionalModelsRenderActualGeometry() async throws {
+        let items = SpatialAssets.catalog.filter { !$0.id.hasPrefix("demo_") && !$0.id.hasPrefix("animated_") }
+        XCTAssertEqual(items.filter { SpatialAssets.isBundled($0.id) }.count, 22)
+        XCTAssertEqual(items.filter { !SpatialAssets.isBundled($0.id) }.count, 23)
         XCTAssertEqual(Set(SpatialAssets.catalog.map(\.id)).count,SpatialAssets.catalog.count)
-        guard let device=MTLCreateSystemDefaultDevice() else { throw XCTSkip("Metal unavailable") }
-        let atlas=UIGraphicsImageRenderer(size:CGSize(width:1400,height:1750)).image { ctx in
-            UIColor.black.setFill();ctx.fill(CGRect(x:0,y:0,width:1400,height:1750))
-            for (i,item) in SpatialAssets.catalog.filter({ !$0.id.hasPrefix("demo_") && !$0.id.hasPrefix("animated_") }).enumerated() {
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        try await installCatalogModels(items.map(\.id))
+        let size = CGSize(width: 1400, height: max(1, (items.count + 4) / 5) * 350)
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1
+        let atlas=UIGraphicsImageRenderer(size:size,format:format).image { ctx in
+            UIColor.black.setFill();ctx.fill(CGRect(origin:.zero,size:size))
+            for (i,item) in items.enumerated() {
+                autoreleasepool {
                 do {
+                    defer { SpatialAssets.clear() }
+                    let entry = try XCTUnwrap(SpatialAssets.specifications.first { $0["id"] as? String == item.id }, item.id)
+                    let expected = try XCTUnwrap(entry["triangles"] as? Int, item.id)
                     let scene=SCNScene();scene.background.contents=UIColor(white:0.08,alpha:1)
                     let model=try SpatialAssets.load(item.id);scene.rootNode.addChildNode(model)
-                    var triangles=0;model.enumerateChildNodes { node,_ in triangles += node.geometry?.elements.reduce(0,{$0+$1.primitiveCount}) ?? 0 }
-                    XCTAssertGreaterThan(triangles,500,item.id)
+                    func triangles(in node: SCNNode) -> Int {
+                        let elements = node.geometry?.elements ?? []
+                        XCTAssertTrue(elements.allSatisfy { $0.primitiveType == .triangles }, item.id)
+                        return elements.reduce(0) { $0 + $1.primitiveCount }
+                    }
+                    var actual = triangles(in: model)
+                    model.enumerateChildNodes { node, _ in actual += triangles(in: node) }
+                    XCTAssertGreaterThan(expected, SpatialAssets.isBundled(item.id) ? 500 : 0, item.id)
+                    XCTAssertEqual(actual, expected, item.id)
                     let camera=SCNNode();camera.camera=SCNCamera();camera.position=SCNVector3(1.2,0.9,1.5);camera.look(at:SCNVector3(0,0.4,0))
                     scene.rootNode.addChildNode(camera)
                     let light=SCNNode();light.light=SCNLight();light.light?.type = .directional;light.light?.intensity=900;light.eulerAngles=SCNVector3(-0.7,-0.4,0);scene.rootNode.addChildNode(light)
@@ -1504,11 +1594,12 @@ final class PhoneCommandTests: XCTestCase {
                     let origin=CGPoint(x:CGFloat((i%5)*280),y:CGFloat((i/5)*350))
                     image.draw(at:origin)
                     (item.title as NSString).draw(in:CGRect(x:origin.x+8,y:origin.y+302,width:264,height:40),withAttributes:[.font:UIFont.systemFont(ofSize:18),.foregroundColor:UIColor.white])
-                    renderer.scene=nil;SpatialAssets.clear()
+                    renderer.scene=nil
                 } catch { XCTFail("Model \(item.id): \(error)") }
+                }
             }
         }
-        let attachment=XCTAttachment(image:atlas);attachment.name="Spatial-22-models-catalog";attachment.lifetime = .keepAlways;add(attachment)
+        let attachment=XCTAttachment(image:atlas);attachment.name="Spatial-\(items.count)-models-catalog";attachment.lifetime = .keepAlways;add(attachment)
     }
     @MainActor func testPortraitPerspectivePanelPreviewAndPagination() throws {
         guard let device=MTLCreateSystemDefaultDevice() else { throw XCTSkip("Metal unavailable") }
@@ -1557,6 +1648,13 @@ final class PhoneCommandTests: XCTestCase {
         for term in ["madeira","Marcar parede","Portal na parede","Raposa","Bosque"] {
             XCTAssertTrue(panel.directory(term).contains{$0.module == .scenes},term)
         }
+        let fox = try XCTUnwrap(panel.directory("Raposa").first { $0.module == .scenes && $0.category == "outros" })
+        let category = SpatialAssets.catalog.filter { $0.category == fox.category }
+        let slot = try XCTUnwrap(category.firstIndex { $0.id == "animated_fox" }) + 1 // First card goes back.
+        XCTAssertEqual(fox.index, slot)
+        XCTAssertEqual(fox.page, slot / 4)
+        panel.openDirectory(fox, tracking: true)
+        XCTAssertTrue(panel.directory("Marcar parede").contains { $0.module == .scenes && $0.category == nil })
         for phrase in ["abrir cenário 3d","abrir medir e pintar","abrir ambientes"] {
             XCTAssertEqual(SpatialModule.opening(phrase),.scenes,phrase)
         }
