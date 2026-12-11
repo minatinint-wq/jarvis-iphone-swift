@@ -38,6 +38,7 @@ import UIKit
         camera.camera=SCNCamera();camera.camera?.zNear=0.04;camera.camera?.zFar=40
         Self.populate(scene)
         renderer.scene=scene;renderer.pointOfView=camera
+        renderer.audioEngine.mainMixerNode.outputVolume=0
         material.lightingModel = .constant;material.isDoubleSided=false
         material.diffuse.contents=UIColor(red:0.06,green:0.13,blue:0.10,alpha:1)
         // A SceneKit Metal render target already matches SCNPlane UVs. The
@@ -104,6 +105,7 @@ import UIKit
         // scene background. The room's sky is actual geometry in this world.
         scene.background.contents=UIColor.clear
         renderer.scene=scene;renderer.pointOfView=camera
+        renderer.audioEngine.mainMixerNode.outputVolume=0
         if !prepared {
             renderer.prepare(scene,shouldAbortBlock:nil)
             // Initialize SceneKit's offscreen pipeline once per world, rather

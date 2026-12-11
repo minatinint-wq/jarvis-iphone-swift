@@ -11,6 +11,7 @@ import SceneKit
     private var patches:[SurfaceMaterialTarget67:(SCNNode,ARAnchor)]=[:]
     var onResult:((Bool)->Void)?
     var isArmed:Bool { pending != nil }
+    func cancelPending() {pending=nil;generation=UUID();busy=false;dwell.reset()}
     func arm(_ ready:SurfaceMaterialReady67,target:SurfaceMaterialTarget67) {
         pending=(ready,target);generation=UUID();busy=false;dwell.reset()
     }
@@ -40,8 +41,22 @@ import SceneKit
         guard result != nil else {return true}
         busy=true;let ticket=generation,target=pending.1,ready=pending.0
         let meshes=frame.anchors.compactMap{$0 as? ARMeshAnchor}
+        if meshes.isEmpty {
+            guard (target == .wall ? plane.classification == .wall:plane.classification == .floor),
+                  let geometry=ColorPlanePatch.geometry(plane:plane,hit:hit.worldTransform.columns.3,neighbours:frame.anchors.compactMap{$0 as? ARPlaneAnchor}) else {busy=false;dwell.reset();onResult?(false);return true}
+            var pose=plane.transform
+            let local=simd_inverse(pose)*frame.camera.transform.columns.3
+            pose.columns.3 += pose.columns.1*(local.y>=0 ? 0.008:-0.008)
+            remove(target)
+            let node=SCNNode(geometry:geometry);node.simdTransform=pose;node.categoryBitMask=1
+            guard ready.apply(to:node) else {onResult?(false);return true}
+            let anchor=ARAnchor(name:"JarvisMaterial67-"+target.rawValue,transform:pose)
+            patches[target]=(node,anchor);view.scene.rootNode.addChildNode(node);view.session.add(anchor:anchor)
+            pending=nil;onResult?(true);return true
+        }
+        let camera=frame.camera.transform.columns.3
         DispatchQueue.global(qos:.userInitiated).async {
-            let patch=Self.patch(meshes:meshes,hit:hit,target:target)
+            let patch=Self.patch(meshes:meshes,hit:hit,target:target,camera:camera)
             Task { @MainActor [weak self] in
                 guard let self,self.generation==ticket else {return};self.busy=false
                 guard let (geometry,pose)=patch else {self.dwell.reset();self.onResult?(false);return}
@@ -55,10 +70,11 @@ import SceneKit
         }
         return true
     }
-    nonisolated private static func patch(meshes:[ARMeshAnchor],hit:ARRaycastResult,target:SurfaceMaterialTarget67)->(SCNGeometry,simd_float4x4)? {
+    nonisolated private static func patch(meshes:[ARMeshAnchor],hit:ARRaycastResult,target:SurfaceMaterialTarget67,camera:SIMD4<Float>)->(SCNGeometry,simd_float4x4)? {
         guard let plane=hit.anchor as? ARPlaneAnchor else {return nil}
         let p=hit.worldTransform.columns.3,origin=SIMD3<Float>(p.x,p.y,p.z)
         var normal=simd_normalize(SIMD3(plane.transform.columns.1.x,plane.transform.columns.1.y,plane.transform.columns.1.z))
+        if target == .wall,simd_dot(SIMD3(camera.x,camera.y,camera.z)-origin,normal)<0 {normal = -normal}
         if target == .floor,normal.y<0 {normal = -normal}
         let right=target == .wall ? simd_normalize(simd_cross(SIMD3<Float>(0,1,0),normal)):simd_normalize(SIMD3(plane.transform.columns.0.x,plane.transform.columns.0.y,plane.transform.columns.0.z))
         guard right.x.isFinite else {return nil}

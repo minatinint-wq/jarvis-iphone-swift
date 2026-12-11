@@ -113,6 +113,7 @@ extension WallARController {
                 self.depthEvidence=evidence
                 geometry?.materials=[self.materials[self.finish] ?? WallMaterials.make(self.finish)]
                 self.painted?.childNodes.first?.geometry=geometry
+                if let node=self.painted?.childNodes.first {self.applyMeasuredMaterial67(to:node)}
                 self.measuredArea=area
                 self.measurement=String(format:"%.2f m² confirmados · %d exclusões",area,holes.count)
                 if visible.isEmpty { self.status="Profundidade ainda insuficiente. Mostre a parede de frente, a menos de 4,5 m." }

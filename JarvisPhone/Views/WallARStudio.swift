@@ -301,7 +301,7 @@ enum WallMeasureMode { case none, outline, opening }
         realLife.applyExistingMaterial67 = { [weak self] ready,target in
             guard let self,target == .wall,self.interactionReady else {return false}
             if let node=self.painted?.childNodes.first,let geometry=node.geometry {
-                if self.originalPaint67 == nil {self.originalPaint67=geometry}
+                self.measuredMaterial67=ready
                 let applied=ready.apply(to:node)
                 if applied {self.panel.close()}
                 return applied
@@ -312,8 +312,8 @@ enum WallMeasureMode { case none, outline, opening }
         }
         realLife.removeExistingMaterial67 = { [weak self] target in
             guard let self,target == .wall else {return}
-            if let geometry=self.originalPaint67 {self.painted?.childNodes.first?.geometry=geometry}
-            self.originalPaint67=nil;self.liveWall.removeMaterial67()
+            self.painted?.childNodes.first?.geometry?.materials=[WallMaterials.make(self.finish)]
+            self.measuredMaterial67=nil;self.liveWall.removeMaterial67()
         }
         realLife.closeProjectedMenu67 = { [weak self] in self?.panel.close() }
         panel.sceneActions = { [weak self] in
@@ -379,7 +379,7 @@ enum WallMeasureMode { case none, outline, opening }
         hands.onSample = { [weak self] sample in
             guard let self else { return }
             if self.handleColorHand(sample) { return }
-            if !self.panel.visible,!self.desktop.isDragging,!self.recoveryBusy,self.realLife.materialPlacement67.hand(sample) {return}
+            if self.interactionReady,!self.realLife.paused,self.realLife.mode == .vision,!self.panel.visible,!self.desktop.isDragging,!self.recoveryBusy,self.realLife.materialPlacement67.hand(sample) {return}
             if self.realLife.interactiveHand(sample, size:self.view.bounds.size) { return }
             let visor=self.realLife.sky.visor
             if self.realLife.mode == .vision && !self.realLife.paused && !self.webWindowVisible && !self.roomSetupPresented &&
@@ -966,7 +966,8 @@ enum WallMeasureMode { case none, outline, opening }
         return edges
     }
 
-    private var originalPaint67:SCNGeometry?
+    func applyMeasuredMaterial67(to node:SCNNode) {if let measuredMaterial67 {_=measuredMaterial67.apply(to:node)}}
+    private var measuredMaterial67:SurfaceMaterialReady67?
     private var colorArmed = false
     private var colorBusy = false
     private var colorGeneration = UUID()
@@ -1329,7 +1330,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
     private func clear(silent: Bool = false) {
         if let anchor = worldAnchor { view.session.remove(anchor:anchor) }
-        worldAnchor = nil; painted?.removeFromParentNode(); painted = nil;originalPaint67=nil
+        worldAnchor = nil; painted?.removeFromParentNode(); painted = nil;measuredMaterial67=nil
         selected=false; approved=false; comparing=false; history.removeAll()
         measureMode = .none; outline=[]; draft=[]; openings=[]; paintRevision += 1
         depthEvidence=WallDepthEvidence(); pointsCount=0; openingsCount=0; measuredArea=0; measurement=""

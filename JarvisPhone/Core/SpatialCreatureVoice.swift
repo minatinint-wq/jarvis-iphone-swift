@@ -48,7 +48,7 @@ struct SpatialCreatureCallGate {
     private var gate=SpatialCreatureCallGate()
     private var muted:Set<String> { get { Set(UserDefaults.standard.stringArray(forKey:"spatial.creatures.muted") ?? []) } set { UserDefaults.standard.set(Array(newValue),forKey:"spatial.creatures.muted") } }
     var enabled:Bool { get { UserDefaults.standard.object(forKey:"spatial.creatures.sound") as? Bool ?? true } set { UserDefaults.standard.set(newValue,forKey:"spatial.creatures.sound");if !newValue { stop() } } }
-    func setMuted(_ id:String,_ value:Bool) { var names=muted;if value { names.insert(id);players[id]?.stop() } else { names.remove(id) };muted=names }
+    func setMuted(_ id:String,_ value:Bool) { var names=muted;if value { names.insert(id);players[id]?.stop();emitters[id]?.removeAllAudioPlayers();emitters[id]?.removeFromParentNode();emitters[id]=nil } else { names.remove(id) };muted=names }
     @discardableResult func play(_ model:String,position:SIMD3<Float>?,camera:simd_float4x4?)->Bool {
         guard enabled,!muted.contains(model),let profile=SpatialCreatureVoice.profile(model),let url=SpatialAssets.file(profile.sound),gate.accept(model,time:ProcessInfo.processInfo.systemUptime) else { return false }
         do {

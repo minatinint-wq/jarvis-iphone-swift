@@ -8,6 +8,11 @@ on:
 
   workflow_dispatch:
     inputs:
+      runner:
+        description: 'macOS runner for xtool and native verification'
+        type: choice
+        options: [macos-26, macos-15, macos-15-intel]
+        default: macos-26
       forest_probe:
         description: Verify forest geometry and typecheck native sources
         type: boolean
@@ -40,7 +45,7 @@ permissions:
 jobs:
   forest:
     if: ${{ inputs.forest_probe }}
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -129,7 +134,7 @@ jobs:
 
     if: ${{ !inputs.gpu_probe && !inputs.video_probe && !inputs.notification_shortcut && !inputs.forest_probe }}
 
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
 
     timeout-minutes: 36
 

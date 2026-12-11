@@ -119,6 +119,8 @@ final class SpatialEyeCompositor {
         camera.simdTransform=transform;camera.camera?.projectionTransform=SCNMatrix4(projection)
         scene.background.contents=UIColor.clear
         renderer.scene=scene;renderer.pointOfView=camera
+        // Only the primary ARSCNView owns sound. The eye compositor renders pixels.
+        renderer.audioEngine.mainMixerNode.outputVolume=0
         let pass=MTLRenderPassDescriptor();pass.colorAttachments[0].texture=world;pass.colorAttachments[0].loadAction = .clear;pass.colorAttachments[0].storeAction = .store
         pass.colorAttachments[0].clearColor=MTLClearColorMake(0,0,0,0)
         pass.depthAttachment.texture=depth;pass.depthAttachment.loadAction = .clear;pass.depthAttachment.storeAction = .store;pass.depthAttachment.clearDepth=1

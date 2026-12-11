@@ -3,7 +3,7 @@ import SwiftUI
 struct SpatialSoundHUD67:View {
     @ObservedObject var sound:SpatialSound67
     var body:some View {
-        if sound.enabled || sound.isSearching || sound.isDownloading {
+        if sound.isPresented || sound.enabled || sound.isSearching || sound.isDownloading {
             VStack(alignment:.leading,spacing:3) {
                 Label(sound.playingTitle ?? "Sons espaciais",systemImage:"speaker.wave.2").foregroundStyle(.cyan)
                 Text(sound.status).font(.system(size:10)).lineLimit(3)

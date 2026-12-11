@@ -38,7 +38,7 @@ enum AdvancedLife67 {
             guard let view=spatialView67 else {return "Aguarde a câmera do AR iniciar."}
             return sound67.handle(text:s,view:view)
         }
-        if SurfaceMaterialCommand67.parse(s) != nil {_=materials67.handle(s);return materials67.status}
+        if SurfaceMaterialCommand67.parse(s) != nil {materialPlacement67.cancelPending();_=materials67.handle(s);return materials67.status}
         if FieldCommand67.parse(s) != nil {field67.resume();_=field67.handle(text:s);return nil}
         return nil
     }

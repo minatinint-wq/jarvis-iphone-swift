@@ -22,14 +22,14 @@ enum LiveWallRegion {
     private let view:ARSCNView
     private var meshes:[UUID:ARMeshAnchor]=[:]
     private var root:SCNNode?
-    private var originalMaterialGeometry67:SCNGeometry?
+    private var originalMaterialGeometry67:[SCNMaterial]?
     func applyMaterial67(_ ready:SurfaceMaterialReady67)->Bool {
         guard let root,let geometry=root.geometry else {return false}
-        if originalMaterialGeometry67 == nil {originalMaterialGeometry67=geometry}
-        return ready.apply(to:root)
+        if originalMaterialGeometry67 == nil {originalMaterialGeometry67=geometry.materials}
+        root.geometry?.materials=[ready.makeMaterial()];return true
     }
     func removeMaterial67() {
-        if let originalMaterialGeometry67 {root?.geometry=originalMaterialGeometry67}
+        if let originalMaterialGeometry67 {root?.geometry?.materials=originalMaterialGeometry67}
         originalMaterialGeometry67=nil
     }
     private var anchor:ARAnchor?
@@ -206,7 +206,7 @@ enum LiveWallRegion {
     func cancel() { onSurface=nil;if capturing { completed=false };ticket=UUID();armed=false;capturing=false;busy=false;gesture.reset() }
     func removePaint() {
         if let anchor { view.session.remove(anchor:anchor) };anchor=nil
-        root?.removeFromParentNode();root=nil;depthNodes.forEach{$0.removeFromParentNode()};depthNodes=[]
+        root?.removeFromParentNode();root=nil;originalMaterialGeometry67=nil;depthNodes.forEach{$0.removeFromParentNode()};depthNodes=[]
     }
     func clear() { cancel();removePaint();meshes=[:];completed=false;capturedSurfaces=false }
 }

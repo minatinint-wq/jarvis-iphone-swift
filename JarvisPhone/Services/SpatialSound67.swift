@@ -4,6 +4,7 @@ import Combine
 import Foundation
 import SceneKit
 import Security
+import UIKit
 
 enum SpatialSoundCommand67: Equatable {
     case enable, mute, stop, repeatSound, localRain, search(String), play(Int)
@@ -306,6 +307,7 @@ actor SpatialSoundLibrary67 {
 /// Never changes AVAudioSession, acquires a microphone, or creates another ARSession.
 @MainActor final class SpatialSound67: ObservableObject {
     @Published private(set) var enabled = false
+    @Published private(set) var isPresented = false
     @Published private(set) var choices = SpatialSoundChoice67.local
     @Published private(set) var status = "Sons locais disponíveis."
     @Published private(set) var isSearching = false
@@ -327,7 +329,24 @@ actor SpatialSoundLibrary67 {
     private var lastUpdate: TimeInterval = -.infinity
     private var playbackGeneration = UUID()
     private var searchGeneration = UUID()
-    init(library: SpatialSoundLibrary67 = SpatialSoundLibrary67()) { self.library = library; listener.name = "sound67-listener" }
+    private var interruptionObserver: NSObjectProtocol?
+    init(library: SpatialSoundLibrary67 = SpatialSoundLibrary67()) {
+        self.library = library; listener.name = "sound67-listener"
+        interruptionObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(), queue: .main) { [weak self] note in
+            guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.suspend()
+                self.status = "Sons pausados após interrupção de áudio."
+            }
+        }
+    }
+    deinit {
+        if let interruptionObserver { NotificationCenter.default.removeObserver(interruptionObserver) }
+        searchTask?.cancel(); playbackTask?.cancel(); portalTask?.cancel()
+    }
 
     func handle(text: String, view: ARSCNView) -> String? {
         guard let command = SpatialSoundCommand67.parse(text) else { return nil }
@@ -343,7 +362,7 @@ actor SpatialSoundLibrary67 {
         return status
     }
     func enable(view: ARSCNView) {
-        attach(view); enabled = true; portalSuppressed = false
+        attach(view); enabled = true; isPresented = true; portalSuppressed = false
         if choices.isEmpty { choices = SpatialSoundChoice67.local }
         status = "Som espacial ativo. Escolha chuva ou portal; diga tocar som 1 ou buscar som de chuva."
     }
@@ -352,11 +371,13 @@ actor SpatialSoundLibrary67 {
         if let old = view, old.audioListener === listener { old.audioListener = previousListener }
         listener.removeFromParentNode(); previousListener = newView.audioListener
         view = newView; newView.scene.rootNode.addChildNode(listener); newView.audioListener = listener
-        if let frame = newView.session.currentFrame { listener.simdTransform = frame.camera.transform }
+        if let frame = newView.session.currentFrame {
+            listener.simdTransform = simd_inverse(frame.camera.viewMatrix(for: newView.window?.windowScene?.interfaceOrientation ?? .portrait))
+        }
     }
     func search(query: String) {
         searchTask?.cancel(); let generation = UUID(); searchGeneration = generation
-        isSearching = true; status = "Buscando sons CC0 no Freesound…"
+        isPresented = true; isSearching = true; status = "Buscando sons CC0 no Freesound…"
         searchTask = Task { [weak self, library] in
             do {
                 let results = try await library.search(query)
@@ -376,11 +397,12 @@ actor SpatialSoundLibrary67 {
         play(choices[number - 1], view: view)
     }
     func play(_ choice: SpatialSoundChoice67, view: ARSCNView) {
-        attach(view); enabled = true; playbackTask?.cancel(); emitter?.removeAllAudioPlayers(); emitter?.removeFromParentNode(); emitter = nil
+        attach(view); enabled = true; isPresented = true; playbackTask?.cancel(); emitter?.removeAllAudioPlayers(); emitter?.removeFromParentNode(); emitter = nil
         let generation = UUID(); playbackGeneration = generation
         currentChoice = choice; playingTitle = nil; isDownloading = true; status = "Preparando \(choice.title)…"
         // Fix the emitter to the world location at selection time, not to the user's head.
-        let transform = view.session.currentFrame?.camera.transform ?? matrix_identity_float4x4
+        let orientation = view.window?.windowScene?.interfaceOrientation ?? .portrait
+        let transform = view.session.currentFrame.map { simd_inverse($0.camera.viewMatrix(for: orientation)) } ?? matrix_identity_float4x4
         let point = transform * SIMD4<Float>(0.65, 0, -1.6, 1)
         playbackTask = Task { [weak self, weak view, library] in
             do {
@@ -423,7 +445,7 @@ actor SpatialSoundLibrary67 {
         lastUpdate = frame.timestamp; attach(view)
         guard case .normal = frame.camera.trackingState else { emitter?.isPaused = true; portalEmitter?.isPaused = true; return }
         emitter?.isPaused = false; portalEmitter?.isPaused = false
-        listener.simdTransform = frame.camera.transform
+        listener.simdTransform = simd_inverse(frame.camera.viewMatrix(for: view.window?.windowScene?.interfaceOrientation ?? .portrait))
         let anchor = frame.anchors.first { $0.name == "JarvisWallPortal" }
         guard !portalSuppressed, let anchor else { clearPortal(); return }
         if portalID == anchor.identifier { portalEmitter?.simdTransform = anchor.transform; return }
@@ -452,7 +474,7 @@ actor SpatialSoundLibrary67 {
         clearPortal(); portalSuppressed = true; playingTitle = nil; currentChoice = nil; status = "Som parado."
     }
     func suspend() {
-        stop(); enabled = false; lastUpdate = -.infinity
+        stop(); enabled = false; isPresented = false; lastUpdate = -.infinity
         if let view, view.audioListener === listener { view.audioListener = previousListener }
         listener.removeFromParentNode(); previousListener = nil; view = nil
     }
