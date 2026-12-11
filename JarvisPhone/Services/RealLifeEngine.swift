@@ -338,6 +338,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     }
 
     private func requestFieldInfo(_ action: String) -> String? {
+        guard !stopped, !paused else { return "Retome a detecção para consultar pelo HUD." }
         let product = action == "consultar produto" || action == "comparar precos"
         let code = recentGTIN
         if product && (code == nil || Date().timeIntervalSince(productSeenAt) > 30) {

@@ -106,7 +106,11 @@ private struct ProductRecord61: Codable {
     private let now: () -> Date
     private static let cacheKey = "jarvis.products.61.v1"
     private var cache: [String: ProductRecord61]
-    private var tasks: [String: Task<String, Never>] = [:]
+    private struct Pending {
+        let task: Task<String, Never>
+        var waiters: Set<UUID>
+    }
+    private var tasks: [String: Pending] = [:]
     private var lastStart: [String: Date] = [:]
     private let localCodeMessage = "Código de circulação interna. Confirme o produto e o preço nesta loja."
     private static let network: URLSession = {
@@ -134,6 +138,7 @@ private struct ProductRecord61: Codable {
     }
 
     func identify(gtin: String) async -> String {
+        guard !Task.isCancelled else { return "" }
         guard let code = ProductGTIN61.valid(gtin) else { return "Código de barras inválido." }
         guard !ProductGTIN61.isStoreCode(code) else { return localCodeMessage }
         let old = cache[code]
@@ -161,6 +166,7 @@ private struct ProductRecord61: Codable {
                 self.persist()
                 return self.identity(name, code: code, cached: false)
             } catch {
+                guard !Task.isCancelled else { return "" }
                 if let name = old?.name { return "Consulta indisponível. " + self.identity(name, code: code, cached: true) }
                 return "Open Food Facts indisponível. Código \(code)."
             }
@@ -168,6 +174,7 @@ private struct ProductRecord61: Codable {
     }
 
     func compare(gtin: String) async -> String {
+        guard !Task.isCancelled else { return "" }
         guard let code = ProductGTIN61.valid(gtin) else { return "Código de barras inválido." }
         guard !ProductGTIN61.isStoreCode(code) else { return localCodeMessage }
         let old = cache[code]
@@ -178,6 +185,7 @@ private struct ProductRecord61: Codable {
             async let pague = self.catalog("www.supermercadospaguemenos.com.br", store: "Pague Menos", code: code)
             async let savegnago = self.catalog("www.savegnago.com.br", store: "Savegnago", code: code)
             let sources = await [pague, savegnago]
+            guard !Task.isCancelled else { return "" }
             var offers = sources.compactMap { $0 }.flatMap { $0 }.sorted { $0.amount < $1.amount }
             var partial = sources.contains(where: { $0 == nil })
             var anySuccess = sources.contains(where: { $0 != nil })
@@ -188,6 +196,7 @@ private struct ProductRecord61: Codable {
                     anySuccess = true
                 } catch { partial = true }
             }
+            guard !Task.isCancelled else { return "" }
             if !anySuccess || (partial && offers.isEmpty && old?.offers.isEmpty == false) {
                 if let old, !old.offers.isEmpty {
                     return "Consulta indisponível. " + self.priceSummary(old, cached: true)
@@ -220,15 +229,36 @@ private struct ProductRecord61: Codable {
     }
 
     private func once(_ operation: String, code: String, action: @escaping @MainActor () async -> String) async -> String {
+        guard !Task.isCancelled else { return "" }
         let key = operation + code
-        if let task = tasks[key] { return await task.value }
-        if recent(lastStart[operation], within: 4) { return "Aguarde alguns segundos para a próxima consulta." }
-        lastStart[operation] = now()
-        let task = Task { await action() }
-        tasks[key] = task
-        let value = await task.value
-        tasks[key] = nil
-        return value
+        let waiter = UUID()
+        let task: Task<String, Never>
+        if let existing = tasks[key] {
+            tasks[key]?.waiters.insert(waiter)
+            task = existing.task
+        } else {
+            if recent(lastStart[operation], within: 4) { return "Aguarde alguns segundos para a próxima consulta." }
+            lastStart[operation] = now()
+            task = Task { await action() }
+            tasks[key] = Pending(task: task, waiters: [waiter])
+        }
+        return await withTaskCancellationHandler {
+            let value = await task.value
+            release(key, waiter: waiter)
+            return Task.isCancelled ? "" : value
+        } onCancel: {
+            Task { @MainActor in self.release(key, waiter: waiter) }
+        }
+    }
+
+    private func release(_ key: String, waiter: UUID) {
+        guard var pending = tasks[key], pending.waiters.remove(waiter) != nil else { return }
+        if pending.waiters.isEmpty {
+            tasks[key] = nil
+            pending.task.cancel()
+        } else {
+            tasks[key] = pending
+        }
     }
 
     private func persist() {
@@ -252,10 +282,12 @@ private struct ProductRecord61: Codable {
     }
 
     private func get(_ url: URL) async throws -> (Data, Int) {
+        try Task.checkCancellation()
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("JarvisPhone/61 (https://github.com/minatinint-wq/jarvis-iphone-swift)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await load(request)
+        try Task.checkCancellation()
         guard data.count <= 512 * 1024, let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         return (data, http.statusCode)
     }

@@ -19,6 +19,16 @@ import Foundation
         let site: Site, topic: Topic, names: [String], fetched: Date
     }
     private let location = LocationService()
+    private var pendingFix: Task<CLLocationCoordinate2D, Error>?
+
+    // Permission sheets briefly interrupt the UI. A repeated request can wait for the same fix.
+    private func coordinateForLookup() async throws -> CLLocationCoordinate2D {
+        if let pendingFix { return try await pendingFix.value }
+        let task = Task { try await location.currentCoordinate() }
+        pendingFix = task
+        defer { pendingFix = nil }
+        return try await task.value
+    }
     private let defaults: UserDefaults
     private let session: URLSession
     private let key = "realLife.fieldGuide61.cache"
@@ -28,7 +38,7 @@ import Foundation
     }
     func lookup(_ topic: Topic) async -> String {
         let coordinate: CLLocationCoordinate2D
-        do { coordinate = try await location.currentCoordinate() }
+        do { coordinate = try await coordinateForLookup() }
         catch { return "Preciso da sua localização para procurar na região." }
         guard !Task.isCancelled else { return "" }
         let site = Site(coordinate)

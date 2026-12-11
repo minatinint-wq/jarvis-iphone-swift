@@ -112,6 +112,33 @@ final class ProductScanner61Tests: XCTestCase {
         XCTAssertTrue(fallback.contains("Pague Menos"))
     }
 
+    @MainActor func testCancellingComparisonStopsBothStoresAndSkipsHistoryAndCache() async {
+        let defaults = storage()
+        let started = expectation(description: "Both retail requests started")
+        started.expectedFulfillmentCount = 2
+        var cancelled = Set<String>()
+        var historyCalls = 0
+        let service = ProductLookup61(defaults: defaults, load: { request in
+            let host = try XCTUnwrap(request.url?.host)
+            if host == "prices.openfoodfacts.org" {
+                historyCalls += 1
+                return self.response(request, #"{"items":[]}"#)
+            }
+            started.fulfill()
+            do { try await Task.sleep(for: .seconds(2)) }
+            catch { cancelled.insert(host); throw error }
+            return self.response(request, "[]")
+        })
+        let comparison = Task { await service.compare(gtin: gtin) }
+        await fulfillment(of: [started], timeout: 2)
+        comparison.cancel()
+        let result = await comparison.value
+        XCTAssertEqual(result, "")
+        XCTAssertEqual(cancelled, ["www.supermercadospaguemenos.com.br", "www.savegnago.com.br"])
+        XCTAssertEqual(historyCalls, 0)
+        XCTAssertNil(defaults.data(forKey: "jarvis.products.61.v1"))
+    }
+
     @MainActor func testHistoricalFallbackRejectsOtherGTINCurrencyUnitsAndFakeStore() async {
         let defaults = storage()
         func row(_ id: Int, _ name: String, _ amount: Double, date: String = "2024-02-01", currency: String = "BRL",

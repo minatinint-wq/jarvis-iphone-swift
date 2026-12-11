@@ -73,13 +73,15 @@ def stage():
         for part in ("Manifest.json", "Data/com.apple.CoreML/model.mlmodel", "Data/com.apple.CoreML/weights/weight.bin"):
             dst = package / part
             dst.parent.mkdir(parents=True, exist_ok=True)
-            with archive.open(MODEL + "/" + part) as src, tempfile.NamedTemporaryFile(dir=dst.parent, delete=False) as out:
+            with tempfile.NamedTemporaryFile(dir=dst.parent, delete=False) as out:
                 tmp = Path(out.name)
-                try:
+            try:
+                with archive.open(MODEL + "/" + part) as src, tmp.open("wb") as out:
                     shutil.copyfileobj(src, out, 1024 * 1024)
-                finally:
-                    out.close()
-            tmp.replace(dst)
+                tmp.chmod(0o644)
+                tmp.replace(dst)
+            finally:
+                tmp.unlink(missing_ok=True)
 
     with assets[LABELS].open(encoding="utf-8-sig", newline="") as source:
         rows = list(csv.DictReader(source))

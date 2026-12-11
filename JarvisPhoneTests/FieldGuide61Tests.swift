@@ -16,6 +16,13 @@ import XCTest
         XCTAssertEqual(engine.handleAction("comparar precos"), "Mostre o código de barras da embalagem e repita o pedido.")
     }
 
+    func testPausedScanDoesNotStartLookup() {
+        let engine = RealLifeEngine()
+        engine.setPaused(true)
+        XCTAssertEqual(engine.handleAction("aves na regiao"), "Retome a detecção para consultar pelo HUD.")
+        XCTAssertEqual(engine.handleAction("comparar precos"), "Retome a detecção para consultar pelo HUD.")
+    }
+
     func testNearbyUsesRoundedPositionAndNamesOnly() throws {
         let site = NearbyFieldGuide61.Site(CLLocationCoordinate2D(latitude: -23.55052, longitude: -46.63331))
         let url = NearbyFieldGuide61.url(site, .landmarks)

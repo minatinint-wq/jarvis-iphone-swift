@@ -52,7 +52,9 @@ import UniformTypeIdentifiers
         }.foregroundStyle(.white)
         .onChange(of: ambientActive, initial: true) { _, active in
             AmbientSound61.shared.setEnabled(active)
-            if !active { engine.clearFieldQuery() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { engine.clearFieldQuery() }
         }
         .onDisappear { AmbientSound61.shared.setEnabled(false); engine.clearFieldQuery() }
         .background(WalkingRouteVoice(route:engine.sky.route,assistant:assistant))
