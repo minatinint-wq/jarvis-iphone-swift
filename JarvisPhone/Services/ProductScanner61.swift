@@ -46,7 +46,11 @@ final class ProductBarcodeReader61 {
             let bytes = base.assumingMemoryBound(to: UInt8.self), stride = CVPixelBufferGetBytesPerRow(pixels)
             return ProductEAN13Scan61.read(width: width, height: height) { x, y in
                 let p = y * stride + x * 4
-                return UInt8((29 * Int(bytes[p]) + 150 * Int(bytes[p + 1]) + 77 * Int(bytes[p + 2])) >> 8)
+                let blue: Int = Int(bytes[p]) * 29
+                let green: Int = Int(bytes[p + 1]) * 150
+                let red: Int = Int(bytes[p + 2]) * 77
+                let luminance: Int = (red + green + blue) / 256
+                return UInt8(luminance)
             }
         default:
             return nil
