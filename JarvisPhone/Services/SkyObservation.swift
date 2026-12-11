@@ -79,6 +79,14 @@ struct SkyMarker:Identifiable {
     @Published private(set) var marks:[SkyMarker]=[]
     @Published private(set) var status=""
     let route=WalkingRouteGuide()
+    let visor=SolarVisor()
+
+    func armSolarVisor() {
+        visor.arm()
+        requestedLocation=true
+        nextGPS = .distantPast
+        nextFrame = -.infinity
+    }
     private let location=LocationService(accuracy:kCLLocationAccuracyBest)
     private let motion=CMMotionManager()
     private var script:JSContext?
@@ -105,9 +113,10 @@ struct SkyMarker:Identifiable {
     func select(_ value:Bool) {
         issFocus=false
         enabled=value;requested=value;requestedLocation=value
+        if !value && !visor.guide && !visor.night { visor.unavailable("") }
         if value { nextGPS = .distantPast } else {
             fetch?.cancel();fetch=nil;orbitTask?.cancel();orbitTask=nil;clearHUD()
-            if !route.active { motion.stopDeviceMotionUpdates() }
+            if !route.active && !visor.guide && !visor.night { motion.stopDeviceMotionUpdates() }
         }
     }
 
@@ -115,6 +124,7 @@ struct SkyMarker:Identifiable {
         motion.stopDeviceMotionUpdates()
         route.pause();orbitTask?.cancel();orbitTask=nil
         gps?.cancel();gps=nil;fetch?.cancel();fetch=nil
+        visor.daylight()
         marks=[];status="";nextFrame = -.infinity
     }
 
@@ -251,34 +261,43 @@ struct SkyMarker:Identifiable {
     }
 
     func update(frame:ARFrame,orientation:UIInterfaceOrientation,size:CGSize) {
-        guard (enabled || route.active),frame.timestamp>=nextFrame,size.width>0,size.height>0 else { return }
+        let visorWanted=visor.guide || visor.night
+        guard (enabled || route.active || visorWanted),frame.timestamp>=nextFrame,size.width>0,size.height>0 else { return }
         nextFrame=frame.timestamp+0.10
         let elevation=asin(min(1,max(-1,-frame.camera.transform.columns.2.y)))*180 / .pi
         let lookingAtSky=enabled && (issFocus || elevation >= (requested ? -12:15))
-        guard lookingAtSky || route.active else {
+        let locateSun=visorWanted && elevation > -23
+        guard lookingAtSky || locateSun || route.active else {
+            visor.unavailable("Sol fora do campo da câmera.")
             if motion.isDeviceMotionActive { motion.stopDeviceMotionUpdates() };clearHUD();return
         }
         if route.active { route.resume() }
-        if lookingAtSky { refreshPosition() }
+        if lookingAtSky || locateSun { refreshPosition() }
         if !motion.isDeviceMotionActive, CMMotionManager.availableAttitudeReferenceFrames().contains(.xTrueNorthZVertical) {
             motion.deviceMotionUpdateInterval=1.0/30
             motion.startDeviceMotionUpdates(using:.xTrueNorthZVertical)
         }
         guard let sample=motion.deviceMotion,abs(sample.timestamp-frame.timestamp)<0.4,sample.magneticField.accuracy != .uncalibrated else {
+            visor.unavailable("Aguardando orientação da bússola.")
             route.setHeading(nil);status="Aguardando orientação da bússola";marks=[];return
         }
         let rot=sample.attitude.rotationMatrix
         if route.active { route.setHeading(hypot(rot.m31,rot.m32)>0.12 ? atan2(rot.m32,-rot.m31)*180 / .pi:nil) }
-        guard lookingAtSky else { clearHUD();return }
+        guard lookingAtSky || locateSun else { visor.unavailable("");clearHUD();return }
         guard let loc=skyLocation,loc.horizontalAccuracy>=0,loc.horizontalAccuracy<=5000,abs(loc.timestamp.timeIntervalSinceNow)<180 else {
+            visor.unavailable("Permita a localização e aguarde o GPS.")
             if requested && status.isEmpty { status="Aguardando localização do iPhone" };if !marks.isEmpty { marks=[] };return
         }
         let now=Date()
-        ephemeris(at:loc,now:now);updateISS(at:loc,now:now)
-        if !issFocus || elevation>0 { refreshFlights(at:loc,now:now) }
+        ephemeris(at:loc,now:now)
+        if lookingAtSky {
+            updateISS(at:loc,now:now)
+            if !issFocus || elevation>0 { refreshFlights(at:loc,now:now) }
+        }
         let portraitToWorld=simd_inverse(frame.camera.viewMatrix(for:.portrait))
         let display=frame.displayTransform(for:orientation,viewportSize:size).inverted()
         let depth=frame.sceneDepth ?? frame.smoothedSceneDepth
+        var attemptedSun=false
         var items:[SkyMarker]=[]
         func project(_ d:SkyDirection,id:String,detail:String,isPlane:Bool) {
             let v=d.vector
@@ -290,6 +309,13 @@ struct SkyMarker:Identifiable {
             let w=portraitToWorld*SIMD4(Float(x)*20,Float(y)*20,Float(min(-0.05,z))*20,1)
             let screen=frame.camera.projectPoint(SIMD3(w.x,w.y,w.z),orientation:orientation,viewportSize:size)
             let p=CGPoint(x:screen.x/size.width,y:screen.y/size.height)
+            if id=="astro|Sol", z < -0.05, (0...1).contains(p.x), (0...1).contains(p.y) {
+                let pixel=p.applying(display)
+                let blocked=Self.occluded(depth,pixel:pixel)
+                let disc=blocked ? nil : SunDisc.locate(in:frame.capturedImage,near:pixel)
+                visor.observe(predicted:p,seen:disc?.applying(display.inverted()),time:frame.timestamp)
+                attemptedSun=true
+            }
             if z >= -0.05 || !(0.06...0.94).contains(p.x) || !(0.08...0.9).contains(p.y) {
                 guard guide else { return }
                 var dx=screen.x-size.width/2,dy=screen.y-size.height/2
@@ -302,13 +328,20 @@ struct SkyMarker:Identifiable {
             guard !Self.occluded(depth,pixel:p.applying(display)) else { return }
             items.append(SkyMarker(id:id,name:d.name,detail:detail,aircraft:isPlane,point:p))
         }
+        if let sun=sky.first(where:{$0.id=="astro|Sol"}) {
+            project(sun,id:sun.id,detail:"Posição prevista",isPlane:false)
+            if !attemptedSun { visor.unavailable("Sol fora do campo da câmera.") }
+        } else {
+            visor.unavailable(script == nil ? "Aguardando a posição do Sol." : "Sol abaixo do horizonte.")
+        }
+        guard lookingAtSky else { clearHUD();return }
         if let d=orbitDirection { project(d,id:"iss",detail:"Órbita prevista",isPlane:false) }
         for flight in aircraft where loc.verticalAccuracy>=0 {
             if let (d,km,age)=flight.bearing(from:loc,now:now.timeIntervalSince1970) {
                 project(d,id:flight.id,detail:"ADS-B · \(Int(km.rounded())) km · \(age)s",isPlane:true)
             }
         }
-        for d in sky { project(d,id:d.id,detail:"\(d.kind.capitalized) · previsto",isPlane:false) }
+        for d in sky where d.id != "astro|Sol" { project(d,id:d.id,detail:"\(d.kind.capitalized) · previsto",isPlane:false) }
         marks=Array(items.prefix(10))
         status=loc.verticalAccuracy<0 || loc.horizontalAccuracy>500
             ? "GPS impreciso para aviões · "+networkState : networkState

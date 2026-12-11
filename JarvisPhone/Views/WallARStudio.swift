@@ -328,6 +328,17 @@ enum WallMeasureMode { case none, outline, opening }
             guard let self else { return }
             if self.handleColorHand(sample) { return }
             if self.realLife.interactiveHand(sample, size:self.view.bounds.size) { return }
+            let visor=self.realLife.sky.visor
+            if self.realLife.mode == .vision && !self.realLife.paused && !self.webWindowVisible && !self.roomSetupPresented &&
+                !self.spatial.placing && !self.panel.isDragging && !self.desktop.isDragging && !self.portal.isDragging && !self.spatial.isDragging {
+                if visor.hand(point:sample?.point,size:self.view.bounds.size,
+                              ratio:sample?.closedFist == true ? .nan : sample?.ratio ?? .nan,
+                              time:sample?.time ?? ProcessInfo.processInfo.systemUptime) {
+                    self.realLife.ambientHand(nil,size:self.view.bounds.size,blocked:true)
+                    self.panel.hand(nil);_=self.desktop.hand(nil);self.spatial.hand(nil)
+                    return
+                }
+            } else { visor.resetHand() }
             self.realLife.hand(sample,size:self.view.bounds.size)
             guard self.interactionReady,!self.recoveryBusy else {
                 // Screen-plane strings do not need a recovered room; existing
@@ -714,6 +725,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
 
     func setHeadset(_ value: Bool) {
+        realLife.sky.visor.resetHand()
         headset=value;hands.reset()
         view.isPlaying=videoRunning;view.rendersContinuously=view.isPlaying
         guard let scene=view.window?.windowScene else { return }
@@ -1108,6 +1120,20 @@ enum WallMeasureMode { case none, outline, opening }
         }
     }
     func apply(_ command: WallARCommand) {
+        if case .solarVisor(let action) = command {
+            switch action {
+            case .arm:
+                cancelColorTransfer(refresh:false)
+                realLife.setMode(.vision)
+                if realLife.paused { realLife.setPaused(false) }
+                realLife.sky.armSolarVisor()
+                feedback("Use a imagem da câmera. Faça a pinça sobre o Sol quando ele estiver marcado.")
+            case .daylight:
+                realLife.sky.visor.daylight()
+                feedback("Modo luz.")
+            }
+            return
+        }
         if case .colorTransfer(let action) = command {
             handleColor(action);return
         }
@@ -1120,7 +1146,7 @@ enum WallMeasureMode { case none, outline, opening }
         if command.requiresSpatialWorkspace { cancelCreation() }
         if command.requiresSpatialWorkspace { realLife.setMode(.vision);spatial.rememberScene=true;spatial.markDirty() }
         switch command {
-        case .createHere, .colorTransfer:break
+        case .createHere, .colorTransfer, .solarVisor:break
         case .creationHelp:
             cancelCreation()
             showCreationMessage("Posso montar um robô, uma árvore ou uma luminária de 10 a 300 centímetros. Diga, por exemplo, cria um robô azul de 80 centímetros.")
@@ -1550,7 +1576,9 @@ struct WallCameraView: UIViewRepresentable {
     @State private var confirmAction: PhoneAction?
     private var cameraLayers: some View {
         ZStack {
-            WallCameraView(controller:controller,headset:controller.headset).frame(maxWidth:.infinity,maxHeight:.infinity).ignoresSafeArea(edges:controller.headset || immersive ? .all : .bottom).allowsHitTesting(webModule == nil && !controller.recoveryBusy)
+            WallCameraView(controller:controller,headset:controller.headset).frame(maxWidth:.infinity,maxHeight:.infinity)
+                .overlay { SolarVisorHUD(visor:controller.realLife.sky.visor,headset:controller.headset) }
+                .ignoresSafeArea(edges:controller.headset || immersive ? .all : .bottom).allowsHitTesting(webModule == nil && !controller.recoveryBusy)
             if !controller.headset && !immersive && !panelVisible && controller.measureMode != .none {
                 Image(systemName:"plus").font(.title.weight(.ultraLight)).foregroundStyle(.white)
                     .shadow(color:.black,radius:2).allowsHitTesting(false)
@@ -1672,7 +1700,7 @@ struct WallCameraView: UIViewRepresentable {
                 }
                 let liveOnly:Bool
                 switch model.wallARRequest?.command {
-                case .createHere?, .colorTransfer?: liveOnly=true
+                case .createHere?, .colorTransfer?, .solarVisor?: liveOnly=true
                 default: liveOnly=false
                 }
                 await controller.start(liveOnly:liveOnly)
@@ -1847,7 +1875,7 @@ struct WallCameraView: UIViewRepresentable {
         guard controller.started, let request = model.wallARRequest else { return }
         model.wallARRequest = nil
         switch request.command {
-        case .createHere,.colorTransfer: webModule=nil;menuSheet=nil
+        case .createHere,.colorTransfer,.solarVisor: webModule=nil;menuSheet=nil
         default:break
         }
         if case .panel(let target) = request.command {

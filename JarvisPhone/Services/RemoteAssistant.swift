@@ -827,6 +827,13 @@ import ActivityKit
         guard !quietUntilCalled else { message = "Em silêncio. Diga “Oi, Jarvis”."; return }
         guard active, !value.isEmpty, value.count <= 2000, !busy, !recording, localRequest == nil else { return }
         let localWords=PhoneVoiceControl.wakeBody(value) ?? PhoneVoiceControl.words(value)
+        if let solar=SolarVisorCommand.parse(localWords) {
+            if studioMode=="wallAR" || openStudio("wallAR") {
+                add(true,value)
+                wallARRequest=WallARRequest(command:.solarVisor(solar))
+            }
+            return
+        }
         if answerColor63(localWords) {return}
         if Self.isRealLifeCloseCommand(localWords),studioMode == "wallAR" {
             studioMode=nil;wallARRequest=nil;realLifeAction=nil;message="Vida Real fechado.";return
