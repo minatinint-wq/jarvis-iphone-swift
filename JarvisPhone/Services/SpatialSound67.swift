@@ -17,7 +17,7 @@ enum SpatialSoundCommand67: Equatable {
         if ["tocar chuva", "tocar som de chuva local"].contains(s) { return .localRain }
         for prefix in ["buscar som de ", "buscar som ", "procurar som de "] where s.hasPrefix(prefix) {
             let query = String(s.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
-            return query.isEmpty ? nil : .search(String(query.prefix(100)))
+            return query.isEmpty || ["de","do","da"].contains(query) ? nil : .search(String(query.prefix(100)))
         }
         if s.hasPrefix("tocar som ") {
             let n = String(s.dropFirst("tocar som ".count))
@@ -65,7 +65,7 @@ enum SpatialSoundPolicy67 {
         return url.path.range(of: pattern, options: .regularExpression) != nil
     }
     static func api(_ url: URL) -> Bool {
-        common(url) && url.host == "freesound.org" && url.path == "/apiv2/search/"
+        common(url) && url.host == "freesound.org" && ["/apiv2/search","/apiv2/search/"].contains(url.path)
     }
     static func source(_ url: URL) -> Bool {
         common(url) && url.host == "freesound.org" && url.path.hasPrefix("/people/") &&
@@ -75,7 +75,7 @@ enum SpatialSoundPolicy67 {
         if license == "Creative Commons 0" { return true }
         guard let u = URL(string: license), ["http", "https"].contains(u.scheme ?? "") else { return false }
         return ["creativecommons.org", "www.creativecommons.org"].contains(u.host ?? "") &&
-            u.path == "/publicdomain/zero/1.0/" && u.user == nil && u.password == nil && u.query == nil
+            ["/publicdomain/zero/1.0","/publicdomain/zero/1.0/"].contains(u.path) && u.user == nil && u.password == nil && u.query == nil
     }
 
     struct Entry: Equatable, Sendable { let id: String; let bytes: Int; let lastUsed: Date }

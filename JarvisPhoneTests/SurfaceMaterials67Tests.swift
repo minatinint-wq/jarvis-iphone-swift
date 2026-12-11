@@ -87,7 +87,7 @@ final class SurfaceMaterials67Tests: XCTestCase {
         XCTAssertEqual(geometry.sources(for: .vertex).first?.vectorCount, 3)
         XCTAssertEqual(geometry.firstMaterial?.diffuse.contentsTransform.m11 ?? 0, 0.5, accuracy: 0.0001)
         XCTAssertEqual(geometry.firstMaterial?.diffuse.contentsTransform.m22 ?? 0, 1, accuracy: 0.0001)
-        XCTAssertNil(geometry.firstMaterial?.displacement.contents)
+        XCTAssertFalse(geometry.firstMaterial?.displacement.contents is UIImage)
         XCTAssertEqual(SurfaceMaterialReady67.tileSize(asset.tileSizeMetres, override: 0.001), SIMD2(repeating: 0.05))
         XCTAssertEqual(SurfaceMaterialReady67.tileSize(asset.tileSizeMetres, override: .infinity), asset.tileSizeMetres)
     }

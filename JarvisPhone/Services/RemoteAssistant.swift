@@ -950,6 +950,7 @@ import ActivityKit
     /// No image/plate/sign is serialized here or sent through the bridge.
     static func extraLifeAction63(_ text:String)->String? {
         let s=PhoneVoiceControl.wakeBody(text) ?? PhoneVoiceControl.words(text)
+        if case .language(let code)?=ARTranslationCommand67.parse(s),let language=["pt":"portugues","en":"ingles","es":"espanhol","fr":"frances","de":"alemao","it":"italiano","ja":"japones"][code] {return "traduzir para "+language}
         if AdvancedLife67.recognizes(s) || ARTranslationCommand67.parse(s) != nil || WorkbenchAction.parse(s) != nil || FieldUtilityCommand.parse(s) != nil || VisualMemoryCommand.parse(s) != nil {return s}
         return nil
     }
