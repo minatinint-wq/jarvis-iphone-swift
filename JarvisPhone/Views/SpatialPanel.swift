@@ -556,7 +556,7 @@ enum SpatialPanelGeometry {
                     ("Modo luz","sun.min",.wall(.solarVisor(.daylight))),
                     ("Limpar pintura","eraser",.wall(.clear)),
                     ("Mão livre","hand.raised",.wall(.colorTransfer(.cancel))),
-                    ("Desenhar","pencil.tip",.studio("sketch")),("Gerar imagem por voz","photo",.command("gere uma imagem")),("Objetos e cenários","cube",.module(.scenes))]
+                    ("Desenhar","pencil.tip",.studio("sketch")),("Gerar imagem por voz","photo",.command("gere uma imagem")),("Objetos e cenários","cube",.module(.scenes)),("Materiais reais","square.stack.3d.up",.command("abrir materiais")),("Sons espaciais","ear",.command("som espacial"))]
         case .scenes,.walls:
             let rows:[(String,String,SpatialPanelAction)] = [("Meu quarto cyberpunk","sparkles",.wall(.roomCyberpunk(true))),("Caçada da Floresta","scope",.wall(.forestGame("start"))),("Pausar jogo","pause",.wall(.forestGame("pause"))),("Continuar jogo","play",.wall(.forestGame("resume"))),("Sair do jogo","xmark",.wall(.forestGame("stop"))),("Floresta do meu quarto","leaf.fill",.wall(.roomForest(true))),("Voltar ao quarto real","house",.wall(.roomForest(false))),("Arma de portal na porta","hand.point.up.left",.wall(.doorPortal)),("Calibrar floresta","viewfinder",.wall(.registerForest)),("Portal na parede","door.left.hand.open",.wall(.portal)),("Fechar portal","xmark",.wall(.closePortal)),
                     ("Parede branca","paintbrush",.wall(.roomWall("white"))),("Tijolos","square.grid.3x3",.wall(.roomWall("brick"))),
@@ -572,9 +572,9 @@ enum SpatialPanelGeometry {
         case .instruments:
             return StudioInstrument.allCases.map { ($0.rawValue,"music.note",.instrument($0)) }
         case .libras:return [("Abrir reconhecimento","hands.sparkles",.studio("libras"))]
-        case .translation:return [("Abrir tradutor","character.bubble",.studio("translate"))]
+        case .translation:return [("Tradução contínua","character.bubble",.command("traducao continua")),("Preparar idiomas offline","arrow.down.circle",.command("preparar traducao offline")),("Ler tradução","speaker.wave.2",.command("ler traducao")),("Parar tradução","xmark",.command("parar traducao"))]
         case .personal:
-            return [("Hora","clock",.command("que horas são")),("Passos hoje","figure.walk",.command("quantos passos hoje")),("Clima","cloud.sun",.command("como está o tempo aqui")),("Minha agenda","calendar",.command("leia minha agenda de hoje")),("Último e-mail","envelope",.command("leia meu último email")),("Última prévia recebida","bell",.command("qual a última notificação")),("Previsão de amanhã","cloud.sun",.command("previsão do tempo para amanhã")),("Notas e lembretes","note.text",.module(.notebook))]
+            return [("Hora","clock",.command("que horas são")),("Passos hoje","figure.walk",.command("quantos passos hoje")),("Clima","cloud.sun",.command("como está o tempo aqui")),("Minha agenda","calendar",.command("leia minha agenda de hoje")),("Último e-mail","envelope",.command("leia meu último email")),("Última prévia recebida","bell",.command("qual a última notificação")),("Previsão de amanhã","cloud.sun",.command("previsão do tempo para amanhã")),("Ambiente na rua","leaf",.command("painel ambiental")),("Farmácias próximas","cross.case",.command("farmacias proximas")),("Água por perto","drop",.command("onde tem agua")),("Diagnóstico AR","viewfinder",.command("compatibilidade ar")),("Notas e lembretes","note.text",.module(.notebook))]
         }
     }
     private func transportItems()->[(String,String,SpatialPanelAction)] {
@@ -636,6 +636,7 @@ enum SpatialPanelGeometry {
         return [("PC","desktopcomputer",.wall(.desktop)),("Web","safari",.module(.browser)),("Spotify","music.note",.module(.spotify)),("Cenários","cube.transparent",.module(.scenes)),("Central","square.grid.2x2",.showInterface),("Fechar","xmark",.close)]
     }
     private var radialPageCount:Int { max(1,(radialItems.count+5)/6) }
+    func refreshCatalog67() {if visible && (module == .scenes || module == .creation) {render()}}
     private func render() {
         hovered=nil
         guard let root else { return };root.childNodes.forEach { $0.removeFromParentNode() };actions.removeAll()

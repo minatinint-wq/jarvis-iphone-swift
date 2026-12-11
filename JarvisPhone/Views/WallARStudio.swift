@@ -298,9 +298,37 @@ enum WallMeasureMode { case none, outline, opening }
             guard let self else { return false }
             return !self.panel.isDragging && !self.desktop.isDragging
         }
+        realLife.applyExistingMaterial67 = { [weak self] ready,target in
+            guard let self,target == .wall,self.interactionReady else {return false}
+            if let node=self.painted?.childNodes.first,let geometry=node.geometry {
+                if self.originalPaint67 == nil {self.originalPaint67=geometry}
+                let applied=ready.apply(to:node)
+                if applied {self.panel.close()}
+                return applied
+            }
+            let applied=self.liveWall.applyMaterial67(ready)
+            if applied {self.panel.close()}
+            return applied
+        }
+        realLife.removeExistingMaterial67 = { [weak self] target in
+            guard let self,target == .wall else {return}
+            if let geometry=self.originalPaint67 {self.painted?.childNodes.first?.geometry=geometry}
+            self.originalPaint67=nil;self.liveWall.removeMaterial67()
+        }
+        realLife.closeProjectedMenu67 = { [weak self] in self?.panel.close() }
         panel.sceneActions = { [weak self] in
             guard let self else { return [] }
             var rows:[(String,String,SpatialPanelAction)]=[]
+            if self.realLife.materials67.isPresented {
+                rows += self.realLife.materials67.results.enumerated().map { i,item in
+                    ("Material \(i+1): "+item.name,"square.stack.3d.up",.command("aplicar material \(i+1)"))
+                }
+            }
+            if self.realLife.sound67.enabled || self.realLife.sound67.choices.count>2 {
+                rows += self.realLife.sound67.choices.prefix(6).enumerated().map { i,item in
+                    ("Som \(i+1): "+item.title,"speaker.wave.2",.command("tocar som \(i+1)"))
+                }
+            }
             if self.spatial.placing || self.spatial.hasSelection {
                 rows += [("Adicionar outro","plus",.wall(.addObject)),
                          ("Interagir","hand.tap",.wall(.interact)),
@@ -351,6 +379,7 @@ enum WallMeasureMode { case none, outline, opening }
         hands.onSample = { [weak self] sample in
             guard let self else { return }
             if self.handleColorHand(sample) { return }
+            if !self.panel.visible,!self.desktop.isDragging,!self.recoveryBusy,self.realLife.materialPlacement67.hand(sample) {return}
             if self.realLife.interactiveHand(sample, size:self.view.bounds.size) { return }
             let visor=self.realLife.sky.visor
             if self.realLife.mode == .vision && !self.realLife.paused && !self.webWindowVisible && !self.roomSetupPresented &&
@@ -803,7 +832,7 @@ enum WallMeasureMode { case none, outline, opening }
 
     func setForeground(_ active: Bool) {
         if active && started { remote.start() } else if !active { remote.stop() }
-        if !active { realLife.sky.suspend() }
+        if !active { realLife.sky.suspend();realLife.suspendAdvanced67() } else {realLife.field67.resume()}
         foreground = active
         if active && started && !recoveryBusy {
             if realLife.mode == .vision,environmentRequested,!roomWall.aligned,!roomRecovery.exhausted { beginForestRegistration() }
@@ -937,6 +966,7 @@ enum WallMeasureMode { case none, outline, opening }
         return edges
     }
 
+    private var originalPaint67:SCNGeometry?
     private var colorArmed = false
     private var colorBusy = false
     private var colorGeneration = UUID()
@@ -1299,7 +1329,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
     private func clear(silent: Bool = false) {
         if let anchor = worldAnchor { view.session.remove(anchor:anchor) }
-        worldAnchor = nil; painted?.removeFromParentNode(); painted = nil
+        worldAnchor = nil; painted?.removeFromParentNode(); painted = nil;originalPaint67=nil
         selected=false; approved=false; comparing=false; history.removeAll()
         measureMode = .none; outline=[]; draft=[]; openings=[]; paintRevision += 1
         depthEvidence=WallDepthEvidence(); pointsCount=0; openingsCount=0; measuredArea=0; measurement=""
@@ -1788,6 +1818,8 @@ struct WallCameraView: UIViewRepresentable {
             .onChange(of:controller.realLife.mode) { _,mode in
                 if model.realLifeMode != mode { model.realLifeMode=mode }
             }
+            .onChange(of:controller.realLife.materials67.results.map(\.id)) { _,_ in controller.panel.refreshCatalog67() }
+            .onChange(of:controller.realLife.sound67.choices.map(\.id)) { _,_ in controller.panel.refreshCatalog67() }
             .onChange(of:model.realLifeAction,initial:true) { _,action in
                 guard let action else { return };model.realLifeAction=nil
                 if let reply=controller.realLife.handleAction(action) { model.wallARFeedback(reply) }

@@ -309,6 +309,17 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
 }
 
 @MainActor final class RealLifeEngine:ObservableObject {
+    let translation67=ARTranslation67()
+    let field67=FieldContext67()
+    let sound67=SpatialSound67()
+    let materials67=SurfaceMaterials67()
+    let materialPlacement67=MaterialPlacement67()
+    weak var spatialView67:ARSCNView?
+    var extrasBound67=false
+    var applyExistingMaterial67:((SurfaceMaterialReady67,SurfaceMaterialTarget67)->Bool)?
+    var removeExistingMaterial67:((SurfaceMaterialTarget67)->Void)?
+    var closeProjectedMenu67:(()->Void)?
+    var translationActive67:Bool { mode == .translate || translation67.enabled }
     let visualMemory = VisualMemoryStore()
     let fieldUtilities = FieldUtilities63()
     let workbench = Workbench63()
@@ -322,7 +333,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         }
         return false
     }
-    func suspendExtras() {visualMemory.suspend();fieldUtilities.stop();workbench.suspend()}
+    func suspendExtras() {visualMemory.suspend();fieldUtilities.stop();workbench.suspend();translation67.suspend();suspendAdvanced67()}
     let sky=SkyObservation()
     private let productLookup = ProductLookup61()
     private let fieldGuide = NearbyFieldGuide61()
@@ -482,6 +493,8 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     }
     func frame(_ frame:ARFrame,view:ARSCNView) {
         guard !stopped else { return }
+        spatialView67=view;bindAdvanced67()
+        if !paused {sound67.update(frame:frame,view:view);materialPlacement67.frame(frame,view:view)}
         pixels=frame.capturedImage
         let face=view.window?.windowScene?.interfaceOrientation ?? .portrait
         if !paused {
@@ -499,11 +512,12 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         let own=generation,selected=mode
         let transform=frame.displayTransform(for:face,viewportSize:view.bounds.size)
         let sampledCamera=frame.camera.transform
-        processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:.vision,readText:selected == .translate || fieldUtilities.needsOCR || workbench.needsOCR,enrich:(!selected.capturesHands && !airStringGestureActive) || identificationPending || yearRequested,plantRequested:identificationPending && identificationKind=="planta",plateTarget:yearRequested ? yearTarget:nil) { [weak self] result in
+        processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:.vision,readText:translationActive67 || fieldUtilities.needsOCR || workbench.needsOCR,enrich:(!selected.capturesHands && !airStringGestureActive) || identificationPending || yearRequested,plantRequested:identificationPending && identificationKind=="planta",plateTarget:yearRequested ? yearTarget:nil) { [weak self] result in
             Task { @MainActor in
                 guard let self,!self.stopped,self.generation==own,self.mode==selected,!self.paused,!self.spatialCapturePriority else { return }
                 self.receiveProduct(result.productCode)
                 self.fieldUtilities.receive(text:result.text)
+                self.translation67.receive(result.text)
                 self.workbench.receive(result.text,camera:sampledCamera)
                 self.vegetationInView=result.vegetation
                 self.sceneTags=result.sceneTags;self.receiveDetections(result.detections);self.text=result.text;self.status=result.message;self.latencyMS=result.milliseconds
@@ -588,6 +602,12 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         player.silence();airBoard.clear();airBoard.notePalette=map.notes;airBoard.mode = .automatic;airStringsVisible=false;musicMap=map;musicNotes=map.notes;music=RealLifeMusicGesture(map:map);status="Mapa de notas atualizado."
     }
     func handleAction(_ command:String)->String? {
+        if AdvancedLife67.recognizes(command) {return handleAdvanced67(command)}
+        if let action=ARTranslationCommand67.parse(command) {
+            objectWillChange.send()
+            if case .language(let code)=action { targetLanguage=code;translated=[:] }
+            return translation67.perform(action)
+        }
         let value=PhoneVoiceControl.words(command)
         if let action=WorkbenchAction.parse(command) {
             guard !paused else {return "Retome a análise para usar a bancada."}

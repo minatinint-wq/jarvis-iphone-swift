@@ -147,6 +147,12 @@ struct WalkingVoiceGuidance {
         end();query=name;title=name;message="Localizando ponto de partida…"
         voiceCue=WalkingVoiceCue(text:"Buscando o caminho a pé.");resume()
     }
+    func begin(_ name:String,coordinate:CLLocationCoordinate2D) {
+        guard CLLocationCoordinate2DIsValid(coordinate) else {return}
+        end();query=name;title=name
+        let item=MKMapItem(placemark:MKPlacemark(coordinate:coordinate));item.name=name;destination=item
+        message="Localizando ponto de partida…";voiceCue=WalkingVoiceCue(text:"Buscando o caminho a pé.");resume()
+    }
     func end(announce: Bool = false) {
         pause();query="";title="";message="";destination=nil;legs=[];index=0
         nextAttempt = .distantPast;offRouteSince=nil;announcedReroute=false;lastReportedIssue=nil;narration=WalkingVoiceGuidance()

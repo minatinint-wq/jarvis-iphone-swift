@@ -46,8 +46,8 @@ import UniformTypeIdentifiers
                     }.background(.black.opacity(0.80),in:Capsule())
                 }.padding(12)
             }
-            if #available(iOS 18.0, *) { RealLifeTranslationTask(engine:engine).allowsHitTesting(false) }
-            else if engine.mode == .translate {
+            if #available(iOS 18.0, *) { RealLifeTranslationTask(engine:engine,translation:engine.translation67).allowsHitTesting(false) }
+            else if engine.translationActive67 {
                 Text("Tradução local requer iOS 18 ou posterior; o reconhecimento de texto continua ativo.")
                     .font(.caption).padding(8).background(.black.opacity(0.8),in:Capsule()).padding(.top,80).frame(maxHeight:.infinity,alignment:.top)
             }
@@ -117,8 +117,8 @@ import UniformTypeIdentifiers
                     HStack { Spacer();Label(assistant.realLifeListening ? "ESCUTA ATIVA":"MIC INATIVO",systemImage:assistant.realLifeListening ? "mic.fill":"mic.slash")
                             .font(.system(size:8,weight:.medium,design:.monospaced)).foregroundStyle(assistant.realLifeListening ? .cyan:.white.opacity(0.6)) }
                 }.padding(.horizontal,14).padding(.top,headset ? 42:60).padding(.bottom,headset || clean ? 8:78).allowsHitTesting(false)
-                if engine.mode == .translate {
-                    ForEach(engine.text) { line in
+                if engine.translationActive67 {
+                    ForEach(engine.text.prefix(headset ? 4:8)) { line in
                         Button { selectedText=line } label: {
                             Text(engine.translated[line.text] ?? line.text).font(.system(size:12,weight:.semibold)).lineLimit(3)
                                 .padding(5).background(.black.opacity(0.80),in:RoundedRectangle(cornerRadius:5))
@@ -164,6 +164,11 @@ import UniformTypeIdentifiers
                     VisualMemoryHUD(memory:engine.visualMemory)
                     WorkbenchHUD(shop:engine.workbench)
                     FieldUtilitiesHUD63(tools:engine.fieldUtilities)
+                    VStack {Spacer();HStack {Spacer();VStack(alignment:.trailing,spacing:6) {
+                        FieldContextHUD67(context:engine.field67)
+                        SurfaceMaterialsHUD67(materials:engine.materials67)
+                        SpatialSoundHUD67(sound:engine.sound67)
+                    }.frame(maxWidth:280)}}.padding(.horizontal,8).padding(.bottom,headset || clean ? 40:115)
                 }
                 let reply=hudReply
                 if !reply.isEmpty && showReply {
@@ -290,35 +295,66 @@ import UniformTypeIdentifiers
 @available(iOS 18.0, *)
 @MainActor private struct RealLifeTranslationTask:View {
     @ObservedObject var engine:RealLifeEngine
+    @ObservedObject var translation:ARTranslation67
     @State private var configuration:TranslationSession.Configuration?
     @State private var configuredTarget:String?
     @State private var generation=0
+    @State private var preparation=false
+    @State private var debounce:Task<Void,Never>?
+    @State private var retryAfter=Date.distantPast
     var body:some View {
         Color.clear.frame(width:1,height:1)
-            .onChange(of:engine.text.map(\.text)) { _,_ in prepare() }
-            .onChange(of:engine.targetLanguage) { _,_ in engine.translated=[:];prepare() }
-            .onChange(of:engine.mode) { _,mode in if mode != .translate { generation+=1;configuration=nil } else { prepare() } }
+            .onChange(of:translation.stable) { _,_ in prepare() }
+            .onChange(of:translation.enabled) { _,_ in prepare() }
+            .onChange(of:engine.targetLanguage) { _,_ in engine.translated=[:];generation+=1;prepare() }
+            .onChange(of:engine.mode) { _,_ in prepare() }
+            .onChange(of:engine.paused) { _,paused in if paused { cancel() } else { prepare() } }
+            .onChange(of:translation.preparation) { _,_ in
+                debounce?.cancel();preparation=true;generation+=1
+                configuration=TranslationSession.Configuration(source:Locale.Language(identifier:engine.targetLanguage == "en" ? "pt":"en"),target:Locale.Language(identifier:engine.targetLanguage))
+            }
+            .onChange(of:translation.readRequest) { _,_ in
+                let words=engine.text.prefix(4).compactMap{engine.translated[$0.text]}.joined(separator:". ")
+                engine.identificationReply=words.isEmpty ? "Aguarde a tradução do texto visível.":words
+            }
             .translationTask(configuration) { session in
                 let own=generation,target=engine.targetLanguage
-                let lines=Array(Set(engine.text.map(\.text))).sorted().prefix(16)
-                guard engine.mode == .translate,!lines.isEmpty else { return }
+                if preparation {
+                    preparation=false
+                    do { try await session.prepareTranslation();translation.status="Idiomas preparados para uso local." }
+                    catch { translation.status="Não foi possível preparar os idiomas. Confira os idiomas disponíveis nos Ajustes." }
+                    guard own==generation else {return};configuration=nil;prepare();return
+                }
+                let lines=translation.stable.filter{engine.translated[$0]==nil}
+                guard engine.translationActive67,!engine.paused,!lines.isEmpty else { return }
                 do {
-                    let requests=lines.map{TranslationSession.Request(sourceText:$0,clientIdentifier:$0)}
-                    let result=try await session.translations(from:requests)
-                    guard own==generation,engine.mode == .translate,target==engine.targetLanguage else { return }
-                    for row in result { if let key=row.clientIdentifier { engine.translated[key]=row.targetText } }
-                    if engine.translated.count>100 { engine.translated=engine.translated.filter{lines.contains($0.key)} }
-                } catch { if own==generation { engine.showStatus("A tradução precisa dos idiomas da Apple baixados. Confira a conexão para preparar os idiomas; depois funciona localmente.") } }
+                    let result=try await session.translations(from:lines.map{TranslationSession.Request(sourceText:$0,clientIdentifier:$0)})
+                    guard own==generation,engine.translationActive67,!engine.paused,target==engine.targetLanguage else { return }
+                    for row in result {if let key=row.clientIdentifier {engine.translated[key]=row.targetText}}
+                    if engine.translated.count>160 {engine.translated=engine.translated.filter{translation.stable.contains($0.key)}}
+                    translation.status="Tradução local ativa."
+                } catch {
+                    guard own==generation else {return}
+                    retryAfter=Date().addingTimeInterval(15)
+                    translation.status="Prepare os idiomas antes do uso offline. Diga preparar tradução offline."
+                    engine.showStatus(translation.status)
+                }
             }
+            .onDisappear {cancel()}
     }
+    private func cancel() {debounce?.cancel();debounce=nil;generation+=1;configuration=nil}
     private func prepare() {
-        guard engine.mode == .translate,!engine.text.isEmpty,engine.text.contains(where:{engine.translated[$0.text]==nil}) else { return }
-        generation+=1
-        let wanted=TranslationSession.Configuration(source:nil,target:Locale.Language(identifier:engine.targetLanguage))
-        if configuration == nil || configuredTarget != engine.targetLanguage {
-            configuredTarget=engine.targetLanguage
-            configuration=wanted
-        } else { configuration?.invalidate() }
+        guard engine.translationActive67,!engine.paused else {cancel();return}
+        guard Date()>=retryAfter,!translation.stable.isEmpty,translation.stable.contains(where:{engine.translated[$0]==nil}) else {return}
+        debounce?.cancel()
+        debounce=Task { @MainActor in
+            do {try await Task.sleep(for:.milliseconds(450))} catch {return}
+            guard engine.translationActive67,!engine.paused,!Task.isCancelled else {return}
+            generation+=1
+            let wanted=TranslationSession.Configuration(source:nil,target:Locale.Language(identifier:engine.targetLanguage))
+            if configuration == nil || configuredTarget != engine.targetLanguage {configuredTarget=engine.targetLanguage;configuration=wanted}
+            else {configuration?.invalidate()}
+        }
     }
 }
 

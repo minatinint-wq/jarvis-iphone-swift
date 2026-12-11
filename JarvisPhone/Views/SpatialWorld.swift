@@ -249,7 +249,7 @@ enum SpatialTheme: String, CaseIterable {
         let matches=objects.filter{records[$0.key]?.model==model && !$0.value.isHidden}
         guard let target=matches.min(by:{simd_distance($0.value.simdWorldPosition,eye)<simd_distance($1.value.simdWorldPosition,eye)})?.value else { status="Coloque "+profile.name+" no cenário antes de chamar.";return true }
         _=SpatialRig.play(target,clip:profile.clip)
-        let played=audio.play(model,position:target.simdWorldPosition,camera:camera)
+        let played=audio.play(model,on:target,in:view)
         status=played ? profile.name+" respondeu ao chamado." : "Som de "+profile.name+" indisponível ou silenciado."
         return true
     }
@@ -257,7 +257,7 @@ enum SpatialTheme: String, CaseIterable {
         guard let id=selected,let root=objects[id],let (_,model)=SpatialRig.character(in:root) else { status="Selecione um personagem animado.";return }
         stopMoving()
         let clip=model == "animated_fox" && action == "Idle" ? "Survey" : action
-        if SpatialRig.play(root,clip:clip) { if !["Idle","Walk","Run","Walking","Running"].contains(clip) { _=SpatialCreatureAudio.shared.play(model,position:root.simdWorldPosition,camera:view.session.currentFrame?.camera.transform) };status="\(clip) · animação do personagem." }
+        if SpatialRig.play(root,clip:clip) { if !["Idle","Walk","Run","Walking","Running"].contains(clip) { _=SpatialCreatureAudio.shared.play(model,on:root,in:view) };status="\(clip) · animação do personagem." }
     }
 
     func walk(to point: SIMD3<Float>? = nil,impact: SIMD3<Float>? = nil,running: Bool = false) {

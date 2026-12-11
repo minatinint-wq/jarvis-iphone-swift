@@ -178,6 +178,7 @@ struct SetupView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("Transporte público") { FieldTransitSettings63() }
+                Section("Sons do ambiente AR") { SpatialSoundSettings67() }
                 Section("Comandos de voz") {
                     Text("Jarvis, pagar • ligue o Wi-Fi • desligue o Bluetooth • trave a rotação • economizar bateria • resumo do iPhone • anote: comprar pilhas.")
                     Text("Wallet abre a carteira. O cartão, a confirmação e a autenticação continuam no Wallet. Desligar Wi-Fi ou dados pode interromper integrações; desligar Bluetooth pode desconectar os fones.")

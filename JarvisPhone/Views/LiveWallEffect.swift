@@ -22,6 +22,16 @@ enum LiveWallRegion {
     private let view:ARSCNView
     private var meshes:[UUID:ARMeshAnchor]=[:]
     private var root:SCNNode?
+    private var originalMaterialGeometry67:SCNGeometry?
+    func applyMaterial67(_ ready:SurfaceMaterialReady67)->Bool {
+        guard let root,let geometry=root.geometry else {return false}
+        if originalMaterialGeometry67 == nil {originalMaterialGeometry67=geometry}
+        return ready.apply(to:root)
+    }
+    func removeMaterial67() {
+        if let originalMaterialGeometry67 {root?.geometry=originalMaterialGeometry67}
+        originalMaterialGeometry67=nil
+    }
     private var anchor:ARAnchor?
     private var depthNodes:[SCNNode]=[]
     private var style="white"

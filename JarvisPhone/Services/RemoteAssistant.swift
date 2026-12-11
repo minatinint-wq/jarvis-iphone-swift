@@ -950,7 +950,7 @@ import ActivityKit
     /// No image/plate/sign is serialized here or sent through the bridge.
     static func extraLifeAction63(_ text:String)->String? {
         let s=PhoneVoiceControl.wakeBody(text) ?? PhoneVoiceControl.words(text)
-        if WorkbenchAction.parse(s) != nil || FieldUtilityCommand.parse(s) != nil || VisualMemoryCommand.parse(s) != nil {return s}
+        if AdvancedLife67.recognizes(s) || ARTranslationCommand67.parse(s) != nil || WorkbenchAction.parse(s) != nil || FieldUtilityCommand.parse(s) != nil || VisualMemoryCommand.parse(s) != nil {return s}
         return nil
     }
     static func realLifeLocalAction(_ text:String)->String? {

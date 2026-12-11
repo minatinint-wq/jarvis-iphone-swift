@@ -44,6 +44,7 @@ struct SpatialCreatureCallGate {
 @MainActor final class SpatialCreatureAudio {
     static let shared=SpatialCreatureAudio()
     private var players:[String:AVAudioPlayer]=[:]
+    private var emitters:[String:SCNNode]=[:]
     private var gate=SpatialCreatureCallGate()
     private var muted:Set<String> { get { Set(UserDefaults.standard.stringArray(forKey:"spatial.creatures.muted") ?? []) } set { UserDefaults.standard.set(Array(newValue),forKey:"spatial.creatures.muted") } }
     var enabled:Bool { get { UserDefaults.standard.object(forKey:"spatial.creatures.sound") as? Bool ?? true } set { UserDefaults.standard.set(newValue,forKey:"spatial.creatures.sound");if !newValue { stop() } } }
@@ -61,5 +62,21 @@ struct SpatialCreatureCallGate {
             player.prepareToPlay();return player.play()
         } catch { return false }
     }
-    func stop() { players.values.forEach{$0.stop()} }
+    @discardableResult func play(_ model:String,on node:SCNNode,in view:ARSCNView)->Bool {
+        guard enabled,!muted.contains(model),let profile=SpatialCreatureVoice.profile(model),
+              let url=SpatialAssets.file(profile.sound),gate.accept(model,time:ProcessInfo.processInfo.systemUptime),
+              let source=SCNAudioSource(url:url) else {return false}
+        stop()
+        source.isPositional=true;source.shouldStream=false;source.loops=false;source.volume=0.65
+        source.load()
+        let emitter=SCNNode();emitter.name="JarvisCreatureSound67";node.addChildNode(emitter)
+        emitters[model]=emitter;if view.audioListener == nil {view.audioListener=view.pointOfView}
+        emitter.addAudioPlayer(SCNAudioPlayer(source:source))
+        return true
+    }
+    func stop() {
+        players.values.forEach{$0.stop()}
+        for node in emitters.values {node.removeAllAudioPlayers();node.removeFromParentNode()}
+        emitters.removeAll()
+    }
 }
