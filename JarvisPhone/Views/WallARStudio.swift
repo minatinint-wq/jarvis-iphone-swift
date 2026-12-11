@@ -513,7 +513,7 @@ enum WallMeasureMode { case none, outline, opening }
         updateRecognitionPriority()
         let shouldReset=reset || pendingMapReset
         let config = SpatialCaptureProfile.configuration(scanning:scanning)
-        if pendingCreation != nil { config.planeDetection.insert(.horizontal) }
+        if pendingCreation != nil { config.planeDetection.formUnion([.horizontal,.vertical]) }
         if (liveWall.capturing || roomRegistering),ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) { config.sceneReconstruction = .meshWithClassification }
         if (portalGunArmed || portal.root != nil || forestGame.enabled),ARWorldTrackingConfiguration.supportsFrameSemantics(.smoothedSceneDepth) { config.frameSemantics.insert(.smoothedSceneDepth) }
         if !mapStarted || shouldReset { config.initialWorldMap=initialMap;mapStarted=true }
@@ -911,7 +911,7 @@ enum WallMeasureMode { case none, outline, opening }
             }
         }
     }
-    private func cancelCreation() {
+    fileprivate func cancelCreation() {
         creationTimeout?.cancel();creationTimeout=nil
         guard pendingCreation != nil else { return }
         pendingCreation=nil;groundLock=LiveGroundLock();creationMessage=""
@@ -931,7 +931,7 @@ enum WallMeasureMode { case none, outline, opening }
         } != false)
         if reset {
             recoveryTimer?.cancel();recoveryTimer=nil;scanTask?.cancel();scanTask=nil;scanning=false
-            explicitEnvironmentSelection=false;portalGunArmed=false;gameRequested=false;forestGame.stop()
+            explicitEnvironmentSelection=false;forestWanted=false;portalRequested=false;portalGunArmed=false;gameRequested=false;forestGame.stop()
             desktop.close(recordChange:false);panel.close(recordChange:false);portal.clear(recordChange:false)
             roomWall.clear();liveWall.clear();spatial.suspendSavedMap();savedMapSuspended=true;initialMap=nil
             projectionContinuity.reset();poseStability.reset();planes.removeAll()
@@ -1618,6 +1618,7 @@ struct WallCameraView: UIViewRepresentable {
                 }
                 controller.hands.reset();controller.spatial.stopMoving()
                 controller.panel.hand(nil);_=controller.desktop.hand(nil);controller.spatial.hand(nil)
+                if mode != .vision { controller.cancelCreation() }
                 controller.realLife.setMode(mode)
                 controller.hands.setSkeletonVisible(mode != .camera && (!immersive || mode != .vision))
                 if mode.capturesHands { controller.panel.close(recordChange:false) }
@@ -1715,6 +1716,7 @@ struct WallCameraView: UIViewRepresentable {
     private func consume() {
         guard controller.started, let request = model.wallARRequest else { return }
         model.wallARRequest = nil
+        if case .createHere = request.command { webModule=nil;menuSheet=nil }
         if case .panel(let target) = request.command {
             if target == .youtube || target == .browser { controller.panel.open(target,tracking:controller.tracking);return }
             webModule=nil

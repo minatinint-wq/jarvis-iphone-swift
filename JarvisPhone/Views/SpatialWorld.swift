@@ -740,8 +740,8 @@ enum SpatialTheme: String, CaseIterable {
         let origin=SIMD3(camera.columns.3.x,camera.columns.3.y,camera.columns.3.z)
         let forward = -SIMD3(camera.columns.2.x,camera.columns.2.y,camera.columns.2.z)
         guard forward.y < -0.06 else { return nil }
-        let query=ARRaycastQuery(origin:origin,direction:forward,allowing:.existingPlaneGeometry,alignment:.horizontal)
-        guard let hit=view.session.raycast(query).first,let plane=hit.anchor as? ARPlaneAnchor else { return nil }
+        let query=ARRaycastQuery(origin:origin,direction:forward,allowing:.existingPlaneGeometry,alignment:.any)
+        guard let hit=view.session.raycast(query).first,let plane=hit.anchor as? ARPlaneAnchor,plane.alignment == .horizontal else { return nil }
         let point=hit.worldTransform.columns.3,drop=origin.y-point.y
         guard simd_distance(origin,SIMD3(point.x,point.y,point.z))<5,
               Self.liveGroundEligible(floor:plane.classification == .floor,unclassified:plane.classification == .none,
@@ -764,6 +764,7 @@ enum SpatialTheme: String, CaseIterable {
         let variant=Int.random(in:0..<16)
         try insert(recipe.node(variant:variant),model:recipe.identifier(variant:variant),scale:1,
                    radius:recipe.meters*recipe.shape.radiusRatio,placement:placement)
+        selectedModel=recipe.identifier(variant:variant)
     }
     private func hit(_ point: CGPoint) -> UUID? {
         for result in view.hitTest(point,options:[.categoryBitMask:1,.searchMode:SCNHitTestSearchMode.closest.rawValue]) {
