@@ -71,7 +71,7 @@ enum WallARCommand: Equatable {
     case open, select, finish(WallFinish), undo, clear, compare, close
     case measure, point, opening, approve, theme(SpatialTheme), interact, removeObject, panel(SpatialModule), navigate(String)
     case createHere(LiveCreation), creationHelp
-    case colorTransfer(ColorTransferCommand)
+    case colorTransfer(ColorTransferCommand), handTools
     case solarVisor(SolarVisorCommand)
     case model(String), resizeObject(Float), moveObject(Float,Float), saveMap, room(String), desktop
     case character(String), headset(Bool), recover, keyboard(Bool),wristMenu
@@ -101,6 +101,7 @@ enum WallARCommand: Equatable {
         guard !s.isEmpty, s.range(of: #"\b(nao|nunca|nem|talvez|disse|dizer|dissesse|se)\b"#, options: .regularExpression) == nil else { return nil }
         if let action = SolarVisorCommand.parse(input) { return .solarVisor(action) }
         if let transfer = ColorTransferCommand.parse(input) { return .colorTransfer(transfer) }
+        if ["modos de mao", "modos da mao", "modo de mao", "ferramentas da mao", "abrir ferramentas da mao", "cores e gestos", "abrir cores e gestos"].contains(s) { return .handTools }
         if let creation = LiveCreation.command(input) { return creation }
         if inStudio {
             if s.range(of:#"^(?:coloca|coloque|cria|crie|adiciona|adicione)\b"#,options:.regularExpression) != nil,

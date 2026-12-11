@@ -917,6 +917,7 @@ enum WallMeasureMode { case none, outline, opening }
     private var colorBusy = false
     private var colorGeneration = UUID()
     private var colorGesture = ColorCarryGesture()
+    private var colorFistMenu = SpatialFistMenuGesture()
     private var colorSamples: [(Double, CameraSwatch)] = []
     private var lastColor: CameraSwatch?
     private var holdingColor = false
@@ -928,7 +929,7 @@ enum WallMeasureMode { case none, outline, opening }
         if colorBusy { liveWall.cancel() }
         colorGeneration = UUID();colorArmed = false;colorBusy = false;holdingColor = false
         hands.samplingColor = false;hands.carriedColor = nil
-        colorGesture = ColorCarryGesture();colorSamples.removeAll();lastColorPoint = nil
+        colorGesture = ColorCarryGesture();colorFistMenu = SpatialFistMenuGesture();colorSamples.removeAll();lastColorPoint = nil
         creationMessageTimer?.cancel();creationMessage = ""
         if refresh, started, foreground, !stopped { run() }
     }
@@ -939,11 +940,13 @@ enum WallMeasureMode { case none, outline, opening }
             cancelCreation();cancelColorTransfer(refresh:false)
             cancelLiveWallCapture();roomWall.cancelPaint();endManualWallInput()
             realLife.setMode(.vision)
+            if realLife.paused { realLife.setPaused(false) }
+            panel.close(recordChange:false)
             panel.hand(nil);_=desktop.hand(nil);spatial.hand(nil);_=portal.hand(nil)
             realLife.ambientHand(nil,size:view.bounds.size,blocked:true)
             colorArmed = true;hands.samplingColor = true
             run()
-            showCreationMessage("Coloque o círculo sobre a cor da blusa. Feche a pinça e segure.",hold:true)
+            showCreationMessage("Mire o círculo na parede, roupa ou objeto. Feche a pinça para copiar. Punho fechado abre ferramentas.",hold:true)
         case .cancel:
             cancelColorTransfer()
             showCreationMessage("Conta-gotas fechado.")
@@ -966,8 +969,15 @@ enum WallMeasureMode { case none, outline, opening }
 
     private func handleColorHand(_ sample: SpatialHandSample?) -> Bool {
         guard colorArmed else { return false }
-        guard !colorBusy else { return true }
         let time = sample?.time ?? ProcessInfo.processInfo.systemUptime
+        if colorFistMenu.update(closed:sample.map { $0.closedFist },time:time) {
+            cancelColorTransfer()
+            if interactionReady { panel.openWristMenu(tracking:true,tools:true) }
+            else { showCreationMessage("Mão livre. Cor guardada. Diga cores e gestos para abrir as ferramentas.") }
+            hands.showProgress(0)
+            return true
+        }
+        guard !colorBusy else { return true }
         colorSamples.removeAll { time-$0.0 > 0.33 }
         if let sample {
             lastColorPoint = (sample.point, time)
@@ -978,11 +988,11 @@ enum WallMeasureMode { case none, outline, opening }
         case .pick?:
             guard let swatch = CameraSwatch.representative(colorSamples.map { $0.1 }), colorSamples.count >= 2 else {
                 colorGesture = ColorCarryGesture()
-                showCreationMessage("Abra a mão e mantenha o círculo sobre a blusa ao fechar a pinça.",hold:true)
+                showCreationMessage("Abra a pinça e mantenha o círculo sobre a cor que quer copiar.",hold:true)
                 return true
             }
             lastColor = swatch;holdingColor = true;hands.carriedColor = swatch.uiColor
-            showCreationMessage("Cor na mão. Abra a pinça sobre a parede.",hold:true)
+            showCreationMessage("Cor \(swatch.style) na mão. Abra a pinça na parede. Punho fechado abre ferramentas.",hold:true)
         case .drop?:
             if holdingColor, let color = lastColor, let point = sample?.point { dropColor(color,at:point) }
         case nil: break
@@ -1120,6 +1130,12 @@ enum WallMeasureMode { case none, outline, opening }
         }
     }
     func apply(_ command: WallARCommand) {
+        if command == .handTools {
+            cancelColorTransfer()
+            realLife.setMode(.vision)
+            panel.openWristMenu(tracking:interactionReady,tools:true)
+            return
+        }
         if case .solarVisor(let action) = command {
             switch action {
             case .arm:
@@ -1146,7 +1162,7 @@ enum WallMeasureMode { case none, outline, opening }
         if command.requiresSpatialWorkspace { cancelCreation() }
         if command.requiresSpatialWorkspace { realLife.setMode(.vision);spatial.rememberScene=true;spatial.markDirty() }
         switch command {
-        case .createHere, .colorTransfer, .solarVisor:break
+        case .createHere, .colorTransfer, .solarVisor, .handTools:break
         case .creationHelp:
             cancelCreation()
             showCreationMessage("Posso montar um robô, uma árvore ou uma luminária de 10 a 300 centímetros. Diga, por exemplo, cria um robô azul de 80 centímetros.")
@@ -1225,7 +1241,7 @@ enum WallMeasureMode { case none, outline, opening }
             spatial.saveMap()
         case .room(let name): spatial.chooseRoom(name)
         case .desktop: desktop.open(tracking:interactionReady && spatial.restoredDesktop == nil)
-        case .wristMenu: panel.openWristMenu(tracking:interactionReady)
+        case .wristMenu: cancelColorTransfer();panel.openWristMenu(tracking:interactionReady)
         case .character(let action):
             if spatial.creatureCommand(action) { notice=spatial.status;return }
             if action == "walk" { spatial.walk() }
@@ -1700,7 +1716,7 @@ struct WallCameraView: UIViewRepresentable {
                 }
                 let liveOnly:Bool
                 switch model.wallARRequest?.command {
-                case .createHere?, .colorTransfer?, .solarVisor?: liveOnly=true
+                case .createHere?, .colorTransfer?, .solarVisor?, .handTools?: liveOnly=true
                 default: liveOnly=false
                 }
                 await controller.start(liveOnly:liveOnly)
@@ -1875,7 +1891,7 @@ struct WallCameraView: UIViewRepresentable {
         guard controller.started, let request = model.wallARRequest else { return }
         model.wallARRequest = nil
         switch request.command {
-        case .createHere,.colorTransfer,.solarVisor: webModule=nil;menuSheet=nil
+        case .createHere,.colorTransfer,.solarVisor,.handTools: webModule=nil;menuSheet=nil
         default:break
         }
         if case .panel(let target) = request.command {

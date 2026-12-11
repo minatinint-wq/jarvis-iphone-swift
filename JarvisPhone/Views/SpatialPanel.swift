@@ -68,6 +68,7 @@ enum SpatialPanelGeometry {
     @Published private(set) var immersive=false
     private var compact=false
     private(set) var wristMenu=false
+    private var wristTools=false
     private(set) var roomConsole=false
     private var roomConsoleEnabled=true
     func setRoomConsoleEnabled(_ value:Bool) { roomConsoleEnabled=value;if roomConsole { root?.isHidden = !value || !trackingGood || !visible } }
@@ -92,8 +93,8 @@ enum SpatialPanelGeometry {
         status="Catálogo de efeitos · solte a mão e aponte por dois segundos para escolher."
         render();onChange?()
     }
-    func openWristMenu(tracking:Bool,palm:SIMD3<Float>?=nil,screen:CGPoint?=nil) {
-        if wristMenu && visible { close(recordChange:false);return }
+    func openWristMenu(tracking:Bool,palm:SIMD3<Float>?=nil,screen:CGPoint?=nil,tools:Bool=false) {
+        if wristMenu && visible && wristTools==tools { close(recordChange:false);return }
         open(.dashboard,tracking:tracking)
         guard tracking,let root,let camera=view.session.currentFrame?.camera.transform else { return }
         if let palm,simd_distance(palm,SIMD3(camera.columns.3.x,camera.columns.3.y,camera.columns.3.z))<1.6 {
@@ -103,8 +104,8 @@ enum SpatialPanelGeometry {
             let direction=SIMD3(far.x,far.y,far.z)-eye
             if simd_length(direction)>0.001 { root.simdPosition=eye+simd_normalize(direction)*0.62+SIMD3(0,0.10,0) }
         }
-        root.simdScale=SIMD3(repeating:0.85);wristMenu=true;compact=true;radialExpanded=false;immersive=true
-        status="Menu da mão · solte os dedos e aponte por dois segundos para escolher."
+        root.simdScale=SIMD3(repeating:0.85);wristMenu=true;wristTools=tools;compact=true;radialExpanded=false;immersive=true
+        status=tools ? "Cores e gestos · aponte por dois segundos para escolher." : "Menu da mão · dois dedos para o lado abrem cores e gestos."
         render()
     }
     func cleanInterface() {
@@ -353,7 +354,12 @@ enum SpatialPanelGeometry {
             status=pcOutput ? "Saída selecionada: este PC." : "Saída selecionada: este iPhone."
             render()
         case .dragHandle: break
-        case .cardsPage(let delta):cardPage=max(0,min(max(0,(items().count-1)/4),cardPage+delta));render()
+        case .cardsPage(let delta):
+            if wristMenu {
+                wristTools.toggle();handGesture.reset()
+                status=wristTools ? "Cores e gestos · aponte por dois segundos para escolher." : "Menu da mão · dois dedos para o lado abrem cores e gestos."
+            } else { cardPage=max(0,min(max(0,(items().count-1)/4),cardPage+delta)) }
+            render()
         case .module(let target): spatialCategory=nil;open(target,tracking:true,console:roomConsole)
         case .catalogCategory(let category):
             spatialCategory=category;cardPage=0;radialIndex=0
@@ -460,8 +466,8 @@ enum SpatialPanelGeometry {
         let node=SCNNode();root=node;view.scene.rootNode.addChildNode(node);render()
     }
     func previewRoomConsole() { preview(.spotify);roomConsole=true;roomConsoleEnabled=true;render() }
-    func previewWristMenu() {
-        preview(.dashboard);wristMenu=true;compact=true;immersive=true;radialExpanded=false;render()
+    func previewWristMenu(tools:Bool=false) {
+        preview(.dashboard);wristMenu=true;wristTools=tools;compact=true;immersive=true;radialExpanded=false;render()
     }
     func previewEffectsCatalog() {
         preview(.dashboard);effectsCatalog=true;compact=true;immersive=true;radialExpanded=true;radialIndex=0;render()
@@ -504,7 +510,7 @@ enum SpatialPanelGeometry {
     private func items(for destination: SpatialModule) -> [(String,String,SpatialPanelAction)] {
         switch destination {
         case .dashboard:
-            return SpatialModule.navigationCases.filter{$0 != .dashboard}.map { ($0.title,$0.symbol,.module($0)) }
+            return [("Cores e gestos","hand.draw",.wall(.handTools))] + SpatialModule.navigationCases.filter{$0 != .dashboard}.map { ($0.title,$0.symbol,.module($0)) }
         case .browser,.youtube:return []
         case .network, .system, .apps:
             let controls:[PhoneAction]
@@ -572,7 +578,7 @@ enum SpatialPanelGeometry {
     private var radialItems:[(String,String,SpatialPanelAction)] {
         if effectsCatalog {
             if let category = spatialCategory { return modelCategoryItems(for: category) }
-            return [("Quarto cyberpunk","sparkles",.wall(.roomCyberpunk(true))),("Caçada da Floresta","scope",.wall(.forestGame("start"))),("Guardião","pawprint.fill",.model("animated_treant")),("Portal na porta","door.left.hand.open",.wall(.doorPortal)),("Quarto floresta","leaf.fill",.wall(.roomForest(true))),("Quarto real","house",.wall(.roomForest(false))), ("Portal na parede","door.left.hand.open",.wall(.portal)),("Fechar portal","xmark",.wall(.closePortal)),("Branco","paintbrush.fill",.wall(.roomWall("white"))),
+            return [("Cores e gestos","hand.draw",.wall(.handTools)),("Quarto cyberpunk","sparkles",.wall(.roomCyberpunk(true))),("Caçada da Floresta","scope",.wall(.forestGame("start"))),("Guardião","pawprint.fill",.model("animated_treant")),("Portal na porta","door.left.hand.open",.wall(.doorPortal)),("Quarto floresta","leaf.fill",.wall(.roomForest(true))),("Quarto real","house",.wall(.roomForest(false))), ("Portal na parede","door.left.hand.open",.wall(.portal)),("Fechar portal","xmark",.wall(.closePortal)),("Branco","paintbrush.fill",.wall(.roomWall("white"))),
                     ("Tijolos","square.grid.3x3.fill",.wall(.roomWall("brick"))),
                     ("Robô","figure.wave",.model("animated_robot")),
                     ("Raposa","pawprint.fill",.model("animated_fox")),
@@ -617,10 +623,22 @@ enum SpatialPanelGeometry {
                 let paragraph=NSMutableParagraphStyle();paragraph.alignment = .center
                 (b.0 as NSString).draw(in:CGRect(x:rect.minX+8,y:rect.minY+135,width:rect.width-16,height:46),withAttributes:[.font:UIFont.systemFont(ofSize:30,weight:.medium),.foregroundColor:UIColor.white,.paragraphStyle:paragraph])
             }
-            UIColor(white:1,alpha:0.55).setFill();UIBezierPath(roundedRect:CGRect(x:471,y:585,width:108,height:9),cornerRadius:4.5).fill()
+            let footer=NSMutableParagraphStyle();footer.alignment = .center
+            let instruction=wristTools ? "2 dedos para o lado · voltar aos apps" : "2 dedos para o lado · cores e gestos"
+            (instruction as NSString).draw(in:CGRect(x:70,y:572,width:910,height:31),withAttributes:[.font:UIFont.systemFont(ofSize:24,weight:.medium),.foregroundColor:UIColor(white:1,alpha:0.8),.paragraphStyle:footer])
         }
     }
-    private var wristItems:[(String,String,SpatialPanelAction)] { [("PC","desktopcomputer",.wall(.desktop)),("Web","safari",.module(.browser)),("Spotify","music.note",.module(.spotify)),("Cenários","cube.transparent",.module(.scenes)),("Central","square.grid.2x2",.showInterface),("Fechar","xmark",.close)] }
+    private var wristItems:[(String,String,SpatialPanelAction)] {
+        if wristTools {
+            return [("Copiar cor","eyedropper",.wall(.colorTransfer(.pick))),
+                    ("Cor na luz","lightbulb",.wall(.colorTransfer(.light))),
+                    ("Pegar Sol","sun.max",.wall(.solarVisor(.arm))),
+                    ("Modo luz","sun.min",.wall(.solarVisor(.daylight))),
+                    ("Limpar pintura","eraser",.wall(.clear)),
+                    ("Mão livre","hand.raised",.wall(.colorTransfer(.cancel)))]
+        }
+        return [("PC","desktopcomputer",.wall(.desktop)),("Web","safari",.module(.browser)),("Spotify","music.note",.module(.spotify)),("Cenários","cube.transparent",.module(.scenes)),("Central","square.grid.2x2",.showInterface),("Fechar","xmark",.close)]
+    }
     private var radialPageCount:Int { max(1,(radialItems.count+5)/6) }
     private func render() {
         hovered=nil

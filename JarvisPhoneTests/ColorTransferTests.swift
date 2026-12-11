@@ -3,6 +3,56 @@ import ARKit
 @testable import JarvisPhone
 
 final class ColorTransferTests: XCTestCase {
+    func testWallColorAndFreeHandVoiceCommands() {
+        for phrase in ["Jarvis, pega a cor da parede", "Copie a cor dessa parede", "Modo cores"] {
+            XCTAssertEqual(WallARCommand.parse(phrase,inStudio:true), .colorTransfer(.pick))
+        }
+        XCTAssertEqual(WallARCommand.parse("Jarvis, ferramentas da mão",inStudio:true), .handTools)
+        XCTAssertEqual(WallARCommand.parse("Jarvis, modo livre",inStudio:true), .colorTransfer(.cancel))
+        XCTAssertNil(WallARCommand.parse("Não copie a cor dessa parede",inStudio:true))
+    }
+
+    func testBriefHandLossDoesNotDropEvenAfterImmediateReappearance() {
+        var g=ColorCarryGesture()
+        _=g.update(ratio:0.7,time:1)
+        _=g.update(ratio:0.1,time:1.1)
+        XCTAssertEqual(g.update(ratio:0.1,time:1.24),.pick)
+        XCTAssertNil(g.update(ratio:.nan,time:1.27))
+        XCTAssertNil(g.update(ratio:0.7,time:1.30))
+        XCTAssertNil(g.update(ratio:0.1,time:1.4))
+        XCTAssertNil(g.update(ratio:0.1,time:1.56))
+        XCTAssertEqual(g.update(ratio:0.8,time:1.65),.drop)
+    }
+
+    func testClosingFistDoesNotLookLikeAColorRelease() {
+        var g=ColorCarryGesture()
+        _=g.update(ratio:0.7,time:2)
+        _=g.update(ratio:0.1,time:2.1)
+        XCTAssertEqual(g.update(ratio:0.1,time:2.24),.pick)
+        _=g.update(ratio:.nan,time:2.30)
+        XCTAssertNil(g.update(ratio:0.8,time:2.40))
+    }
+
+    @MainActor func testHandToolsFitTheExistingWristPanel() throws {
+        let view=ARSCNView(frame:CGRect(x:0,y:0,width:1050,height:615))
+        view.scene=SCNScene()
+        let panel=SpatialPanel(view:view)
+        panel.previewWristMenu(tools:true)
+        let image=panel.wristMenuImage()
+        XCTAssertEqual(image.size,CGSize(width:1050,height:615))
+        var count=0
+        view.scene.rootNode.enumerateChildNodes { node,_ in
+            if node.name?.hasPrefix("wrist-action:")==true { count+=1 }
+        }
+        XCTAssertEqual(count,6)
+        let attachment=XCTAttachment(image:image)
+        attachment.name="JARVIS-65-cores-gestos"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        panel.previewWristMenu()
+        XCTAssertNotEqual(image.pngData(),panel.wristMenuImage().pngData())
+    }
+
     func testCommandsLeaveOtherPinchesAndLightCommandsAvailable() {
         XCTAssertEqual(ColorTransferCommand.parse("Jarvis, pega a cor da minha blusa"), .pick)
         XCTAssertEqual(ColorTransferCommand.parse("Joga essa cor na parede"), .paint)

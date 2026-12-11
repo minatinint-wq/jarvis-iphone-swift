@@ -10,8 +10,8 @@ enum ColorTransferCommand: Equatable {
         let s = PhoneIntentPhrases.normalized(text)
         if s.range(of: #"^(?:pega|pegue|pegar|captura|capture|capturar|copia|copie|copiar|pinca|pincar) (?:essa |esta |a )?cor(?: (?:da|do|dessa|desse|desta|deste|de) [a-z ]+| aqui)?$"#, options: .regularExpression) != nil { return .pick }
         if s.range(of: #"^(?:pinta|pinte|pintar|deixa|troca|muda) (?:a |essa |esta )?(?:cor da )?parede (?:com |pela |na |da )?(?:a )?cor (?:da|do|dessa|desse) [a-z ]+$"#, options: .regularExpression) != nil { return .pick }
-        if ["conta gotas", "abrir conta gotas", "modo conta gotas", "pega a cor"].contains(s) { return .pick }
-        if ["cancelar cor", "cancela a cor", "cancelar a cor", "cancelar conta gotas", "solta a cor", "descarta essa cor"].contains(s) { return .cancel }
+        if ["conta gotas", "abrir conta gotas", "modo conta gotas", "modo cor", "modo cores", "copiar cor", "pega a cor"].contains(s) { return .pick }
+        if ["cancelar cor", "cancela a cor", "cancelar a cor", "cancelar conta gotas", "solta a cor", "descarta essa cor", "modo livre", "mao livre", "libera minha mao", "sair do modo cor"].contains(s) { return .cancel }
         if s.range(of: #"^(?:joga|jogue|aplica|aplique|aplicar|pinta|pinte|coloca|coloque|solta|solte) (?:essa|esta|a) cor (?:na|nessa|nesta) (?:parede|luz|lampada|luminaria)$"#, options: .regularExpression) != nil {
             return s.hasSuffix("parede") ? .paint : .light
         }
@@ -49,11 +49,12 @@ struct ColorCarryGesture {
     private var last = -Double.infinity
 
     mutating func update(ratio: Double, time: Double) -> Event? {
-        if time-last > 0.45 {
+        guard time.isFinite else { opened=false; down=false; began=nil; return nil }
+        if !ratio.isFinite || time < last || time-last > 0.45 {
             opened = false; down = false; began = nil
         }
-        guard ratio.isFinite else { return nil }
         last = time
+        guard ratio.isFinite else { return nil }
         if ratio > 0.48 {
             opened = true; began = nil
             let release = down
