@@ -1,0 +1,1842 @@
+# Flora e Funga do Brasil, Instituto de Pesquisas Jardim Botânico do Rio de Janeiro, v393.434.
+# https://doi.org/10.15468/1mtkaw | https://ipt.jbrj.gov.br/jbrj/resource?r=lista_especies_flora_brasil&v=393.434
+# Adapted subset: accepted Brazilian plant species, exact model-label crosswalk, first Portuguese vernacular if present.
+# CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+# GardenFlora61 uses Iris 9 by Bruno Paiva, converted from TFLite to Core ML.
+# https://huggingface.co/brunopaiva15/iris/tree/0d5bd2131f62c7ccbb2af2dbf772e391397ab8b7 | CC BY 4.0
+# model label	accepted scientific name	Portuguese name	Flora do Brasil taxon ID	models: S StreetFlora, I Iris
+Abelmoschus esculentus	Abelmoschus esculentus	quiabo	611510	I
+Abrus precatorius	Abrus precatorius		82565	I
+Abutilon grandifolium (Willd.) Sweet	Abutilon grandifolium		106936	S
+Acacia dealbata	Acacia dealbata	mimosa-prateada	612065	I
+Acacia dealbata Link	Acacia dealbata	mimosa-prateada	612065	S
+Acacia longifolia (Andrews) Willd.	Acacia longifolia	salgueiro-amarelo	612067	S
+Acacia mearnsii De Wild.	Acacia mearnsii	acácia-negra	611530	S
+Acacia melanoxylon R.Br.	Acacia melanoxylon	acácia-preta	612068	S
+Acacia saligna (Labill.) H.L.Wendl.	Acacia saligna	acácia-azul	640324	S
+Acalypha hispida	Acalypha hispida	acalifa-macarrão	609653	I
+Acanthus mollis	Acanthus mollis	acanto-grego	631038	I
+Acanthus mollis L.	Acanthus mollis	acanto-grego	631038	S
+Acer campestre	Acer campestre		612913	I
+Acer campestre L.	Acer campestre		612913	S
+Acer negundo	Acer negundo	negundo	612916	I
+Acer negundo L.	Acer negundo	negundo	612916	S
+Acer palmatum	Acer palmatum	ácer	609442	I
+Acer platanoides	Acer platanoides	sicômoro-falso	612922	I
+Acer platanoides L.	Acer platanoides	sicômoro-falso	612922	S
+Acer pseudoplatanus	Acer pseudoplatanus	falso-plátano	612915	I
+Acer pseudoplatanus L.	Acer pseudoplatanus	falso-plátano	612915	S
+Acer rubrum	Acer rubrum	ácer-vermelho	612933	I
+Acer saccharinum	Acer saccharinum	bôrdo	612914	I
+Acer tataricum	Acer tataricum		612925	I
+Achillea millefolium	Achillea millefolium	erva-dos-carpinteiros	613447	I
+Achillea millefolium L.	Achillea millefolium	erva-dos-carpinteiros	613447	S
+Achillea setacea Waldst. & Kit.	Achillea millefolium	erva-dos-carpinteiros	613447	S
+Achillea tomentosa L.	Achillea millefolium	erva-dos-carpinteiros	613447	S
+Achyranthes aspera L.	Achyranthes aspera		25090	S
+Acmella oleracea	Acmella oleracea	agrião	15913	I
+Acorus calamus	Acorus calamus	cálamo-aromático	631333	I
+Acorus calamus L.	Acorus calamus	cálamo-aromático	631333	S
+Actinidia chinensis	Actinidia chinensis	kiwi	611536	I
+Adansonia digitata	Adansonia digitata	baobá	610894	I
+Adenium obesum	Adenium obesum	rosa-do-deserto	608992	I
+Adiantum capillus-veneris	Adiantum capillus-veneris		137576	I
+Adiantum capillus-veneris L.	Adiantum capillus-veneris		137576	S
+Adiantum raddianum	Adiantum raddianum		91850	I
+Adiantum raddianum C.Presl	Adiantum raddianum		91850	S
+Aechmea fasciata	Aechmea fasciata		5805	I
+Aegilops triuncialis L.	Aegilops triuncialis	trigo-montesino	637850	S
+Aegopodium podagraria	Aegopodium podagraria	salsa-rasteira	640271	I
+Aegopodium podagraria L.	Aegopodium podagraria	salsa-rasteira	640271	S
+Aeonium arboreum	Aeonium arboreum	aeonium-negro	609488	I
+Aeonium arboreum (L.) Webb & Berthel.	Aeonium arboreum	aeonium-negro	609488	S
+Aeonium haworthii Webb & Berthel.	Aeonium haworthii	aeonium	609490	S
+Aesculus hippocastanum	Aesculus hippocastanum	castanha-da-índia	611558	I
+Aesculus hippocastanum L.	Aesculus hippocastanum	castanha-da-índia	611558	S
+Agapanthus africanus	Agapanthus africanus	agapanto	608974	I
+Agapanthus praecox	Agapanthus praecox	Agapanto	637918	I
+Agave americana	Agave americana	agave-azul	609238	I
+Agave americana L.	Agave americana	agave-azul	609238	S
+Agave attenuata	Agave attenuata	agave-dragão	609239	I
+Agave fourcroydes Lem.	Agave fourcroydes	sisal	611687	S
+Agave lophantha Schiede	Agave univittata	agave-quadricolor	636864	S
+Agave salmiana Otto ex Salm-Dyck	Agave salmiana	agave	609241	S
+Agave sisalana Perrine	Agave sisalana	piteira-azul	127086	S
+Ageratum conyzoides L.	Ageratum conyzoides	mentrasto	15934	S
+Ageratum houstonianum	Ageratum houstonianum	celestina	632096	I
+Ageratum houstonianum Mill.	Ageratum houstonianum	celestina	632096	S
+Aglaonema commutatum	Aglaonema commutatum	aglaonema	609317	I
+Agrostemma githago	Agrostemma githago	agrostema	109653	I
+Agrostemma githago L.	Agrostemma githago	agrostema	109653	S
+Agrostis capillaris L.	Agrostis capillaris		104952	S
+Agrostis gigantea Roth	Agrostis gigantea		104954	S
+Ailanthus altissima	Ailanthus altissima		638244	I
+Ailanthus altissima (Mill.) Swingle	Ailanthus altissima		638244	S
+Aiphanes horrida	Aiphanes horrida		33973	I
+Aira elegans Willd. ex Roem. & Schult.	Aira elegantissima		106132	S
+Ajuga reptans	Ajuga reptans	ajuga	609941	I
+Ajuga reptans L.	Ajuga reptans	ajuga	609941	S
+Albizia julibrissin	Albizia julibrissin	acácia-de-constantinópola	611741	I
+Albizia julibrissin Durazz.	Albizia julibrissin	acácia-de-constantinópola	611741	S
+Alcea rosea	Alcea rosea	malva-rosa	610063	I
+Alcea rosea L.	Alcea rosea	malva-rosa	610063	S
+Aldama anchusifolia (DC.) E.E.Schill. & Panero	Aldama anchusifolia		126150	S
+Alisma plantago-aquatica L.	Alisma plantago-aquatica		614515	S
+Allium cepa	Allium cepa	cebola	611758	I
+Allium cepa L.	Allium cepa	cebola	611758	S
+Allium fistulosum	Allium fistulosum	cebolinha-verde	611760	I
+Allium fistulosum L.	Allium fistulosum	cebolinha-verde	611760	S
+Allium sativum	Allium sativum	alho	611763	I
+Allium sativum L.	Allium sativum	alho	611763	S
+Allium schoenoprasum	Allium schoenoprasum	cebolinha-de-tempero	611761	I
+Allium schoenoprasum L.	Allium schoenoprasum	cebolinha-de-tempero	611761	S
+Alocasia cucullata	Alocasia cucullata	alocásia	609319	I
+Alocasia longiloba	Alocasia longiloba		631394	I
+Alocasia macrorrhizos	Alocasia macrorrhizos	orelha-de-elefante	631376	I
+Alocasia macrorrhizos (L.) G.Don	Alocasia macrorrhizos	orelha-de-elefante	631376	S
+Aloe arborescens	Aloe arborescens	aloe	609261	I
+Aloe arborescens Mill.	Aloe arborescens	aloe	609261	S
+Aloe brevifolia Mill.	Aloe brevifolia	aloe	609247	S
+Aloe ferox Mill.	Aloe ferox	babosa	611773	S
+Aloe humilis (L.) Mill.	Aloe humilis		611774	S
+Aloe maculata	Aloe maculata	aloe-sabão	609262	I
+Aloe maculata All.	Aloe maculata	aloe-sabão	609262	S
+Aloe perfoliata L.	Aloe perfoliata		611775	S
+Aloe succotrina Weston	Aloe succotrina	aloe	636912	S
+Aloe vera	Aloe vera	babosa	609263	I
+Aloe vera (L.) Burm.f.	Aloe vera	babosa	609263	S
+Aloiampelos ciliaris (Haw.) Klopper & Gideon F.Sm.	Aloiampelos ciliaris		636882	S
+Aloysia citrodora	Aloysia citrodora		39633	I
+Aloysia citrodora Paláu	Aloysia citrodora		39633	S
+Alpinia zerumbet	Alpinia zerumbet	gengibre-concha	110703	I
+Alternanthera pungens Kunth	Alternanthera pungens		25095	S
+Alternanthera sessilis (L.) R.Br. ex DC.	Alternanthera sessilis		4303	S
+Amaranthus blitum L.	Amaranthus blitum	caruru	101616	S
+Amaranthus caudatus	Amaranthus caudatus	rabo-de-gato	101478	I
+Amaranthus caudatus L.	Amaranthus caudatus	rabo-de-gato	101478	S
+Amaranthus cruentus	Amaranthus cruentus	caruru-vermelho	15407	I
+Amaranthus cruentus L.	Amaranthus cruentus	caruru-vermelho	15407	S
+Amaranthus deflexus L.	Amaranthus deflexus	caruru-rasteiro	101473	S
+Amaranthus hybridus L.	Amaranthus hybridus	caruru	101479	S
+Amaranthus muricatus (Gillies ex Moq.) Hieron.	Amaranthus muricatus		101480	S
+Amaranthus palmeri S.Watson	Amaranthus palmeri	caruru-palmeri	637836	S
+Amaranthus retroflexus L.	Amaranthus retroflexus		101481	S
+Amaranthus spinosus L.	Amaranthus spinosus	mastruz	15408	S
+Amaranthus tricolor L.	Amaranthus tricolor	amaranto	608971	S
+Amaranthus viridis L.	Amaranthus viridis	caruru	15409	S
+Amaryllis belladonna	Amaryllis belladonna	lírio-beladona	80011	I
+Amaryllis belladonna L.	Amaryllis belladonna	lírio-beladona	80011	S
+Ambrosia artemisiifolia L.	Ambrosia artemisiifolia		80593	S
+Ambrosia maritima L.	Ambrosia polystachya		15949	S
+Ambrosia tenuifolia Spreng.	Ambrosia tenuifolia	ambrósia	103257	S
+Ammannia auriculata Willd.	Ammannia auriculata		8730	S
+Ammannia robusta Heer & Regel	Ammannia robusta		116956	S
+Ammi majus L.	Ammi majus	amio-maior	124397	S
+Amorphophallus konjac	Amorphophallus konjac		637854	I
+Anacardium occidentale	Anacardium occidentale	acajaiba	4381	I
+Ananas comosus	Ananas comosus	abacaxi	16574	I
+Anemone coronaria	Anemone coronaria		609542	I
+Anemone coronaria L.	Anemone coronaria		609542	S
+Anethum graveolens	Anethum graveolens	endio	110196	I
+Anethum graveolens L.	Anethum graveolens	endio	110196	S
+Angelica archangelica L.	Angelica archangelica	angelica	617294	S
+Annona cherimola	Annona cherimola	cherimóia	597490	I
+Annona cherimola Mill.	Annona cherimola	cherimóia	597490	S
+Annona muricata	Annona muricata	graveóla	117257	I
+Anredera cordifolia (Ten.) Steenis	Anredera cordifolia		5558	S
+Anthemis cotula L.	Anthemis cotula		112084	S
+Anthoxanthum odoratum L.	Anthoxanthum odoratum		106140	S
+Anthriscus cerefolium	Anthriscus cerefolium	cerefólio	611908	I
+Anthriscus cerefolium (L.) Hoffm.	Anthriscus cerefolium	cerefólio	611908	S
+Antirrhinum majus	Antirrhinum majus	boca-de-leão	608797	I
+Antirrhinum majus L.	Antirrhinum majus	boca-de-leão	608797	S
+Aphelandra squarrosa	Aphelandra squarrosa		4111	I
+Apium graveolens	Apium graveolens	aipo	139302	I
+Apium graveolens L.	Apium graveolens	aipo	139302	S
+Aquilegia vulgaris	Aquilegia vulgaris	columbina	642740	I
+Aquilegia vulgaris L.	Aquilegia vulgaris	columbina	642740	S
+Arabidopsis thaliana	Arabidopsis thaliana	arabidópsis	611918	I
+Arabidopsis thaliana (L.) Heynh.	Arabidopsis thaliana	arabidópsis	611918	S
+Araucaria bidwillii	Araucaria bidwillii	pinheiro-bunya-bunya	612579	I
+Araucaria heterophylla	Araucaria heterophylla	araucária-de-norfolk	616746	I
+Araujia sericifera Brot.	Araujia sericifera	cipó-de-paina	4512	S
+Arctium lappa	Arctium lappa	bardana-maior	609476	I
+Arctium lappa L.	Arctium lappa	bardana-maior	609476	S
+Arctium minus	Arctium minus	baldrame	15953	I
+Arctium minus (Hill) Bernh.	Arctium minus	baldrame	15953	S
+Arctotis stoechadifolia P.J.Bergius	Arctotis stoechadifolia	Arctótis	615246	S
+Arctotis venusta Norl.	Arctotis venusta	margarida-africana	641182	S
+Ardisia crenata	Ardisia crenata	ardisia	636948	I
+Areca catechu	Areca catechu	palmeira-betel	609388	I
+Argemone mexicana L.	Argemone mexicana	cardo-santo	126840	S
+Argyranthemum frutescens	Argyranthemum frutescens	margarida	617906	I
+Argyranthemum frutescens (L.) Sch.Bip.	Argyranthemum frutescens	margarida	617906	S
+Aristaloe aristata (Haw.) Boatwr. & J.C.Manning	Aristaloe aristata	babosa-rabo-de-tatu	636876	S
+Aristida adscensionis L.	Aristida adscensionis		12990	S
+Armoracia rusticana	Armoracia rusticana	crem	633262	I
+Armoracia rusticana G.Gaertn., B.Mey. & Scherb.	Armoracia rusticana	crem	633262	S
+Arrhenatherum elatius	Arrhenatherum elatius	aveia-perene	106134	I
+Arrhenatherum elatius (L.) P.Beauv. ex J.Presl & C.Presl	Arrhenatherum elatius	aveia-perene	106134	S
+Artemisia abrotanum L.	Artemisia abrotanum	abrótano	612131	S
+Artemisia absinthium	Artemisia absinthium	artemísia	612129	I
+Artemisia absinthium L.	Artemisia absinthium	artemísia	612129	S
+Artemisia alba Turra	Artemisia alba	artemísia	612132	S
+Artemisia annua L.	Artemisia annua	artemísia	612130	S
+Artemisia dracunculus	Artemisia dracunculus	estragão	612134	I
+Artemisia dracunculus L.	Artemisia dracunculus	estragão	612134	S
+Artemisia maritima L.	Seriphidium maritimum	sêmen-contra	631575	S
+Artemisia scoparia Waldst. & Kit.	Artemisia scoparia	artemisia	613081	S
+Artemisia verlotiorum Lamotte	Artemisia verlotiorum	losna	15960	S
+Artemisia vulgaris L.	Artemisia vulgaris	artemígem	15961	S
+Artocarpus altilis	Artocarpus altilis	fruta-pão	85711	I
+Artocarpus heterophyllus	Artocarpus heterophyllus	jaca	85712	I
+Arundo donax L.	Arundo donax	cana-do-reino	106296	S
+Asclepias curassavica L.	Asclepias curassavica	cega-olho	4517	S
+Asparagus aethiopicus	Asparagus aethiopicus	aspargo	612169	I
+Asparagus aethiopicus L.	Asparagus aethiopicus	aspargo	612169	S
+Asparagus asparagoides (L.) Druce	Asparagus asparagoides	aspargo-mole	612154	S
+Asparagus densiflorus	Asparagus densiflorus	aspargo-rabo-de-gato	612159	I
+Asparagus officinalis	Asparagus officinalis	aspargo	594498	I
+Asparagus officinalis L.	Asparagus officinalis	aspargo	594498	S
+Asparagus setaceus	Asparagus setaceus	espargo-de-jardim	612161	I
+Asparagus setaceus (Kunth) Jessop	Asparagus setaceus	espargo-de-jardim	612161	S
+Aspidistra elatior	Aspidistra elatior	aspidistra	631929	I
+Aspidistra elatior Blume	Aspidistra elatior	aspidistra	631929	S
+Aster amellus L.	Aster amellus		632101	S
+Astrophytum myriostigma	Astrophytum myriostigma	cactus	610351	I
+Atriplex hortensis	Atriplex hortensis	erva-armoles	139820	I
+Atriplex hortensis L.	Atriplex hortensis	erva-armoles	139820	S
+Aucuba japonica	Aucuba japonica	aucuba	637655	I
+Aucuba japonica Thunb.	Aucuba japonica	aucuba	637655	S
+Aurinia saxatilis	Aurinia saxatilis	cesto-de-ouro	633296	I
+Aurinia saxatilis (L.) Desv.	Aurinia saxatilis	cesto-de-ouro	633296	S
+Austrocylindropuntia subulata	Austrocylindropuntia subulata	cacto-cérebro	610355	I
+Austrocylindropuntia subulata (Muehlenpf.) Backeb.	Austrocylindropuntia subulata	cacto-cérebro	610355	S
+Avena barbata Pott ex Link	Avena barbata	aveia	108690	S
+Avena fatua L.	Avena fatua	aveia-selvagem	108683	S
+Avena sativa	Avena sativa	aveia	108681	I
+Avena sativa L.	Avena sativa	aveia	108681	S
+Avena sterilis L.	Avena sterilis	aveia-estéril	108682	S
+Avena strigosa Schreb.	Avena strigosa	aveia-preta	108693	S
+Axonopus compressus (Sw.) P.Beauv.	Axonopus compressus		13039	S
+Azadirachta indica	Azadirachta indica	nim-indiano	85550	I
+Azolla caroliniana Willd.	Azolla caroliniana		136749	S
+Azolla filiculoides Lam.	Azolla filiculoides		92030	S
+Baccharis articulata Pers.	Baccharis articulata	carqueja-branca	5158	S
+Baccharis glutinosa Pers.	Baccharis glutinosa	erva-santa	104320	S
+Bacopa monnieri (L.) Wettst.	Bacopa monnieri		12885	S
+Bacopa rotundifolia (Michx.) Wettst.	Bacopa rotundifolia		32785	S
+Barbarea verna (Mill.) Asch.	Barbarea verna	agrião	612702	S
+Barleria cristata	Barleria cristata	barléria	608897	I
+Bauhinia variegata	Bauhinia variegata	pata-de-vaca	612722	I
+Beaucarnea recurvata	Beaucarnea recurvata	pata-de-elefante	609329	I
+Begonia cucullata	Begonia cucullata		5597	I
+Begonia maculata	Begonia maculata		5663	I
+Begonia masoniana	Begonia masoniana	begônia-cruz-de-ferro	632810	I
+Begonia nelumbiifolia	Begonia nelumbiifolia	begônia-peltada	632811	I
+Bellardia trixago (L.) All.	Bartsia trixago		137642	S
+Bellis annua L.	Bellis annua	margarida-menor	632217	S
+Bellis perennis	Bellis perennis	margarida-vulgar	617907	I
+Bellis perennis L.	Bellis perennis	margarida-vulgar	617907	S
+Berberis thunbergii	Berberis thunbergii	berbere-japonês	632945	I
+Bertholletia excelsa	Bertholletia excelsa	castanha-do-pará	23424	I
+Beta vulgaris	Beta vulgaris	acelga	139866	I
+Beta vulgaris L.	Beta vulgaris	acelga	139866	S
+Bidens aurea (Aiton) Sherff	Bidens aurea	picão-amarelo	612807	S
+Bidens bipinnata L.	Bidens bipinnata	picão	103746	S
+Bidens pilosa L.	Bidens pilosa	fura-capa	103749	S
+Bidens radiata Thuill.	Bidens radiata		612796	S
+Bidens subalternans DC.	Bidens subalternans	picão	103750	S
+Billbergia nutans	Billbergia nutans		5944	I
+Bismarckia nobilis	Bismarckia nobilis	palmeira-de-bismarck	609395	I
+Bituminaria bituminosa (L.) C.H.Stirt.	Bituminaria bituminosa	trevo-bituminoso	615012	S
+Bixa orellana	Bixa orellana	urucum	5745	I
+Boehmeria cylindrica (L.) Sw.	Boehmeria cylindrica		15036	S
+Boehmeria nivea	Boehmeria nivea	rami	612885	I
+Boerhavia diffusa L.	Boerhavia diffusa	erva-tostão	10904	S
+Bolboschoenus maritimus (L.) Palla	Bolboschoenus maritimus		34876	S
+Borago officinalis	Borago officinalis	borragem	612894	I
+Borago officinalis L.	Borago officinalis	borragem	612894	S
+Bothriochloa barbinodis (Lag.) Herter	Bothriochloa barbinodis		106083	S
+Bothriochloa ischaemum (L.) Keng	Bothriochloa ischaemum		106087	S
+Bothriochloa torreyana (Steud.) Scrivanti & Anton	Bothriochloa torreyana		129341	S
+Bougainvillea glabra	Bougainvillea glabra	juvú	10906	I
+Bougainvillea spectabilis	Bougainvillea spectabilis	três-marias	10907	I
+Bowiea volubilis	Bowiea volubilis	cebola-trepadeira	609331	I
+Bowlesia incana Ruiz & Pav.	Bowlesia incana		103093	S
+Brachychiton acerifolius	Brachychiton acerifolius	árvore-de-fogo	638465	I
+Brachychiton populneus	Brachychiton populneus	braquiquito	638472	I
+Brachychiton populneus (Schott & Endl.) R.Br.	Brachychiton populneus	braquiquito	638472	S
+Brachypodium phoenicoides (L.) Roem. & Schult.	Brachypodium phoenicoides		612900	S
+Brachypodium sylvaticum (Huds.) P.Beauv.	Brachypodium sylvaticum		612901	S
+Brassica juncea (L.) Czern.	Brassica juncea	mostarda-amarela	117485	S
+Brassica napus	Brassica napus	canola	595133	I
+Brassica napus L.	Brassica napus	canola	595133	S
+Brassica oleracea	Brassica oleracea	couve	594694	I
+Brassica oleracea L.	Brassica oleracea	couve	594694	S
+Brassica rapa	Brassica rapa	mostarda	117486	I
+Brassica rapa L.	Brassica rapa	mostarda	117486	S
+Briza maxima	Briza maxima	treme-treme-graúdo	105046	I
+Briza maxima L.	Briza maxima	treme-treme-graúdo	105046	S
+Briza minor L.	Briza minor	capim-treme-treme	105047	S
+Bromus catharticus Vahl	Bromus catharticus		13067	S
+Bromus commutatus Schrad.	Bromus commutatus		104982	S
+Bromus hordeaceus L.	Bromus hordeaceus		135408	S
+Broussonetia papyrifera	Broussonetia papyrifera		618436	I
+Broussonetia papyrifera (L.) L'Hér. ex Vent.	Broussonetia papyrifera		618436	S
+Brugmansia arborea	Brugmansia arborea		604396	I
+Buddleja davidii	Buddleja davidii		640024	I
+Buddleja davidii Franch.	Buddleja davidii		640024	S
+Buxus sempervirens	Buxus sempervirens	buxinho	633496	I
+Buxus sempervirens L.	Buxus sempervirens	buxinho	633496	S
+Caesalpinia echinata	Paubrasilia echinata	pau-pernambuco	602728	I
+Cajanus cajan	Cajanus cajan	guando	82709	I
+Cakile maritima Scop.	Cakile maritima		606447	S
+Caladium bicolor	Caladium bicolor	tinhorão	4995	I
+Calendula officinalis	Calendula officinalis	malmequer-pequeno	617908	I
+Calendula officinalis L.	Calendula officinalis	malmequer-pequeno	617908	S
+Callisia fragrans	Callisia fragrans		615405	I
+Callisia repens	Callisia repens		16908	I
+Callistephus chinensis	Callistephus chinensis	áster-da-china	617911	I
+Callistephus chinensis (L.) Nees	Callistephus chinensis	áster-da-china	617911	S
+Callitriche deflexa A.Braun ex Hegelm.	Callitriche deflexa		34572	S
+Callitriche terrestris Raf.	Callitriche terrestris		128285	S
+Calocedrus decurrens	Calocedrus decurrens	cipreste	616865	I
+Calystegia sepium (L.) R.Br.	Calystegia sepium		102851	S
+Camellia japonica	Camellia japonica	camélia	609251	I
+Camellia sinensis	Camellia sinensis	chá	613157	I
+Campanula medium L.	Campanula medium	campânula	636111	S
+Campanula rapunculoides L.	Campanula rapunculoides	campânula-errante	636106	S
+Campsis grandiflora	Campsis grandiflora	trombeta-chinesa	633085	I
+Campsis radicans	Campsis radicans		610369	I
+Campsis radicans (L.) Bureau	Campsis radicans		610369	S
+Cananga odorata	Cananga odorata	árvore-perfume	608988	I
+Canna indica	Canna indica	parirí	110628	I
+Canna indica L.	Canna indica	parirí	110628	S
+Cannabis sativa	Cannabis sativa	maconha	634446	I
+Cannabis sativa L.	Cannabis sativa	maconha	634446	S
+Capsella bursa-pastoris	Capsella bursa-pastoris		117488	I
+Capsella bursa-pastoris (L.) Medik.	Capsella bursa-pastoris		117488	S
+Capsicum annuum	Capsicum annuum	pimentão	88044	I
+Capsicum chinense	Capsicum chinense	pimenta-habanero	88046	I
+Cardamine hirsuta L.	Cardamine hirsuta		638859	S
+Cardiospermum halicacabum L.	Cardiospermum halicacabum		20885	S
+Carduus macrocephalus Desf.	Carduus nutans		112117	S
+Carduus nutans	Carduus nutans		112117	I
+Carduus nutans L.	Carduus nutans		112117	S
+Carduus pycnocephalus L.	Carduus pycnocephalus	cardo	112119	S
+Carduus tenuiflorus	Carduus tenuiflorus	cardo	112121	I
+Carduus tenuiflorus Curtis	Carduus tenuiflorus	cardo	112121	S
+Carex muricata L.	Carex brongniartii		135529	S
+Carex riparia Curtis	Carex chilensis		104055	S
+Carica papaya	Carica papaya	mamão	22405	I
+Carissa macrocarpa	Carissa macrocarpa	ameixa-de-natal	137943	I
+Carpobrotus acinaciformis	Carpobrotus acinaciformis	chorão	636952	I
+Carpobrotus acinaciformis (L.) L.Bolus	Carpobrotus acinaciformis	chorão	636952	S
+Carpobrotus edulis (L.) N.E.Br.	Carpobrotus edulis	chorão-da-praia	139892	S
+Carthamus lanatus	Carthamus lanatus		603189	I
+Carthamus lanatus L.	Carthamus lanatus		603189	S
+Carthamus tinctorius	Carthamus tinctorius	açafrão-bastardo	609352	I
+Carthamus tinctorius L.	Carthamus tinctorius	açafrão-bastardo	609352	S
+Carum carvi	Carum carvi	cominho	80234	I
+Carum carvi L.	Carum carvi	cominho	80234	S
+Carya illinoinensis	Carya illinoinensis	pecan	612965	I
+Caryota mitis	Caryota mitis	cariota-de-touceira	599174	I
+Castanea crenata Siebold & Zucc.	Castanea crenata	castanheiro-do-japão	613365	S
+Castanea sativa	Castanea sativa	castanheiro-da-europa	613361	I
+Castanea sativa Mill.	Castanea sativa	castanheiro-da-europa	613361	S
+Castroviejoa frigida (Labill.) Galbany, L.Sáez & Benedí	Castroviejoa frigida		632308	S
+Casuarina cunninghamiana Miq.	Casuarina cunninghamiana	casuarina	613420	S
+Catapodium rigidum (L.) C.E.Hubb.	Catapodium rigidum		104985	S
+Catharanthus roseus	Catharanthus roseus	maria-sem-vergonha	80256	I
+Cedrus atlantica	Cedrus atlantica		610173	I
+Cedrus atlantica (Endl.) Manetti ex Carrière	Cedrus atlantica		610173	S
+Cedrus deodara	Cedrus deodara	cedro-do-himalaia	610175	I
+Cedrus deodara (Roxb. ex D.Don) G.Don	Cedrus deodara	cedro-do-himalaia	610175	S
+Cedrus libani	Cedrus libani	cedro-do-líbano	610171	I
+Ceiba pentandra	Ceiba pentandra	samaúma	23548	I
+Ceiba speciosa	Ceiba speciosa	paineira	9037	I
+Celosia argentea	Celosia argentea	crista-de-galo	25097	I
+Cenchrus americanus (L.) Morrone	Cenchrus americanus	capim-italiano	129128	S
+Cenchrus clandestinus (Hochst. ex Chiov.) Morrone	Cenchrus clandestinus	quicuio	129129	S
+Cenchrus longisetus M.C.Johnst.	Cenchrus longisetus	capim-penacho	129204	S
+Cenchrus longispinus (Hack.) Fernald	Cenchrus longispinus		135381	S
+Cenchrus setaceus	Cenchrus setaceus	capim-chorão	610136	I
+Cenchrus setaceus (Forssk.) Morrone	Cenchrus setaceus	capim-chorão	610136	S
+Cenchrus spinifex Cav.	Cenchrus spinifex	roseta	613480	S
+Centaurea benedicta (L.) L.	Centaurea benedicta		609350	S
+Centaurea calcitrapa L.	Centaurea calcitrapa	cardo-estrelado	632230	S
+Centaurea cyanus	Centaurea cyanus	centáurea	632220	I
+Centaurea cyanus L.	Centaurea cyanus	centáurea	632220	S
+Centaurea jacea	Centaurea jacea		632232	I
+Centaurea jacea L.	Centaurea jacea		632232	S
+Centaurea melitensis L.	Centaurea melitensis	cardo-amarelo	112126	S
+Centaurea solstitialis	Centaurea solstitialis	cardo-estrelado-amarelo	632239	I
+Centaurea solstitialis L.	Centaurea solstitialis	cardo-estrelado-amarelo	632239	S
+Centaurium erythraea Rafn	Centaurium erythraea		130211	S
+Centella asiatica	Centella asiatica		15525	I
+Cerastium glomeratum Thuill.	Cerastium glomeratum	orelha-de-rato	6698	S
+Cerastium semidecandrum L.	Cerastium semidecandrum		109239	S
+Ceratophyllum demersum	Ceratophyllum demersum		6806	I
+Ceratophyllum demersum L.	Ceratophyllum demersum		6806	S
+Cercis siliquastrum	Cercis siliquastrum		621337	I
+Cercis siliquastrum L.	Cercis siliquastrum		621337	S
+Cereus hildmannianus K.Schum.	Cereus hildmannianus		1444	S
+Cestrum parqui (Lam.) L'Hér.	Cestrum parqui	coerana	102335	S
+Chaenomeles japonica	Chaenomeles japonica	marmelinho-japonês	612495	I
+Chaenomeles japonica (Thunb.) Lindl. ex Spach	Chaenomeles japonica	marmelinho-japonês	612495	S
+Chaenomeles speciosa	Chaenomeles speciosa	marmelinho-japonês	612499	I
+Chaenomeles speciosa (Sweet) Nakai	Chaenomeles speciosa	marmelinho-japonês	612499	S
+Chaerophyllum bulbosum L.	Chaerophyllum bulbosum	batata-cenoura	597153	S
+Chamaecyparis lawsoniana	Chamaecyparis lawsoniana	cedro-de-óregon	609897	I
+Chamaecyparis lawsoniana (A.Murray bis) Parl.	Chamaecyparis lawsoniana	cedro-de-óregon	609897	S
+Chamaecyparis obtusa	Chamaecyparis obtusa	cipreste-de-hinoki	609898	I
+Chamaecyparis pisifera	Chamaecyparis pisifera	cipreste-glauco	609899	I
+Chamaedorea elegans	Chamaedorea elegans	palmeira-bambu	599440	I
+Chamaedorea seifrizii	Chamaedorea seifrizii	camedórea-bambu	607500	I
+Chamaemelum nobile (L.) All.	Chamaemelum nobile	marcelinha	622781	S
+Chamaerops humilis	Chamaerops humilis	palmeira-de-leque-da-europa	599638	I
+Chamaerops humilis L.	Chamaerops humilis	palmeira-de-leque-da-europa	599638	S
+Chelidonium majus	Chelidonium majus		604412	I
+Chelidonium majus L.	Chelidonium majus		604412	S
+Chenopodium album	Chenopodium album	ançarinha-branca	4312	I
+Chenopodium album L.	Chenopodium album	ançarinha-branca	4312	S
+Chenopodium giganteum D.Don	Chenopodium album	ançarinha-branca	4312	S
+Chloris gayana Kunth	Chloris gayana	capim-rhodes	111605	S
+Chlorophytum comosum	Chlorophytum comosum	clorofito	609332	I
+Chrysanthemum indicum L.	Chrysanthemum indicum	crisântemo	631640	S
+Cicer arietinum	Cicer arietinum	grão-de-bico	614078	I
+Cicer arietinum L.	Cicer arietinum	grão-de-bico	614078	S
+Cichorium intybus	Cichorium intybus	chicória-amarga	614085	I
+Cichorium intybus L.	Cichorium intybus	chicória-amarga	614085	S
+Cinnamomum camphora	Cinnamomum camphora	canforeira	614129	I
+Cirsium vulgare (Savi) Ten.	Cirsium vulgare	cardo	112131	S
+Citrullus lanatus	Citrullus lanatus	melancia	82115	I
+Citrullus lanatus (Thunb.) Matsum. & Nakai	Citrullus lanatus	melancia	82115	S
+Citrus hystrix	Citrus hystrix	combava	611582	I
+Citrus japonica	Citrus japonica	chin-chin	611608	I
+Citrus maxima	Citrus maxima	grepe	596742	I
+Citrus trifoliata	Citrus trifoliata		611655	I
+Cladanthus mixtus (L.) Chevall.	Anthemis mixta		112086	S
+Cladium mariscus	Cladium mariscus		34952	I
+Cladium mariscus (L.) Pohl	Cladium mariscus		34952	S
+Clematis recta L.	Clematis recta		634320	S
+Cleome gynandra L.	Gynandropsis gynandra		108407	S
+Clerodendrum thomsoniae	Clerodendrum thomsoniae	lágrima-de-cristo	609949	I
+Clinopodium vulgare L.	Clinopodium vulgare		135473	S
+Clivia miniata	Clivia miniata	clívia	631173	I
+Codiaeum variegatum	Codiaeum variegatum	cróton	609655	I
+Coffea arabica	Coffea arabica	café	24410	I
+Coix lacryma-jobi	Coix lacryma-jobi	capim-de-lágrima	13126	I
+Coix lacryma-jobi L.	Coix lacryma-jobi	capim-de-lágrima	13126	S
+Coleostephus myconis (L.) Rchb.f.	Coleostephus myconis	mal-me-quer-amarelo	112092	S
+Coleus amboinicus	Coleus amboinicus		23336	I
+Coleus australis	Coleus australis		638259	I
+Coleus neochilus	Coleus neochilus		638274	I
+Colocasia esculenta	Colocasia esculenta	taioba	614409	I
+Colocasia esculenta (L.) Schott	Colocasia esculenta	taioba	614409	S
+Commelina erecta L.	Commelina erecta	erva-de-santa-luzia	16912	S
+Conium maculatum L.	Conium maculatum	cicuta	103061	S
+Cordyline australis	Cordyline australis	cordiline	631941	I
+Cordyline fruticosa	Cordyline fruticosa	cordiline	609357	I
+Coreopsis grandiflora Hogg ex Sweet	Coreopsis grandiflora	linda-flor	612835	S
+Coreopsis lanceolata L.	Coreopsis lanceolata	coreópsis	104138	S
+Coreopsis tinctoria	Coreopsis tinctoria	margaridinha-escura	612755	I
+Coreopsis tinctoria Nutt.	Coreopsis tinctoria	margaridinha-escura	612755	S
+Coreopsis verticillata	Coreopsis verticillata	coreópsis-fio-de-linha	612846	I
+Coreopsis verticillata L.	Coreopsis verticillata	coreópsis-fio-de-linha	612846	S
+Coriandrum sativum	Coriandrum sativum	coentro	111826	I
+Coriandrum sativum L.	Coriandrum sativum	coentro	111826	S
+Cortaderia selloana	Cortaderia selloana		13137	I
+Cortaderia selloana (Schult. & Schult.f.) Asch. & Graebn.	Cortaderia selloana		13137	S
+Corylus avellana	Corylus avellana	avelaneira	613387	I
+Corylus avellana L.	Corylus avellana	avelaneira	613387	S
+Corypha umbraculifera	Corypha umbraculifera		637553	I
+Cosmos bipinnatus	Cosmos bipinnatus	beijo-de-moça	114894	I
+Cosmos bipinnatus Cav.	Cosmos bipinnatus	beijo-de-moça	114894	S
+Cosmos sulphureus	Cosmos sulphureus	cosmos-amarelo	16072	I
+Cota tinctoria	Cota tinctoria	camomila-amarela	631602	I
+Cota tinctoria (L.) J.Gay	Cota tinctoria	camomila-amarela	631602	S
+Cotoneaster coriaceus	Cotoneaster coriaceus	cotoneáster	642765	I
+Cotoneaster coriaceus Franch.	Cotoneaster coriaceus	cotoneáster	642765	S
+Cotoneaster franchetii Bois	Cotoneaster franchetii	cotoneaster	609509	S
+Cotoneaster horizontalis	Cotoneaster horizontalis	cotoneáster-das-pedras	642763	I
+Cotoneaster horizontalis Decne.	Cotoneaster horizontalis	cotoneáster-das-pedras	642763	S
+Cotoneaster integerrimus Medik.	Cotoneaster integerrimus	cotoneáster	642764	S
+Cotoneaster microphyllus Wall. ex Lindl.	Cotoneaster microphyllus	cotoneáster-de-folha-miúda	642767	S
+Cotula coronopifolia L.	Cotula coronopifolia		112096	S
+Cotyledon orbiculata L.	Cotyledon orbiculata	cotilédon	609495	S
+Cotyledon tomentosa	Cotyledon tomentosa	cotilédon	609496	I
+Crambe hispanica L.	Crambe hispanica	crambe	614947	S
+Crassula arborescens	Crassula arborescens	crássula	609497	I
+Crassula arborescens (Mill.) Willd.	Crassula arborescens	crássula	609497	S
+Crassula multicava Lem.	Crassula multicava	flor-mosquito	636552	S
+Crassula muscosa	Crassula muscosa	crássula	609500	I
+Crassula muscosa L.	Crassula muscosa	crássula	609500	S
+Crassula ovata	Crassula ovata	planta-de-jade	609501	I
+Crassula ovata (Mill.) Druce	Crassula ovata	planta-de-jade	609501	S
+Crassula peduncularis (Sm.) Cambess.	Crassula peduncularis		102469	S
+Crassula perforata	Crassula perforata	crássula	609503	I
+Crassula pubescens Thunb.	Crassula pubescens	planta-moita	636567	S
+Crassula rupestris	Crassula rupestris	moita-gordinha	636575	I
+Crataegus laevigata	Crataegus laevigata	pirliteiro	131166	I
+Crataegus laevigata (Poir.) DC.	Crataegus laevigata	pirliteiro	131166	S
+Crinum asiaticum	Crinum asiaticum	crino-branco	608976	I
+Crossandra infundibuliformis	Crossandra infundibuliformis	crossandra	608899	I
+Cryptomeria japonica	Cryptomeria japonica	pinheiro-vermelho	596703	I
+Ctenanthe burle-marxii	Ctenanthe burle-marxii		9332	I
+Ctenanthe oppenheimiana	Ctenanthe oppenheimiana		9342	I
+Cucumis melo	Cucumis melo	melão	137526	I
+Cucumis melo L.	Cucumis melo	melão	137526	S
+Cucumis sativus	Cucumis sativus	pepino	125458	I
+Cucurbita ficifolia Bouché	Cucurbita ficifolia	gila	607042	S
+Cucurbita maxima	Cucurbita maxima	moranga	82119	I
+Cucurbita moschata	Cucurbita moschata	jerimum	82120	I
+Cucurbita moschata Duchesne	Cucurbita moschata	jerimum	82120	S
+Cucurbita pepo	Cucurbita pepo	mogango	136629	I
+Cucurbita pepo L.	Cucurbita pepo	mogango	136629	S
+Cuminum cyminum L.	Cuminum cyminum	cominho	597694	S
+Cupressus macrocarpa	Hesperocyparis macrocarpa	cipreste-monterey	637965	I
+Cupressus sempervirens	Cupressus sempervirens	cerca-viva	609902	I
+Cupressus sempervirens L.	Cupressus sempervirens	cerca-viva	609902	S
+Curio rowleyanus	Curio rowleyanus	colar-de-pérolas	632587	I
+Cuscuta campestris Yunck.	Cuscuta campestris		603279	S
+Cuscuta epilinum Weihe	Cuscuta epilinum		139087	S
+Cybistax antisyphilitica	Cybistax antisyphilitica	caroba-de-flor-verde	114028	I
+Cycas revoluta	Cycas revoluta	cica	609886	I
+Cyclamen persicum	Cyclamen persicum	ciclame-da-pérsia	609905	I
+Cyclospermum leptophyllum (Pers.) Sprague ex Britton & P.Wilson	Cyclospermum leptophyllum	aipo-chimarrão	128000	S
+Cydonia oblonga	Cydonia oblonga	marmeleiro	603008	I
+Cydonia oblonga Mill.	Cydonia oblonga	marmeleiro	603008	S
+Cylindropuntia fulgida (Engelm.) F.M.Knuth	Cylindropuntia fulgida	cacto-de-bracinhos	633897	S
+Cylindropuntia imbricata (Haw.) F.M.Knuth	Cylindropuntia imbricata	cana-de-chola	633899	S
+Cylindropuntia tunicata (Lehm.) F.M.Knuth	Cylindropuntia tunicata	cacto-porco-espinho	634471	S
+Cymbalaria muralis	Cymbalaria muralis	linária	137638	I
+Cymbalaria muralis G.Gaertn., B.Mey. & Scherb.	Cymbalaria muralis	linária	137638	S
+Cymbopogon citratus	Cymbopogon citratus	cidró	24285	I
+Cynara cardunculus	Cynara cardunculus	alcachofra	596240	I
+Cynara cardunculus L.	Cynara cardunculus	alcachofra	596240	S
+Cynara scolymus	Cynara cardunculus	alcachofra	596240	I
+Cynodon dactylon	Cynodon dactylon	capim-de-burro	13145	I
+Cynodon dactylon (L.) Pers.	Cynodon dactylon	capim-de-burro	13145	S
+Cyperus aggregatus (Willd.) Endl.	Cyperus aggregatus		7172	S
+Cyperus alternifolius	Cyperus alternifolius	papiro	17135	I
+Cyperus alternifolius L.	Cyperus alternifolius	papiro	17135	S
+Cyperus brevifolius (Rottb.) Hassk.	Cyperus brevifolius		17136	S
+Cyperus capitatus Vand.	Eleocharis geniculata		7200	S
+Cyperus difformis L.	Cyperus difformis		7180	S
+Cyperus eragrostis Lam.	Cyperus eragrostis		28509	S
+Cyperus esculentus	Cyperus esculentus	tiririca-amarela	22614	I
+Cyperus esculentus L.	Cyperus esculentus	tiririca-amarela	22614	S
+Cyperus flavescens L.	Cyperus flavescens		17145	S
+Cyperus glomeratus L.	Cyperus virens		7191	S
+Cyperus longus L.	Cyperus rotundus		17172	S
+Cyperus odoratus L.	Cyperus odoratus		7189	S
+Cyperus papyrus	Cyperus papyrus		17163	I
+Cyperus papyrus L.	Cyperus papyrus		17163	S
+Cyperus reflexus Vahl	Cyperus reflexus		28516	S
+Cyperus retrorsus Chapm.	Cyperus retrorsus		49922	S
+Cyperus rigens J.Presl & C.Presl	Cyperus rigens		25411	S
+Cyperus rotundus L.	Cyperus rotundus		17172	S
+Cyperus sesquiflorus (Torr.) Mattf. & Kük.	Cyperus sesquiflorus		49999	S
+Cytisus scoparius	Cytisus scoparius	giesta-brava	636954	I
+Cytisus scoparius (L.) Link	Cytisus scoparius	giesta-brava	636954	S
+Dactylis glomerata	Dactylis glomerata	capim-dos-pomares	104987	I
+Dactylis glomerata L.	Dactylis glomerata	capim-dos-pomares	104987	S
+Dactyloctenium aegyptium (L.) Willd.	Dactyloctenium aegyptium	capim-mão-de-sapo	13150	S
+Dahlia pinnata	Dahlia pinnata	dália	612852	I
+Dahlia pinnata Cav.	Dahlia pinnata	dália	612852	S
+Datura ferox L.	Datura ferox		604397	S
+Datura innoxia Mill.	Datura innoxia		124565	S
+Datura metel L.	Datura metel		125664	S
+Datura stramonium	Datura stramonium	estramonio	124563	I
+Datura stramonium L.	Datura stramonium	estramonio	124563	S
+Daucus carota	Daucus carota	cenoura	139304	I
+Daucus carota L.	Daucus carota	cenoura	139304	S
+Daucus pusillus Michx.	Daucus pusillus	cenoura-selvagem	103063	S
+Davallia fejeensis	Davallia fejeensis	renda-portuguesa	610091	I
+Delairea odorata Lem.	Delairea odorata	trepadeira-senécio	632557	S
+Delonix regia	Delonix regia	flamboyant	22927	I
+Delosperma cooperi	Delosperma cooperi	planta-gelo	636783	I
+Delosperma cooperi (Hook.f.) L.Bolus	Delosperma cooperi	planta-gelo	636783	S
+Delphinium ajacis	Delphinium ajacis	esporinha	582980	I
+Delphinium ajacis L.	Delphinium ajacis	esporinha	582980	S
+Delphinium ambiguum L.	Delphinium ajacis	esporinha	582980	S
+Delphinium consolida L.	Delphinium consolida	esporinha-de-cavaleiro	608577	S
+Delphinium elatum	Delphinium elatum	esporinha-alta	609545	I
+Delphinium elatum L.	Delphinium elatum	esporinha-alta	609545	S
+Dendrobium nobile	Dendrobium nobile	olho-de-boneca	608385	I
+Deschampsia cespitosa (L.) P.Beauv.	Deschampsia cespitosa	aveia-de-burro	108828	S
+Deutzia scabra	Deutzia scabra		632686	I
+Dianthus barbatus	Dianthus barbatus	cravina-roxa	109766	I
+Dianthus barbatus L.	Dianthus barbatus	cravina-roxa	109766	S
+Dianthus caryophyllus	Dianthus caryophyllus	cravo-branco	109764	I
+Dianthus caryophyllus L.	Dianthus caryophyllus	cravo-branco	109764	S
+Dichondra micrantha	Dichondra micrantha		109782	I
+Dichondra micrantha Urb.	Dichondra micrantha		109782	S
+Dieffenbachia seguine	Dieffenbachia seguine	comigo-ninguém-pode	25178	I
+Digitalis purpurea	Digitalis purpurea		137646	I
+Digitalis purpurea L.	Digitalis purpurea		137646	S
+Digitaria ciliaris (Retz.) Koeler	Digitaria ciliaris	capim-colchão	13176	S
+Digitaria ischaemum (Schreb.) Muhl.	Digitaria ischaemum		109028	S
+Digitaria sanguinalis (L.) Scop.	Digitaria sanguinalis	milhã	13181	S
+Digitaria violascens Link	Digitaria violascens	capim-do-viveiro	13184	S
+Dimocarpus longan	Dimocarpus longan	longana	615159	I
+Dimorphotheca ecklonis	Osteospermum ecklonis	margarida-do-cabo	622713	I
+Dionaea muscipula	Dionaea muscipula	planta-carnívora	609894	I
+Diospyros kaki	Diospyros kaki	caqui	603406	I
+Diplachne fusca (L.) P.Beauv. ex Roem. & Schult.	Diplachne fusca		133122	S
+Diplotaxis erucoides (L.) DC.	Diplotaxis erucoides	rúcula	615181	S
+Diplotaxis muralis (L.) DC.	Diplotaxis muralis	rúcula	615208	S
+Diplotaxis tenuifolia (L.) DC.	Diplotaxis tenuifolia		615213	S
+Disocactus ackermannii	Disocactus ackermannii	cacto-orquídea	633712	I
+Dodonaea viscosa Jacq.	Dodonaea viscosa		20904	S
+Dracaena draco	Dracaena draco	dracena-draco	609370	I
+Dracaena fragrans	Dracaena fragrans	dracena	609371	I
+Dracaena reflexa	Dracaena reflexa	pleomele	609373	I
+Dracaena surculosa	Dracaena surculosa	dracaena-bambu	609374	I
+Dracaena trifasciata	Dracaena trifasciata	espada-de-são-jorge	631982	I
+Drosera intermedia Hayne	Drosera intermedia		7425	S
+Duranta erecta	Duranta erecta		15139	I
+Dypsis lutescens	Dypsis lutescens	areca-bambu	609556	I
+Dysphania ambrosioides (L.) Mosyakin & Clemants	Dysphania ambrosioides	mastruço	139867	S
+Echeveria agavoides	Echeveria agavoides	rosa-de-pedra	609586	I
+Echeveria elegans	Echeveria elegans	rosa-de-pedra	609590	I
+Echinacea purpurea	Echinacea purpurea	equinácea-púrpura	617915	I
+Echinacea purpurea (L.) Moench	Echinacea purpurea	equinácea-púrpura	617915	S
+Echinocactus grusonii	Kroenleinia grusonii	cadeira-de-sogra-dourada	633912	I
+Echinochloa colonum (L.) Link	Echinochloa colona	capim-jaú	13186	S
+Echinochloa crus-galli	Echinochloa crus-galli	capim-arroz	13187	I
+Echinochloa crus-galli (L.) P.Beauv.	Echinochloa crus-galli	capim-arroz	13187	S
+Echinochloa oryzoides (Ard.) Fritsch	Echinochloa oryzoides	capim-arroz	135123	S
+Echinochloa stagnina (Retz.) P.Beauv.	Echinochloa stagnina		615326	S
+Echinopsis oxygona	Echinopsis oxygona		102531	I
+Echinopsis oxygona (Link) Zucc. ex Pfeiff. & Otto	Echinopsis oxygona		102531	S
+Echium creticum L.	Echium creticum		615389	S
+Echium plantagineum	Echium plantagineum	borragem	600422	I
+Echium plantagineum L.	Echium plantagineum	borragem	600422	S
+Echium vulgare	Echium vulgare	suajos	615392	I
+Echium vulgare L.	Echium vulgare	suajos	615392	S
+Eclipta prostrata (L.) L.	Eclipta prostrata		16092	S
+Elaeagnus angustifolia	Elaeagnus angustifolia		615396	I
+Elaeagnus angustifolia L.	Elaeagnus angustifolia		615396	S
+Elaeagnus pungens	Elaeagnus pungens	oleagno	615420	I
+Elaeis guineensis	Elaeis guineensis	dendê	22138	I
+Eleocharis bonariensis Nees	Eleocharis bonariensis		35011	S
+Eleocharis flavescens (Poir.) Urb.	Eleocharis flavescens		7199	S
+Eleocharis geniculata (L.) Roem. & Schult.	Eleocharis geniculata		7200	S
+Elettaria cardamomum	Elettaria cardamomum	cardamomo	634247	I
+Eleusine indica (L.) Gaertn.	Eleusine indica	capim-da-cidade	13193	S
+Eleusine tristachya (Lam.) Lam.	Eleusine tristachya		13194	S
+Elodea densa (Planch.) Casp.	Egeria densa	elodéa	30036	S
+Elymus repens	Elymus repens	grama-de-ponta	611701	I
+Elymus repens (L.) Gould	Elymus repens	grama-de-ponta	611701	S
+Encephalartos altensteinii	Encephalartos altensteinii		637929	I
+Encephalartos villosus	Encephalartos villosus		631032	I
+Ensete ventricosum	Ensete ventricosum	bananeira-da-abissínia	137717	I
+Epidendrum radicans	Epidendrum radicans	estrela-de-fogo	610869	I
+Epiphyllum oxypetalum	Epiphyllum oxypetalum		1511	I
+Epipremnum aureum	Epipremnum aureum	jiboia-verde	609326	I
+Epipremnum pinnatum	Epipremnum pinnatum	jibóia	631431	I
+Episcia cupreata	Episcia cupreata	planta-tapete	84034	I
+Equisetum hyemale	Equisetum hyemale	cavalinha	609629	I
+Equisetum hyemale L.	Equisetum hyemale	cavalinha	609629	S
+Eragrostis atrovirens (Desf.) Trin. ex Steud.	Eragrostis bahiensis		13202	S
+Eragrostis bahiensis Schult.	Eragrostis bahiensis		13202	S
+Eragrostis barrelieri Daveau	Eragrostis barrelieri		103664	S
+Eragrostis cilianensis (All.) Vignolo ex Janch.	Eragrostis cilianensis	capim-mimoso	25986	S
+Eragrostis ciliaris (L.) R.Br.	Eragrostis ciliaris	capim-mimoso	13204	S
+Eragrostis curvula (Schrad.) Nees	Eragrostis curvula	capim-chorão	13205	S
+Eragrostis mexicana (Hornem.) Link	Eragrostis mexicana		20380	S
+Eragrostis minor Host	Eragrostis minor		103661	S
+Eragrostis multicaulis Steud.	Eragrostis pilosa	capim-orva	13212	S
+Eragrostis pectinacea (Michx.) Nees	Eragrostis pectinacea		86829	S
+Eragrostis pilosa (L.) P.Beauv.	Eragrostis pilosa	capim-orva	13212	S
+Eragrostis plana Nees	Eragrostis plana	capim-teff	13213	S
+Eragrostis prolifera (Sw.) Steud.	Eragrostis prolifera		13215	S
+Eragrostis tef (Zuccagni) Trotter	Eragrostis tef	capim-tef	103695	S
+Erigeron floribundus (Kunth) Sch.Bip.	Erigeron floribundus		643155	S
+Erigeron karvinskianus	Erigeron karvinskianus		635066	I
+Erigeron karvinskianus DC.	Erigeron karvinskianus		635066	S
+Eriobotrya japonica	Eriobotrya japonica	nêspera	87434	I
+Eriocapitella hupehensis	Eriocapitella hupehensis		634617	I
+Erodium cicutarium	Erodium cicutarium		583144	I
+Erodium cicutarium (L.) L'Hér.	Erodium cicutarium		583144	S
+Eruca vesicaria	Eruca vesicaria	pinchão	611971	I
+Eruca vesicaria (L.) Cav.	Eruca vesicaria	pinchão	611971	S
+Erythrina crista-galli	Erythrina crista-galli	corticeira	29674	I
+Erythrostemon gilliesii	Erythrostemon gilliesii		619271	I
+Erythrostemon gilliesii (Hook.) Klotzsch	Erythrostemon gilliesii		619271	S
+Erythroxylum coca	Erythroxylum coca		82396	I
+Eschscholzia californica	Eschscholzia californica	globo-do-sol	610185	I
+Eschscholzia californica Cham.	Eschscholzia californica	globo-do-sol	610185	S
+Etlingera elatior	Etlingera elatior	bastão-do-imperador	609224	I
+Eucalyptus botryoides Sm.	Eucalyptus botryoides	eucalipto-bangalai	614483	S
+Eucalyptus camaldulensis	Eucalyptus camaldulensis	murray-red-gum	614487	I
+Eucalyptus camaldulensis Dehnh.	Eucalyptus camaldulensis	murray-red-gum	614487	S
+Eucalyptus globulus	Eucalyptus globulus	árvore-da-febre	614512	I
+Eucalyptus globulus Labill.	Eucalyptus globulus	árvore-da-febre	614512	S
+Eucalyptus gomphocephala A.Cunn. ex DC.	Eucalyptus gomphocephala	eucalipto	614701	S
+Eucalyptus gunnii	Eucalyptus gunnii	eucalipto	614555	I
+Eucalyptus robusta Sm.	Eucalyptus robusta	eucalipto-da-flor-grande	614642	S
+Eucalyptus rudis Endl.	Eucalyptus rudis	eucalipto	614651	S
+Eucalyptus tereticornis Sm.	Eucalyptus tereticornis	goma-vermelha-da-mata	614659	S
+Eucalyptus viminalis Labill.	Eucalyptus viminalis	eucalipto	614672	S
+Euonymus japonicus	Euonymus japonicus	evônimo	636174	I
+Euonymus japonicus Thunb.	Euonymus japonicus	evônimo	636174	S
+Euphorbia graminifolia Vill.	Euphorbia cyathophora		17565	S
+Euphorbia hypericifolia L.	Euphorbia hypericifolia		36052	S
+Euphorbia ingens	Euphorbia ingens	cacto-candelabro	609663	I
+Euphorbia insularis Boiss.	Euphorbia insulana		17570	S
+Euphorbia lactea	Euphorbia lactea	candelabro	609664	I
+Euphorbia marginata	Euphorbia marginata		36060	I
+Euphorbia marginata Pursh	Euphorbia marginata		36060	S
+Euphorbia milii	Euphorbia milii	coroa-de-cristo	609666	I
+Euphorbia peplus L.	Euphorbia peplus		36066	S
+Euphorbia prostrata Aiton	Euphorbia prostrata		25520	S
+Euphorbia pulcherrima	Euphorbia pulcherrima	bico-de-papagaio	36072	I
+Euphorbia serpens Kunth	Euphorbia serpens		36077	S
+Euphorbia stenoclada Baill.	Euphorbia stenoclada	coroas-de-espinhos-emaranhados	637107	S
+Euphorbia tirucalli	Euphorbia tirucalli	avelós	609672	I
+Euphorbia tirucalli L.	Euphorbia tirucalli	avelós	609672	S
+Euphorbia tithymaloides	Euphorbia tithymaloides	sapatinho-do-diabo	36087	I
+Euphorbia trigona	Euphorbia trigona	candelabro	609674	I
+Euterpe oleracea	Euterpe oleracea	açaí	15713	I
+Fagopyrum esculentum	Fagopyrum esculentum	trigo-sarraceno	615707	I
+Fagopyrum esculentum Moench	Fagopyrum esculentum	trigo-sarraceno	615707	S
+Fagus sylvatica	Fagus sylvatica	faia	613384	I
+Fagus sylvatica L.	Fagus sylvatica	faia	613384	S
+Fallopia convolvulus (L.) Á.Löve	Polygonum convolvulus	cipó	103904	S
+Fatsia japonica	Fatsia japonica	fátsia	631583	I
+Feijoa sellowiana	Feijoa sellowiana		62480	I
+Ferocactus latispinus	Ferocactus recurvus	cacto-barril	610446	I
+Festuca arvernensis Auquier, Kerguélen & Markgr.-Dann.	Festuca arvernensis		610135	S
+Festuca bromoides L.	Vulpia bromoides		108734	S
+Festuca myuros L.	Vulpia myuros	cevadinha-brava	108735	S
+Ficus benghalensis	Ficus benghalensis	bargá	607669	I
+Ficus benjamina	Ficus benjamina	beringan	603276	I
+Ficus carica	Ficus carica	figo	600115	I
+Ficus carica L.	Ficus carica	figo	600115	S
+Ficus deltoidea	Ficus deltoidea	ficus-delta	607672	I
+Ficus elastica	Ficus elastica	seringueira	607673	I
+Ficus elastica Roxb. ex Hornem.	Ficus elastica	seringueira	607673	S
+Ficus lyrata	Ficus lyrata	ficus-lira	596075	I
+Ficus macrophylla	Ficus macrophylla		607676	I
+Ficus microcarpa	Ficus microcarpa		594385	I
+Ficus microcarpa L.f.	Ficus microcarpa		594385	S
+Ficus pumila	Ficus pumila	unha-de-gato	607665	I
+Ficus religiosa	Ficus religiosa	figueira-religiosa	607667	I
+Ficus rubiginosa Desf. ex Vent.	Ficus rubiginosa	figueira-australiana	640164	S
+Fimbristylis dichotoma (L.) Vahl	Fimbristylis dichotoma		7205	S
+Fimbristylis ferruginea (L.) Vahl	Fimbristylis ferruginea		110120	S
+Fittonia albivenis	Fittonia albivenis		21653	I
+Flaveria bidentis (L.) Kuntze	Flaveria bidentis		117600	S
+Foeniculum vulgare	Foeniculum vulgare	erva-doce	21886	I
+Foeniculum vulgare Mill.	Foeniculum vulgare	erva-doce	21886	S
+Fragaria vesca	Fragaria vesca	morango	116408	I
+Fragaria vesca L.	Fragaria vesca	morango	116408	S
+Freesia refracta (Jacq.) Klatt	Freesia refracta	frésia	630956	S
+Furcraea foetida (L.) Haw.	Furcraea foetida	pita	112049	S
+Gaillardia aristata Pursh	Gaillardia aristata		137767	S
+Gaillardia pulchella	Gaillardia pulchella	gailárdia-pom-pom	632267	I
+Gaillardia pulchella Foug.	Gaillardia pulchella	gailárdia-pom-pom	632267	S
+Galinsoga parviflora Cav.	Galinsoga parviflora	fazendeiro	104150	S
+Galinsoga quadriradiata Ruiz & Pav.	Galinsoga quadriradiata	picão-branco	104151	S
+Galium aparine	Galium aparine		133465	I
+Galium aparine L.	Galium aparine		133465	S
+Galium ephedroides Willk.	Galium latoramosum		14033	S
+Galium pusillum L.	Galium richardianum		14040	S
+Gamochaeta americana (Mill.) Wedd.	Gamochaeta americana		106771	S
+Gamochaeta calviceps (Fernald) Cabrera	Gamochaeta calviceps		106775	S
+Gamochaeta filaginea (DC.) Cabrera	Gamochaeta filaginea		106781	S
+Gamochaeta pensylvanica (Willd.) Cabrera	Gamochaeta pensylvanica		106789	S
+Gamochaeta purpurea (L.) Cabrera	Gamochaeta purpurea		106796	S
+Garcinia mangostana	Garcinia mangostana	mangostão	615785	I
+Gardenia jasminoides	Gardenia jasminoides	jasmim-do-cabo	595511	I
+Gasteria carinata	Gasteria carinata	aloe	609378	I
+Gazania linearis	Gazania linearis		632282	I
+Gazania rigens	Gazania rigens	gazánia	622710	I
+Gazania rigens (L.) Gaertn.	Gazania rigens	gazánia	622710	S
+Geranium dissectum L.	Geranium dissectum		7807	S
+Geranium lanuginosum Lam.	Geranium carolinianum		7806	S
+Geranium purpureum Vill.	Geranium purpureum		583227	S
+Geranium robertianum	Geranium robertianum		7809	I
+Geranium robertianum L.	Geranium robertianum		7809	S
+Gerbera jamesonii	Gerbera jamesonii	gerbera	622510	I
+Ginkgo biloba	Ginkgo biloba	ginkgo	615811	I
+Glebionis coronaria	Glebionis coronaria	crisântemo-japonês	631634	I
+Glebionis coronaria (L.) Cass. ex Spach	Glebionis coronaria	crisântemo-japonês	631634	S
+Glebionis segetum (L.) Fourr.	Glebionis segetum	margaridinha-folha-de-ervilha	617910	S
+Glechoma hederacea	Glechoma hederacea	hera-de-canteiro	609954	I
+Glechoma hederacea L.	Glechoma hederacea	hera-de-canteiro	609954	S
+Gloriosa superba	Gloriosa superba	gloriosa	636222	I
+Glycine max	Glycine max	soja	615834	I
+Goeppertia insignis	Goeppertia insignis		606652	I
+Goeppertia makoyana	Goeppertia makoyana		138851	I
+Goeppertia roseopicta	Goeppertia roseopicta		139169	I
+Goeppertia zebrina	Goeppertia zebrina		138777	I
+Gomphocarpus fruticosus (L.) W.T.Aiton	Gomphocarpus fruticosus	papo-de-peru	631284	S
+Gomphocarpus physocarpus E.Mey.	Gomphocarpus physocarpus	paina-de-seda	104792	S
+Gomphrena globosa	Gomphrena globosa	perpétua	25100	I
+Gossypium herbaceum L.	Gossypium herbaceum		84941	S
+Graptopetalum paraguayense	Graptopetalum paraguayense	planta-fantasma	609794	I
+Graptopetalum paraguayense (N.E.Br.) E.Walther	Graptopetalum paraguayense	planta-fantasma	609794	S
+Grevillea robusta	Grevillea robusta	grevilha	609594	I
+Guizotia abyssinica (L.f.) Cass.	Guizotia abyssinica	Níger	622606	S
+Gunnera manicata	Gunnera manicata		7953	I
+Guzmania lingulata	Guzmania lingulata		6093	I
+Gymnocalycium mihanovichii	Gymnocalycium mihanovichii	cacto-lunar	610458	I
+Hatiora salicornioides	Hatiora salicornioides		1547	I
+Haworthia cooperi	Haworthia cooperi	rauórtia	609383	I
+Haworthiopsis attenuata	Haworthiopsis attenuata	rauórtia	636934	I
+Hedera canariensis	Hedera canariensis	hera	609345	I
+Hedera helix	Hedera helix	hera	609346	I
+Hedera helix L.	Hedera helix	hera	609346	S
+Hedychium coronarium	Hedychium coronarium	lírio-do-brejo	110705	I
+Helianthus annuus	Helianthus annuus	girassol	583020	I
+Helianthus annuus L.	Helianthus annuus	girassol	583020	S
+Helianthus debilis Nutt.	Helianthus debilis	girassol-de-jardim	632289	S
+Helianthus tuberosus	Helianthus tuberosus		632293	I
+Helianthus tuberosus L.	Helianthus tuberosus		632293	S
+Helichrysum arenarium (L.) Moench	Helichrysum arenarium		632299	S
+Helichrysum foetidum Moench	Helichrysum foetidum		603982	S
+Helichrysum petiolare Hilliard & B.L.Burtt	Helichrysum petiolare	gnafálio	632313	S
+Heliotropium curassavicum L.	Heliotropium curassavicum	crista-de-galo	16541	S
+Hemarthria altissima (Poir.) Stapf & C.E.Hubb.	Hemarthria altissima		116930	S
+Hemerocallis fulva	Hemerocallis fulva	lírio-de-são-josé	609448	I
+Hemerocallis fulva (L.) L.	Hemerocallis fulva	lírio-de-são-josé	609448	S
+Heptapleurum actinophyllum	Heptapleurum actinophyllum	cheflera	608687	I
+Heptapleurum arboricola	Heptapleurum arboricola	cheflera-pequena	606983	I
+Hesperocyparis macrocarpa (Hartw.) Bartel	Hesperocyparis macrocarpa	cipreste-monterey	637965	S
+Heteranthera limosa (Sw.) Willd.	Heteranthera limosa		13745	S
+Heteranthera reniformis Ruiz & Pav.	Heteranthera reniformis		13746	S
+Heteranthera rotundifolia (Kunth) Griseb.	Heteranthera rotundifolia		20612	S
+Heteropogon contortus (L.) P.Beauv. ex Roem. & Schult.	Heteropogon contortus		86843	S
+Heuchera micrantha	Heuchera micrantha	reuchera	609401	I
+Hevea brasiliensis	Hevea brasiliensis	seringueira	22704	I
+Hibiscus cannabinus	Hibiscus cannabinus	cânhamo-brasileiro	633144	I
+Hibiscus moscheutos L.	Hibiscus moscheutos	hibiscus	610068	S
+Hibiscus rosa-sinensis	Hibiscus rosa-sinensis	hibisco	610072	I
+Hibiscus sabdariffa	Hibiscus sabdariffa	vinagreira	624186	I
+Hibiscus syriacus	Hibiscus syriacus	hibisco-da-síria	610074	I
+Hibiscus syriacus L.	Hibiscus syriacus	hibisco-da-síria	610074	S
+Holcus lanatus L.	Holcus lanatus	capim-lanudo	106136	S
+Hordeum murinum	Hordeum murinum	cevada-dos-ratos	108218	I
+Hordeum murinum L.	Hordeum murinum	cevada-dos-ratos	108218	S
+Hordeum vulgare	Hordeum vulgare	cevada	115248	I
+Hordeum vulgare L.	Hordeum vulgare	cevada	115248	S
+Hovenia dulcis	Hovenia dulcis	mata-fome	121629	I
+Howea forsteriana	Howea forsteriana	palmeira-quênia	609560	I
+Hoya australis	Hoya australis	flor-de-cera	609016	I
+Hoya carnosa	Hoya carnosa	flor-de-cera	609037	I
+Hoya kerrii	Hoya kerrii	flor-de-cera	609085	I
+Hoya pubicalyx	Hoya pubicalyx	flor-de-cera	609143	I
+Humulus lupulus	Humulus lupulus	lúpulo	616510	I
+Humulus lupulus L.	Humulus lupulus	lúpulo	616510	S
+Humulus scandens (Lour.) Merr.	Humulus scandens	lúpulo-do-japão	616514	S
+Hyacinthus orientalis	Hyacinthus orientalis	jacinto	609412	I
+Hyacinthus orientalis L.	Hyacinthus orientalis	jacinto	609412	S
+Hydrangea macrophylla	Hydrangea macrophylla	hortênsia	609746	I
+Hydrangea macrophylla (Thunb.) Ser.	Hydrangea macrophylla	hortênsia	609746	S
+Hydrangea paniculata	Hydrangea paniculata	hortênsia	600356	I
+Hydrocharis laevigata (Humb. & Bonpl. ex Willd.) Byng & Christenh.	Limnobium laevigatum	camalotinho	17824	S
+Hydrocotyle bonariensis Comm. ex Lam.	Hydrocotyle bonariensis		5115	S
+Hydrocotyle ranunculoides L.f.	Hydrocotyle ranunculoides		5126	S
+Hydrocotyle verticillata Thunb.	Hydrocotyle verticillata		5129	S
+Hylotelephium spectabile	Hylotelephium spectabile	planta-gelo	636510	I
+Hyparrhenia hirta (L.) Stapf	Hyparrhenia hirta		104760	S
+Hypericum calycinum	Hypericum calycinum		621168	I
+Hypericum calycinum L.	Hypericum calycinum		621168	S
+Hypericum gentianoides (L.) Britton, Sterns & Poggenb.	Hypericum gentianoides		109928	S
+Hypericum mutilum L.	Hypericum mutilum		8004	S
+Hypericum perforatum	Hypericum perforatum	erva-de-são-joão	616544	I
+Hypericum perforatum L.	Hypericum perforatum	erva-de-são-joão	616544	S
+Hypochaeris glabra L.	Hypochaeris glabra		112205	S
+Hypochaeris radicata L.	Hypochaeris radicata		112212	S
+Hypoestes phyllostachya	Hypoestes phyllostachya	confete	608909	I
+Hyssopus officinalis	Hyssopus officinalis	alfazema-de-caboclo	609964	I
+Hyssopus officinalis L.	Hyssopus officinalis	alfazema-de-caboclo	609964	S
+Ibicella lutea (Lindl.) Van Eselt.	Ibicella lutea	chifre-de-veado	105423	S
+Ilex aquifolium	Ilex aquifolium	azevinho	609314	I
+Ilex aquifolium L.	Ilex aquifolium	azevinho	609314	S
+Ilex paraguariensis	Ilex paraguariensis	erva-mate	4904	I
+Impatiens balsamina L.	Impatiens balsamina		604409	S
+Impatiens hawkeri	Impatiens hawkeri	beijo-pintado	632792	I
+Impatiens walleriana	Impatiens walleriana	maria-sem-vergonha	130841	I
+Ipheion uniflorum	Ipheion uniflorum		135598	I
+Ipheion uniflorum (Graham) Raf.	Ipheion uniflorum		135598	S
+Ipomoea batatas	Ipomoea batatas	batata	16991	I
+Ipomoea batatas (L.) Lam.	Ipomoea batatas	batata	16991	S
+Ipomoea imperati (Vahl) Griseb.	Ipomoea imperati	campainha-branca	7043	S
+Ipomoea indica	Ipomoea indica	campainha	7045	I
+Ipomoea indica (Burm.) Merr.	Ipomoea indica	campainha	7045	S
+Ipomoea purpurea	Ipomoea purpurea	bons-dias	7055	I
+Ipomoea purpurea (L.) Roth	Ipomoea purpurea	bons-dias	7055	S
+Iris germanica	Iris germanica	íris	609765	I
+Iris japonica	Iris japonica		603934	I
+Iris pseudacorus	Iris pseudacorus	íris-amarelo	609766	I
+Iris pseudacorus L.	Iris pseudacorus	íris-amarelo	609766	S
+Iris spuria L.	Iris spuria	íris-aquática	638094	S
+Isolepis cernua (Vahl) Roem. & Schult.	Isolepis cernua		35085	S
+Ixora coccinea	Ixora coccinea	ixora	26071	I
+Jacaranda mimosifolia	Jacaranda mimosifolia	jacarandá-mimoso	623001	I
+Jacaranda mimosifolia D.Don	Jacaranda mimosifolia	jacarandá-mimoso	623001	S
+Jacobaea maritima	Jacobaea maritima		623075	I
+Jacobaea maritima (L.) Pelser & Meijden	Jacobaea maritima		623075	S
+Jarava plumosa (Spreng.) S.W.L.Jacobs & J.Everett	Jarava plumosa		130039	S
+Jasminum mesnyi	Jasminum mesnyi	jasmim-amarelo	610314	I
+Jasminum nudiflorum	Jasminum nudiflorum	jasmim-amarelo	617134	I
+Jasminum nudiflorum Lindl.	Jasminum nudiflorum	jasmim-amarelo	617134	S
+Jasminum officinale	Jasminum officinale	jasmim	599269	I
+Jasminum officinale L.	Jasminum officinale	jasmim	599269	S
+Jasminum polyanthum	Jasminum polyanthum	jasmim-dos-poetas	610315	I
+Jasminum sambac	Jasminum sambac	jasmim-sambac	599766	I
+Jatropha curcas	Jatropha curcas	pião-branco	22713	I
+Jatropha multifida	Jatropha multifida		594698	I
+Jatropha podagrica	Jatropha podagrica	perna-de-moça	609675	I
+Juglans nigra	Juglans nigra	nogueira	612972	I
+Juglans regia	Juglans regia	nogueira	612971	I
+Juglans regia L.	Juglans regia	nogueira	612971	S
+Juncus acutus L.	Juncus acutus		36439	S
+Juncus bufonius	Juncus bufonius		36443	I
+Juncus bufonius L.	Juncus bufonius		36443	S
+Juncus capillaceus Lam.	Juncus capillaceus		36444	S
+Juncus capitatus Weigel	Juncus capitatus		103758	S
+Juncus conglomeratus L.	Juncus conglomeratus		116422	S
+Juncus effusus	Juncus effusus		8084	I
+Juncus effusus L.	Juncus effusus		8084	S
+Juncus imbricatus Laharpe	Juncus imbricatus		36447	S
+Juncus tenuis Willd.	Juncus tenuis		8087	S
+Juniperus chinensis	Juniperus chinensis	junípero	609910	I
+Juniperus communis	Juniperus communis	zimbrão-anão	612311	I
+Juniperus communis L.	Juniperus communis	zimbrão-anão	612311	S
+Juniperus horizontalis	Juniperus horizontalis	pinheiro-rasteiro	609911	I
+Juniperus phoenicea L.	Juniperus phoenicea	sabina-da-praia	612320	S
+Juniperus virginiana	Juniperus virginiana	cedro-de-lápis	612319	I
+Juniperus virginiana L.	Juniperus virginiana	cedro-de-lápis	612319	S
+Justicia brandegeeana	Justicia brandegeeana		620017	I
+Kalanchoe beharensis	Kalanchoe beharensis	kalanchoe	609796	I
+Kalanchoe blossfeldiana	Kalanchoe blossfeldiana	kalanchoe	609797	I
+Kalanchoe delagoensis Eckl. & Zeyh.	Kalanchoe delagoensis	flor-da-abissínia	102471	S
+Kalanchoe fedtschenkoi Raym.-Hamet & H.Perrier	Kalanchoe fedtschenkoi	calancoê-fantasma	139902	S
+Kalanchoe thyrsiflora	Kalanchoe thyrsiflora	orelha-de-elefante	636674	I
+Kalanchoe tomentosa	Kalanchoe tomentosa	orelha-de-lebre	609804	I
+Kerria japonica	Kerria japonica	quérria	126496	I
+Kniphofia uvaria	Kniphofia uvaria	lírio-tocha	609452	I
+Kniphofia uvaria (L.) Oken	Kniphofia uvaria	lírio-tocha	609452	S
+Koelreuteria paniculata	Koelreuteria paniculata	árvore-da-china	638652	I
+Koelreuteria paniculata Laxm.	Koelreuteria paniculata	árvore-da-china	638652	S
+Lablab purpureus	Lablab purpureus		18685	I
+Lactuca saligna L.	Lactuca saligna		608871	S
+Lactuca sativa	Lactuca sativa	alface	617315	I
+Lactuca sativa L.	Lactuca sativa	alface	617315	S
+Lactuca serriola L.	Lactuca serriola		112275	S
+Lactuca virosa L.	Lactuca serriola		112275	S
+Lagerstroemia indica	Lagerstroemia indica	extremosa	610010	I
+Lagurus ovatus L.	Lagurus ovatus		116982	S
+Lamium album	Lamium album	lamium	638201	I
+Lamium album L.	Lamium album	lamium	638201	S
+Lamium maculatum	Lamium maculatum	lâmia-manchada	609952	I
+Lamium maculatum (L.) L.	Lamium maculatum	lâmia-manchada	609952	S
+Lantana camara	Lantana camara	camara	15164	I
+Lantana montevidensis	Lantana montevidensis		15167	I
+Lantana montevidensis (Spreng.) Briq.	Lantana montevidensis		15167	S
+Laportea aestuans (L.) Chew	Laportea aestuans	urtiga	15049	S
+Lasia spinosa	Lasia spinosa	lásia	631436	I
+Lathyrus annuus L.	Lathyrus annuus		617237	S
+Lathyrus aphaca	Lathyrus aphaca		617238	I
+Lathyrus aphaca L.	Lathyrus aphaca		617238	S
+Lathyrus cicera L.	Lathyrus cicera	cisirão-branco	617253	S
+Lathyrus latifolius	Lathyrus latifolius		617240	I
+Lathyrus latifolius L.	Lathyrus latifolius		617240	S
+Lathyrus ochrus (L.) DC.	Lathyrus ochrus		617484	S
+Lathyrus odoratus	Lathyrus odoratus	ervilha-de-cheiro	609680	I
+Lathyrus odoratus L.	Lathyrus odoratus	ervilha-de-cheiro	609680	S
+Lathyrus oleraceus Lam.	Pisum sativum	ervilha	617244	S
+Lathyrus palustris L.	Lathyrus palustris	comandá-do-brejo	617262	S
+Lathyrus pratensis	Lathyrus pratensis		617245	I
+Lathyrus pratensis L.	Lathyrus pratensis		617245	S
+Lathyrus sativus L.	Lathyrus sativus	chícharo	617247	S
+Lathyrus sylvestris L.	Lathyrus sylvestris	chicharro-selvagem	617248	S
+Lathyrus tingitanus L.	Lathyrus tingitanus		617250	S
+Laurus nobilis	Laurus nobilis	louro	614146	I
+Laurus nobilis L.	Laurus nobilis	louro	614146	S
+Lavandula angustifolia	Lavandula angustifolia	alfazema	609974	I
+Lavandula angustifolia Mill.	Lavandula angustifolia	alfazema	609974	S
+Lavandula dentata	Lavandula dentata	alfazema-brava	609975	I
+Lavandula dentata L.	Lavandula dentata	alfazema-brava	609975	S
+Lavandula latifolia Medik.	Lavandula latifolia	alfazema	638216	S
+Lavandula stoechas	Lavandula stoechas	lavanda-espanhola	638231	I
+Lavandula stoechas L.	Lavandula stoechas	lavanda-espanhola	638231	S
+Lawsonia inermis	Lawsonia inermis	henna	624265	I
+Ledebouria socialis	Ledebouria socialis	escila	609414	I
+Lemna gibba L.	Lemna gibba	lentilha-d'água	602953	S
+Lemna minuta Kunth	Lemna minuta	lentilha-d`água	5005	S
+Lemna valdiviana Phil.	Lemna valdiviana		5006	S
+Lepidium bonariense L.	Lepidium bonariense		117554	S
+Lepidium didymum L.	Coronopus didymus		117492	S
+Lepidium ruderale L.	Lepidium ruderale	agrião	117558	S
+Lepidium subulatum L.	Lepidium subulatum		128407	S
+Lepidium virginicum L.	Lepidium virginicum	mastruço	117555	S
+Leptospermum scoparium	Leptospermum scoparium	falsa-erica	610264	I
+Leucaena leucocephala (Lam.) de Wit	Leucaena leucocephala	leucena	23050	S
+Leucanthemum lacustre (Brot.) Samp.	Leucanthemum lacustre	margação-das-valas	631641	S
+Leucanthemum maximum	Leucanthemum maximum	margarida	631644	I
+Leucanthemum maximum (Ramond) DC.	Leucanthemum maximum	margarida	631644	S
+Leucanthemum vulgare	Leucanthemum vulgare	malmequer-maior	617909	I
+Leucanthemum vulgare Lam.	Leucanthemum vulgare	malmequer-maior	617909	S
+Levisticum officinale	Levisticum officinale	levístico	617292	I
+Levisticum officinale W.D.J.Koch	Levisticum officinale	levístico	617292	S
+Liatris spicata	Liatris spicata	botão-de-raiz-cobra	622712	I
+Liatris spicata (L.) Willd.	Liatris spicata	botão-de-raiz-cobra	622712	S
+Licuala grandis	Licuala grandis	palmeira-licuala	617300	I
+Ligustrum japonicum	Ligustrum japonicum	ligustro	119908	I
+Ligustrum lucidum	Ligustrum lucidum	alfeneiro	119907	I
+Ligustrum lucidum W.T.Aiton	Ligustrum lucidum	alfeneiro	119907	S
+Ligustrum sinense	Ligustrum sinense	ligustrio	610316	I
+Ligustrum sinense Lour.	Ligustrum sinense	ligustrio	610316	S
+Ligustrum vulgare	Ligustrum vulgare		119909	I
+Ligustrum vulgare L.	Ligustrum vulgare		119909	S
+Lilium longiflorum	Lilium longiflorum	lírio	130844	I
+Limonium sinuatum	Limonium sinuatum	estátice	610144	I
+Limonium sinuatum (L.) Mill.	Limonium sinuatum	estátice	610144	S
+Linaria maroccana Hook.f.	Linaria maroccana		608875	S
+Linaria vulgaris Mill.	Linaria vulgaris		137649	S
+Lindernia dubia (L.) Pennell	Lindernia dubia		86711	S
+Linum grandiflorum	Linum grandiflorum	linho-de-alger	617314	I
+Linum usitatissimum	Linum usitatissimum	linho	617308	I
+Linum usitatissimum L.	Linum usitatissimum	linho	617308	S
+Lippia alba (Mill.) N.E.Br. ex Britton & P.Wilson	Lippia alba	carmelitana	15171	S
+Liquidambar styraciflua	Liquidambar styraciflua	liquidâmbar	608969	I
+Liquidambar styraciflua L.	Liquidambar styraciflua	liquidâmbar	608969	S
+Liriope muscari	Liriope muscari	liríopes-verde	610006	I
+Lithops lesliei	Lithops lesliei	litópis	608945	I
+Livistona chinensis	Livistona chinensis	falsa-latania	596525	I
+Lobelia erinus	Lobelia erinus	lobélia-azul	636113	I
+Lobularia maritima	Lobularia maritima	alisso	633230	I
+Lobularia maritima (L.) Desv.	Lobularia maritima	alisso	633230	S
+Lolium multiflorum	Lolium multiflorum	azevém	116988	I
+Lolium multiflorum Lam.	Lolium multiflorum	azevém	116988	S
+Lolium perenne L.	Lolium perenne	azevém-perene	116990	S
+Lolium temulentum L.	Lolium temulentum	joio	116989	S
+Lonicera caprifolium	Lonicera caprifolium	madressilva-dos-jardins	631540	I
+Lonicera caprifolium L.	Lonicera caprifolium	madressilva-dos-jardins	631540	S
+Lonicera japonica	Lonicera japonica	madressilva	623148	I
+Lonicera japonica Thunb.	Lonicera japonica	madressilva	623148	S
+Lophocereus marginatus (DC.) S.Arias & Terrazas	Lophocereus marginatus	cacto-colar-de-pérolas	635555	S
+Loropetalum chinense	Loropetalum chinense	loropetalum	609738	I
+Lotus corniculatus	Lotus corniculatus	cornichão	617348	I
+Lotus corniculatus L.	Lotus corniculatus	cornichão	617348	S
+Lotus subbiflorus Lag.	Lotus suaveolens	lótus	617380	S
+Ludisia discolor	Ludisia discolor	ludísia	611016	I
+Ludwigia grandiflora (Michx.) Greuter & Burdet	Ludwigia grandiflora		86210	S
+Ludwigia hexapetala (Hook. & Arn.) Zardini, H.Y.Gu & P.H.Raven	Ludwigia hexapetala		114681	S
+Ludwigia peploides (Kunth) P.H.Raven	Ludwigia peploides		4066	S
+Lupinus albus	Lupinus albus	tremoço-branco	617422	I
+Lupinus albus L.	Lupinus albus	tremoço-branco	617422	S
+Lupinus angustifolius L.	Lupinus angustifolius	tremoço-azul	617421	S
+Lupinus luteus L.	Lupinus luteus	tremoço-amarelo	617424	S
+Lupinus polyphyllus	Lupinus polyphyllus	tremoço-de-jardim	617438	I
+Lupinus polyphyllus Lindl.	Lupinus polyphyllus	tremoço-de-jardim	617438	S
+Lycianthes rantonnetii	Lycianthes rantonnetii	árvore-batata-azul	604407	I
+Lycianthes rantonnetii (Carrière) Bitter	Lycianthes rantonnetii	árvore-batata-azul	604407	S
+Lycium chinense Mill.	Lycium chinense	goji-berry	638716	S
+Lycopodiella cernua (L.) Pic.Serm.	Palhinhaea cernua		128549	S
+Lycopodium clavatum	Lycopodium clavatum		91476	I
+Lycopodium clavatum L.	Lycopodium clavatum		91476	S
+Lycopodium complanatum L.	Diphasiastrum thyoides		128547	S
+Lysimachia arvensis	Lysimachia arvensis		123042	I
+Lysimachia arvensis (L.) U.Manns & Anderb.	Lysimachia arvensis		123042	S
+Lysimachia minima (L.) U.Manns & Anderb.	Lysimachia minima		123044	S
+Lysimachia tenella L.	Lysimachia tenella		126250	S
+Lythrum hyssopifolia L.	Lythrum hyssopifolia	salgueirinho	8786	S
+Lythrum junceum Banks & Sol.	Lythrum junceum		634946	S
+Magnolia grandiflora	Magnolia grandiflora	magnolia	610011	I
+Magnolia liliiflora	Magnolia liliiflora	magnólia-roxa	638717	I
+Malus domestica	Malus domestica	macieira	603010	I
+Malus domestica (Suckow) Borkh.	Malus domestica	macieira	603010	S
+Malus sylvestris	Malus sylvestris	maçã	617541	I
+Malus sylvestris (L.) Mill.	Malus sylvestris	maçã	617541	S
+Malva moschata	Malva moschata	malva-cheirosa	617624	I
+Malva moschata L.	Malva moschata	malva-cheirosa	617624	S
+Malva neglecta Wallr.	Malva neglecta	malva	617628	S
+Malva parviflora L.	Malva parviflora	malva-crespa	594807	S
+Malva sylvestris	Malva sylvestris	malva-das-boticas	617592	I
+Malva sylvestris L.	Malva sylvestris	malva-das-boticas	617592	S
+Malva verticillata L.	Malva verticillata	malva-crespa-verdadeira	617589	S
+Mammillaria elongata	Mammillaria elongata	dedo-de-dama	610475	I
+Mammillaria elongata DC.	Mammillaria elongata	dedo-de-dama	610475	S
+Mammillaria hahniana	Mammillaria hahniana	cacto-da-velha	610478	I
+Mandevilla sanderi	Mandevilla sanderi	dipladênia	33713	I
+Mangifera indica	Mangifera indica	manga	80029	I
+Manihot esculenta	Manihot esculenta	mandioca	17600	I
+Manihot grahamii Hook.	Manihot grahamii		36143	S
+Manilkara zapota	Manilkara zapota	sapoti	87918	I
+Maranta arundinacea	Maranta arundinacea	araruta	599505	I
+Maranta leuconeura	Maranta leuconeura		9354	I
+Marrubium vulgare	Marrubium vulgare	marrolo	36580	I
+Marrubium vulgare L.	Marrubium vulgare	marrolo	36580	S
+Matricaria chamomilla	Matricaria chamomilla	camomila	80681	I
+Matricaria chamomilla L.	Matricaria chamomilla	camomila	80681	S
+Matricaria discoidea DC.	Matricaria discoidea	macelinha	631594	S
+Matthiola incana	Matthiola incana	goivo	633491	I
+Matthiola incana (L.) W.T.Aiton	Matthiola incana	goivo	633491	S
+Mauranthemum paludosum (Poir.) Vogt & Oberpr.	Mauranthemum paludosum	olguinha	617917	S
+Medicago arabica (L.) Huds.	Medicago arabica	alfafa-de-folhas-manchadas	617798	S
+Medicago falcata L.	Medicago falcata	alfafa-da-suécia	617800	S
+Medicago lupulina L.	Medicago lupulina	alfafa-lupulina	600236	S
+Medicago minima (L.) Bartal.	Medicago minima	trevo-de-flor-amarela	596102	S
+Medicago polymorpha L.	Medicago polymorpha	trevo-de-flor-amarela	599172	S
+Medicago sativa	Medicago sativa	alfafa	599229	I
+Medicago sativa L.	Medicago sativa	alfafa	599229	S
+Medinilla magnifica	Medinilla magnifica	medinila	638990	I
+Megathyrsus maximus (Jacq.) B.K.Simon & S.W.L.Jacobs	Megathyrsus maximus	capim-guiné	86869	S
+Melaleuca quinquenervia	Melaleuca quinquenervia	melaleuca	614979	I
+Melia azedarach	Melia azedarach	sinamomo	23801	I
+Melia azedarach L.	Melia azedarach	sinamomo	23801	S
+Melilotus albus Medik.	Melilotus albus		120619	S
+Melilotus indicus (L.) All.	Melilotus indicus		120620	S
+Melissa officinalis	Melissa officinalis	erva-cidreira	84196	I
+Melissa officinalis L.	Melissa officinalis	erva-cidreira	84196	S
+Mentha pulegium L.	Mentha pulegium		23330	S
+Mentha spicata	Mentha spicata		36582	I
+Mentha spicata L.	Mentha spicata		36582	S
+Mentha suaveolens	Mentha suaveolens		115930	I
+Mentha suaveolens Ehrh.	Mentha suaveolens		115930	S
+Mesembryanthemum cordifolium	Mesembryanthemum cordifolium	rosinha-de-sol	608952	I
+Mesembryanthemum cordifolium L.f.	Mesembryanthemum cordifolium	rosinha-de-sol	608952	S
+Metasequoia glyptostroboides	Metasequoia glyptostroboides		612394	I
+Mirabilis jalapa	Mirabilis jalapa	bonina	10920	I
+Mirabilis jalapa L.	Mirabilis jalapa	bonina	10920	S
+Miscanthus sinensis	Miscanthus sinensis	eulália	116943	I
+Misopates orontium (L.) Raf.	Misopates orontium	boca-de-leão-selvagem	137655	S
+Modiola caroliniana (L.) G.Don	Modiola caroliniana		110190	S
+Mollugo verticillata L.	Mollugo verticillata		10058	S
+Moluccella laevis L.	Moluccella laevis	molucela	609981	S
+Monarda didyma	Monarda didyma	monarda	609983	I
+Monstera adansonii	Monstera adansonii	costela-de-adão	5010	I
+Monstera deliciosa	Monstera deliciosa	ananas-japonês	609327	I
+Monstera dubia	Monstera dubia		22009	I
+Monstera obliqua	Monstera obliqua	timbó-titica	5011	I
+Morus alba	Morus alba	amora	594663	I
+Morus alba L.	Morus alba	amora	594663	S
+Morus nigra	Morus nigra	amora	618318	I
+Morus nigra L.	Morus nigra	amora	618318	S
+Muehlenbeckia complexa (A.Cunn.) Meisn.	Muehlenbeckia complexa	cabelo-de-noiva	611104	S
+Muehlenbeckia sagittifolia (Ortega) Meisn.	Muehlenbeckia sagittifolia		103637	S
+Muhlenbergia schreberi J.F.Gmel.	Muhlenbergia schreberi		111648	S
+Murraya paniculata	Murraya paniculata	falsa-murta	837	I
+Musa acuminata	Musa acuminata	banana	640348	I
+Musa acuminata Colla	Musa acuminata	banana	640348	S
+Musa velutina	Musa velutina	bananeira-ornamental	605093	I
+Myriophyllum aquaticum (Vell.) Verdc.	Myriophyllum aquaticum	pinheirinho-d'água	30022	S
+Myrtillocactus geometrizans (Mart. ex Pfeiff.) Console	Myrtillocactus geometrizans	vela-azul	610593	S
+Myrtus communis	Myrtus communis	murta-comum	610265	I
+Myrtus communis L.	Myrtus communis	murta-comum	610265	S
+Najas graminea Delile	Najas graminea		57692	S
+Najas major All.	Najas marina	coentro-do-açude	36303	S
+Najas marina L.	Najas marina	coentro-do-açude	36303	S
+Nandina domestica	Nandina domestica	avenca-japonesa	633009	I
+Narcissus cyclamineus DC.	Narcissus cyclamineus	narciso	608981	S
+Narcissus tazetta	Narcissus tazetta	narciso	608982	I
+Narcissus tazetta L.	Narcissus tazetta	narciso	608982	S
+Nassella neesiana (Trin. & Rupr.) Barkworth	Nassella neesiana		13642	S
+Nassella trichotoma (Nees) Hack. & Arechav.	Nassella trichotoma		130083	S
+Nasturtium officinale	Rorippa nasturtium-aquaticum	agrião	612005	I
+Nasturtium officinale W.T.Aiton	Rorippa nasturtium-aquaticum	agrião	612005	S
+Nelumbo nucifera	Nelumbo nucifera	lótus	608335	I
+Nematanthus gregarius	Nematanthus gregarius		7852	I
+Neoregelia carolinae	Neoregelia carolinae		6148	I
+Nepeta cataria	Nepeta cataria	erva-dos-gatos	619050	I
+Nepeta cataria L.	Nepeta cataria	erva-dos-gatos	619050	S
+Nephrolepis cordifolia	Nephrolepis cordifolia	escadinha-do-céu	91355	I
+Nephrolepis cordifolia (L.) C.Presl	Nephrolepis cordifolia	escadinha-do-céu	91355	S
+Nephrolepis exaltata	Nephrolepis exaltata		91356	I
+Nephrolepis exaltata (L.) Schott	Nephrolepis exaltata		91356	S
+Neptunia oleracea	Neptunia oleracea		83497	I
+Nerium oleander	Nerium oleander		33737	I
+Nerium oleander L.	Nerium oleander		33737	S
+Nicandra physalodes (L.) Gaertn.	Nicandra physalodes	balão	21154	S
+Nicotiana alata Link & Otto	Nicotiana alata	fumo-de-jardim	14676	S
+Nicotiana glauca Graham	Nicotiana glauca	charuto-do-rei	21155	S
+Nicotiana tabacum	Nicotiana tabacum	fumo	88067	I
+Nicotiana tabacum L.	Nicotiana tabacum	fumo	88067	S
+Nigella damascena	Nigella damascena	cabelo-de-vênus	609549	I
+Nigella damascena L.	Nigella damascena	cabelo-de-vênus	609549	S
+Nothoscordum gracile (Aiton) Stearn	Nothoscordum gracile		33529	S
+Nuphar pumila (Timm) DC.	Nuphar pumila		623386	S
+Nymphaea alba	Nymphaea alba	ninfeia-branca	640368	I
+Nymphaea alba L.	Nymphaea alba	ninfeia-branca	640368	S
+Ocimum basilicum	Ocimum basilicum	alfavaca	117019	I
+Oenothera affinis Cambess.	Oenothera affinis	Caparosa	114936	S
+Oenothera biennis	Oenothera biennis	Erva-dos-burros	618903	I
+Oenothera biennis L.	Oenothera biennis	Erva-dos-burros	618903	S
+Oenothera glazioviana	Oenothera glazioviana	Erva-dos-burros	127244	I
+Oenothera glazioviana Micheli	Oenothera glazioviana	Erva-dos-burros	127244	S
+Oenothera indecora Cambess.	Oenothera indecora		114932	S
+Oenothera longiflora L.	Oenothera longiflora	Boa-tarde	114926	S
+Oenothera rosea L'Hér. ex Aiton	Oenothera rosea		633323	S
+Olea europaea	Olea europaea	oliveira	597030	I
+Olea europaea L.	Olea europaea	oliveira	597030	S
+Onopordum acanthium	Onopordum acanthium	Cardo-selvagem	622512	I
+Onopordum acanthium L.	Onopordum acanthium	Cardo-selvagem	622512	S
+Opuntia dillenii (Ker Gawl.) Haw.	Opuntia dillenii	palmatória	1613	S
+Opuntia ficus-indica	Opuntia ficus-indica	figueira-da-índia	1614	I
+Opuntia ficus-indica (L.) Mill.	Opuntia ficus-indica	figueira-da-índia	1614	S
+Opuntia leucotricha DC.	Opuntia leucotricha	palma	610625	S
+Opuntia microdasys	Opuntia microdasys	orelha-de-mickey	610627	I
+Opuntia microdasys (Lehm.) Pfeiff.	Opuntia microdasys	orelha-de-mickey	610627	S
+Opuntia rufida Engelm.	Opuntia rufida	orelha-de-mickey-marrom	635515	S
+Opuntia stricta (Haw.) Haw.	Opuntia dillenii	palmatória	1613	S
+Orbea variegata (L.) Haw.	Orbea variegata	órbea	609180	S
+Origanum majorana	Origanum majorana	manjerona-verdadeira	619591	I
+Origanum majorana L.	Origanum majorana	manjerona-verdadeira	619591	S
+Origanum vulgare	Origanum vulgare	orégano	619592	I
+Origanum vulgare L.	Origanum vulgare	orégano	619592	S
+Ornithopus sativus Brot.	Ornithopus sativus	serradela	638723	S
+Orobanche cernua Loefl.	Sinningia speciosa	gloxínia	7930	S
+Orobanche crenata Forssk.	Codonanthe gracilis		7827	S
+Oryza sativa L.	Oryza sativa	arroz	86906	S
+Osmanthus fragrans	Osmanthus fragrans	jasmim-do-imperador	610318	I
+Oxalis articulata	Oxalis articulata		12444	I
+Oxalis articulata Savigny	Oxalis articulata		12444	S
+Oxalis corniculata L.	Oxalis corniculata	azedinha	12456	S
+Oxalis debilis Kunth	Oxalis debilis		12459	S
+Oxalis latifolia Kunth	Oxalis latifolia	azedinha	12474	S
+Oxalis megalorrhiza	Oxalis megalorrhiza	trevinho-amarelo	612879	I
+Oxalis pes-caprae L.	Oxalis pes-caprae		606241	S
+Oxalis tetraphylla	Oxalis tetraphylla	trevo	610192	I
+Oxalis tetraphylla Cav.	Oxalis tetraphylla	trevo	610192	S
+Oxalis triangularis	Oxalis triangularis		12499	I
+Pachira aquatica	Pachira aquatica	munguba	23585	I
+Pachypodium geayi	Pachypodium geayi	palmeira-de-madagascar	609182	I
+Pachypodium lamerei	Pachypodium lamerei	palmeira-de-madagascar	609572	I
+Pachypodium saundersii	Pachypodium saundersii	paquipódio	609186	I
+Pachystachys lutea	Pachystachys lutea	camarão-amarelo	21701	I
+Panicum capillare L.	Panicum capillare	capim-mimoso	108305	S
+Panicum dichotomiflorum Michx.	Panicum dichotomiflorum	capim-arroxeado	13382	S
+Panicum miliaceum	Panicum miliaceum	milho-miúdo	26002	I
+Panicum miliaceum L.	Panicum miliaceum	milho-miúdo	26002	S
+Panicum repens L.	Panicum repens	canarana-rasteira	13401	S
+Papaver orientale	Papaver orientale	papoula-oriental	610188	I
+Papaver rhoeas	Papaver rhoeas	papoula-comum	610189	I
+Papaver rhoeas L.	Papaver rhoeas	papoula-comum	610189	S
+Papaver somniferum	Papaver somniferum	papoula	610190	I
+Papaver somniferum L.	Papaver somniferum	papoula	610190	S
+Parentucellia viscosa (L.) Caruel	Parentucellia viscosa		137733	S
+Parietaria officinalis	Parietaria officinalis		15055	I
+Parietaria officinalis L.	Parietaria officinalis		15055	S
+Parkinsonia aculeata L.	Parkinsonia aculeata	cina-cina	83555	S
+Paspalum dilatatum Poir.	Paspalum dilatatum	sanduva	13456	S
+Paspalum distichum L.	Paspalum distichum		13457	S
+Paspalum notatum Flüggé	Paspalum notatum	grama-batatais	13487	S
+Paspalum urvillei Steud.	Paspalum urvillei	capim-das-roças	13507	S
+Paspalum vaginatum Sw.	Paspalum vaginatum		13509	S
+Passiflora caerulea	Passiflora caerulea	maracujá-azul	12512	I
+Passiflora caerulea L.	Passiflora caerulea	maracujá-azul	12512	S
+Passiflora edulis	Passiflora edulis		12523	I
+Pastinaca sativa L.	Pastinaca sativa	chirivia	620193	S
+Paulownia tomentosa	Paulownia tomentosa	quiri	638749	I
+Paulownia tomentosa (Thunb.) Steud.	Paulownia tomentosa	quiri	638749	S
+Pelargonium graveolens	Pelargonium graveolens	gerânio	609710	I
+Pelargonium inquinans	Pelargonium inquinans	gerânio	637702	I
+Pelargonium inquinans (L.) L'Hér.	Pelargonium inquinans	gerânio	637702	S
+Pelargonium peltatum	Pelargonium peltatum	gerânio	609713	I
+Pelargonium zonale	Pelargonium zonale	gerânio	609714	I
+Pelargonium zonale (L.) L'Hér.	Pelargonium zonale	gerânio	609714	S
+Pentas lanceolata	Pentas lanceolata	estrela-do-egito	128774	I
+Peperomia obtusifolia	Peperomia obtusifolia		12681	I
+Peperomia rotundifolia	Peperomia rotundifolia		12706	I
+Peperomia serpens	Peperomia serpens		12712	I
+Peperomia tetraphylla	Peperomia tetraphylla		12724	I
+Persea americana	Persea americana	abacate	25622	I
+Persicaria capitata (Buch.-Ham. ex D.Don) H.Gross	Polygonum capitatum		103907	S
+Persicaria maculosa	Polygonum persicaria	erva-de-bicho	13727	I
+Persicaria maculosa Gray	Polygonum persicaria	erva-de-bicho	13727	S
+Petrosedum rupestre	Petrosedum rupestre	falso-alecrim	636713	I
+Petrosedum rupestre (L.) P.V.Heath	Petrosedum rupestre	falso-alecrim	636713	S
+Petroselinum crispum	Petroselinum crispum	salsa	597718	I
+Petroselinum crispum (Mill.) Fuss	Petroselinum crispum	salsa	597718	S
+Petunia integrifolia	Petunia integrifolia		14691	I
+Phalaris aquatica L.	Phalaris aquatica		106126	S
+Phalaris arundinacea	Phalaris arundinacea	grama-canário	121699	I
+Phalaris arundinacea L.	Phalaris arundinacea	grama-canário	121699	S
+Phalaris canariensis	Phalaris canariensis	alpiste	104991	I
+Phalaris canariensis L.	Phalaris canariensis	alpiste	104991	S
+Phaseolus coccineus	Phaseolus coccineus	feijão-da-espanha	620245	I
+Phaseolus lunatus	Phaseolus lunatus	fava	101162	I
+Phaseolus vulgaris	Phaseolus vulgaris	feijão-vagem	136185	I
+Phedimus spurius	Phedimus spurius	tapete-vermelho	636720	I
+Phedimus spurius (M.Bieb.) 't Hart	Phedimus spurius	tapete-vermelho	636720	S
+Philadelphus coronarius	Philadelphus coronarius	falso-jasmim	598018	I
+Philadelphus coronarius L.	Philadelphus coronarius	falso-jasmim	598018	S
+Philodendron bipinnatifidum	Thaumatophyllum bipinnatifidum	membe	604637	I
+Philodendron erubescens	Philodendron erubescens	filodendro-roxo	631445	I
+Philodendron gloriosum	Philodendron gloriosum	filodendro-glorioso	631446	I
+Philodendron hederaceum	Philodendron hederaceum	maria-mole	5040	I
+Philodendron pedatum	Philodendron pedatum		5054	I
+Philodendron verrucosum	Philodendron verrucosum	guaimbê-peludo	631454	I
+Phlebodium aureum	Phlebodium aureum		91718	I
+Phleum pratense L.	Phleum pratense		116986	S
+Phlox paniculata	Phlox paniculata	flox	610079	I
+Phlox subulata	Phlox subulata	flox-musgo	642611	I
+Phoenix canariensis	Phoenix canariensis	tamareira-das-canárias	596535	I
+Phoenix canariensis H.Wildpret	Phoenix canariensis	tamareira-das-canárias	596535	S
+Phoenix dactylifera	Phoenix dactylifera	palmeira-datilifera	597252	I
+Phoenix dactylifera L.	Phoenix dactylifera	palmeira-datilifera	597252	S
+Phoenix roebelenii	Phoenix roebelenii	tamareira-de-jardim	597866	I
+Phormium tenax	Phormium tenax	formio	609454	I
+Phragmites australis	Phragmites australis		20488	I
+Phragmites australis (Cav.) Trin. ex Steud.	Phragmites australis		20488	S
+Phyla nodiflora (L.) Greene	Phyla nodiflora		39728	S
+Phyllostachys aurea	Phyllostachys aurea	bambuzinho-amarelo	105397	I
+Physalis peruviana	Physalis peruviana		14699	I
+Physalis peruviana L.	Physalis peruviana		14699	S
+Physostegia virginiana	Physostegia virginiana	falsa-cabeça-de-dragão	638236	I
+Phytolacca americana	Phytolacca americana	caruru-bravo	620898	I
+Phytolacca americana L.	Phytolacca americana	caruru-bravo	620898	S
+Phytolacca dioica	Phytolacca dioica	umbú	12582	I
+Phytolacca dioica L.	Phytolacca dioica	umbú	12582	S
+Picea abies	Picea abies	pinheiro-da-noruega	616562	I
+Picea abies (L.) H.Karst.	Picea abies	pinheiro-da-noruega	616562	S
+Pilea cadierei	Pilea cadierei		88220	I
+Pilea microphylla	Pilea microphylla	brilhantina	15067	I
+Pilea peperomioides	Pilea peperomioides	piléia	609248	I
+Pimenta dioica	Pimenta dioica	pimenta-da-jamaica	620900	I
+Pimpinella anisum L.	Pimpinella anisum	anis	599054	S
+Pinanga coronata	Pinanga coronata	palmeira-pinanga-coronata	609574	I
+Pinus canariensis	Pinus canariensis	pinheiro-das-canárias	616545	I
+Pinus halepensis	Pinus halepensis	pinheiro-de-jerusalém	616625	I
+Pinus halepensis Mill.	Pinus halepensis	pinheiro-de-jerusalém	616625	S
+Pinus nigra	Pinus nigra	pinheiro	616576	I
+Pinus nigra J.F.Arnold	Pinus nigra	pinheiro	616576	S
+Pinus pinaster	Pinus pinaster	pinheiro-marítimo	616654	I
+Pinus pinaster Aiton	Pinus pinaster	pinheiro-marítimo	616654	S
+Pinus pinea	Pinus pinea	pinheiro-manso	616646	I
+Pinus pinea L.	Pinus pinea	pinheiro-manso	616646	S
+Pinus ponderosa Douglas ex C.Lawson	Pinus ponderosa	pinheiro-branco-da-califórnia	616681	S
+Pinus radiata D.Don	Pinus radiata	pinus	616626	S
+Pinus strobus	Pinus strobus	pinheiro-branco	616548	I
+Pinus strobus L.	Pinus strobus	pinheiro-branco	616548	S
+Pinus sylvestris	Pinus sylvestris	pinho	616710	I
+Pinus sylvestris L.	Pinus sylvestris	pinho	616710	S
+Pinus wallichiana	Pinus wallichiana	pinheiro-do-butão	616623	I
+Piper nigrum	Piper nigrum	pimenta-do-reino	20316	I
+Pisum sativum	Pisum sativum	ervilha	617244	I
+Pittosporum tobira	Pittosporum tobira	pau-de-incenso	610157	I
+Pittosporum tobira (Thunb.) W.T.Aiton	Pittosporum tobira	pau-de-incenso	610157	S
+Pittosporum undulatum Vent.	Pittosporum undulatum	incenso	120281	S
+Plantago coronopus L.	Plantago coronopus		128306	S
+Plantago lanceolata	Plantago lanceolata	plantagem	128309	I
+Plantago lanceolata L.	Plantago lanceolata	plantagem	128309	S
+Plantago major	Plantago major	plantagem	128310	I
+Plantago major L.	Plantago major	plantagem	128310	S
+Platanus occidentalis	Platanus occidentalis	plátano	596440	I
+Platanus orientalis	Platanus orientalis	plátano	596113	I
+Platycerium bifurcatum	Platycerium bifurcatum	chifre-de-veado	610099	I
+Platycladus orientalis	Platycladus orientalis	tuia-compacta	609913	I
+Platycladus orientalis (L.) Franco	Platycladus orientalis	tuia-compacta	609913	S
+Plectranthus scutellarioides	Coleus scutellarioides	coleus	637172	I
+Plectranthus verticillatus	Plectranthus verticillatus	hera-sueca	637173	I
+Plumbago auriculata	Plumbago auriculata	bela-emília	610145	I
+Plumbago auriculata Lam.	Plumbago auriculata	bela-emília	610145	S
+Plumeria rubra	Plumeria rubra	jasmim-manga	609189	I
+Poa annua L.	Poa annua	pastinho-de-inverno	13536	S
+Poa pratensis	Poa pratensis		108243	I
+Poa pratensis L.	Poa pratensis		108243	S
+Poa trivialis L.	Poa trivialis	poa-comum	620988	S
+Podranea ricasoliana	Podranea ricasoliana	sete-léguas	633169	I
+Podranea ricasoliana (Tanfani) Sprague	Podranea ricasoliana	sete-léguas	633169	S
+Polycarpon tetraphyllum (L.) L.	Polycarpon tetraphyllum		81560	S
+Polygonum aviculare	Polygonum aviculare		13720	I
+Polygonum aviculare L.	Polygonum aviculare		13720	S
+Polypogon maritimus Willd.	Polypogon maritimus		104964	S
+Polypogon monspeliensis (L.) Desf.	Polypogon monspeliensis		104965	S
+Polyscias balfouriana	Polyscias scutellaria		80524	I
+Polyscias fruticosa	Polyscias fruticosa	árvore-da-felicidade	80523	I
+Polyscias scutellaria	Polyscias scutellaria		80524	I
+Pontederia cordata	Pontederia cordata		13749	I
+Pontederia crassipes Mart.	Pontederia crassipes	baronesa	139537	S
+Populus alba	Populus alba	álamo-branco	594534	I
+Populus alba L.	Populus alba	álamo-branco	594534	S
+Populus deltoides W.Bartram ex Marshall	Populus deltoides	álamo	609475	S
+Populus nigra	Populus nigra	álamo-preto	599501	I
+Populus nigra L.	Populus nigra	álamo-preto	599501	S
+Portulaca grandiflora	Portulaca grandiflora		20620	I
+Portulaca oleracea	Portulaca oleracea	beldroega	20624	I
+Portulaca oleracea L.	Portulaca oleracea	beldroega	20624	S
+Portulacaria afra	Portulacaria afra	arbusto-de-elefante	610043	I
+Potamogeton nodosus Poir.	Potamogeton nodosus		20631	S
+Potamogeton pusillus L.	Potamogeton pusillus		13776	S
+Potentilla indica	Potentilla indica	moranguinho-silvestre	116424	I
+Potentilla indica (Andrews) Th.Wolf	Potentilla indica	moranguinho-silvestre	116424	S
+Potentilla reptans	Potentilla reptans	quinquefólio	615732	I
+Potentilla reptans L.	Potentilla reptans	quinquefólio	615732	S
+Primula elatior (L.) Hill	Primula elatior	prímula	610023	S
+Primula farinosa L.	Primula farinosa	prímula	610025	S
+Primula veris	Primula veris	prímula	610032	I
+Primula veris L.	Primula veris	prímula	610032	S
+Primula vulgaris	Primula vulgaris	prímula	610036	I
+Primula vulgaris Huds.	Primula vulgaris	prímula	610036	S
+Prunella vulgaris L.	Prunella vulgaris		36589	S
+Prunus amygdalus Batsch	Prunus persica	pessegueiro	126512	S
+Prunus armeniaca	Prunus armeniaca	damasqueiro	606797	I
+Prunus armeniaca L.	Prunus armeniaca	damasqueiro	606797	S
+Prunus avium	Prunus avium	cereja	606798	I
+Prunus avium (L.) L.	Prunus avium	cereja	606798	S
+Prunus domestica	Prunus domestica	ameixa-comum	621178	I
+Prunus domestica L.	Prunus domestica	ameixa-comum	621178	S
+Prunus mume	Prunus mume	umê	621185	I
+Prunus persica	Prunus persica	pessegueiro	126512	I
+Prunus persica (L.) Batsch	Prunus persica	pessegueiro	126512	S
+Prunus serrulata	Prunus serrulata	cerejeira-do-japão	609516	I
+Prunus spinosa	Prunus spinosa		126513	I
+Prunus spinosa L.	Prunus spinosa		126513	S
+Pseudognaphalium luteoalbum (L.) Hilliard & B.L.Burtt	Pseudognaphalium luteoalbum		106909	S
+Pseudosasa japonica (Siebold & Zucc. ex Steud.) Makino ex Nakai	Pseudosasa japonica		105341	S
+Psidium guajava	Psidium guajava	goiaba	24034	I
+Psilotum nudum (L.) P.Beauv.	Psilotum nudum		91792	S
+Psophocarpus tetragonolobus	Psophocarpus tetragonolobus		83651	I
+Pteris cretica	Pteris cretica		137582	I
+Pteris cretica L.	Pteris cretica		137582	S
+Pteris vittata L.	Pteris vittata		92006	S
+Punica granatum	Punica granatum	romã	594110	I
+Punica granatum L.	Punica granatum	romã	594110	S
+Pyracantha angustifolia (Franch.) C.K.Schneid.	Pyracantha angustifolia	piracanta	609524	S
+Pyracantha coccinea	Pyracantha coccinea	espinho-perpétuo	603940	I
+Pyracantha coccinea M.Roem.	Pyracantha coccinea	espinho-perpétuo	603940	S
+Pyracantha crenulata (D.Don) M.Roem.	Pyracantha crenulata		126505	S
+Pyrus communis	Pyrus communis	pereira	126507	I
+Pyrus communis L.	Pyrus communis	pereira	126507	S
+Pyrus pyrifolia	Pyrus pyrifolia	pêra-japonesa	603012	I
+Quercus palustris	Quercus palustris	carvalho-da-américa	613390	I
+Quercus robur	Quercus robur	carvalho-da-europa	613391	I
+Quercus robur L.	Quercus robur	carvalho-da-europa	613391	S
+Quercus rubra	Quercus rubra	carvalho	613405	I
+Quercus rubra L.	Quercus rubra	carvalho	613405	S
+Quercus suber	Quercus suber	sobreiro	613402	I
+Quercus suber L.	Quercus suber	sobreiro	613402	S
+Ranunculus muricatus L.	Ranunculus muricatus		137537	S
+Ranunculus parviflorus Loefl.	Ranunculus parviflorus		582831	S
+Ranunculus repens	Ranunculus repens		582832	I
+Ranunculus repens L.	Ranunculus repens		582832	S
+Raphanus raphanistrum	Raphanus raphanistrum	nabiça	117560	I
+Raphanus raphanistrum L.	Raphanus raphanistrum	nabiça	117560	S
+Raphanus sativus	Raphanus sativus	nabo-chinês	117562	I
+Rapistrum rugosum (L.) All.	Rapistrum rugosum	mostarda	117564	S
+Ravenala madagascariensis	Ravenala madagascariensis	árvore-do-viajante	609303	I
+Rhaphidophora decursiva	Rhaphidophora decursiva	guaimbê-sulcado	631456	I
+Rhaphiolepis bibas (Lour.) Galasso & Banfi	Eriobotrya japonica	nêspera	87434	S
+Rhapis excelsa	Rhapis excelsa	palmeira-ráfia	598343	I
+Rhipsalis baccifera	Rhipsalis baccifera	enxerto	1683	I
+Rhipsalis paradoxa	Rhipsalis paradoxa		1719	I
+Rhododendron catawbiense	Rhododendron catawbiense	azaléia	609634	I
+Rhododendron indicum	Rhododendron indicum	azaléia	612023	I
+Rhododendron ponticum	Rhododendron ponticum		612022	I
+Rhododendron ponticum L.	Rhododendron ponticum		612022	S
+Rhododendron simsii	Rhododendron simsii	azaléia	609641	I
+Ribes nigrum	Ribes nigrum	groselheira-preta	599000	I
+Ribes nigrum L.	Ribes nigrum	groselheira-preta	599000	S
+Ribes rubrum	Ribes rubrum	groselheira-vermelha	600294	I
+Ribes rubrum L.	Ribes rubrum	groselheira-vermelha	600294	S
+Ricinus communis	Ricinus communis	carrapateira	17659	I
+Ricinus communis L.	Ricinus communis	carrapateira	17659	S
+Robinia pseudoacacia	Robinia pseudoacacia	falsa-acácia	636969	I
+Robinia pseudoacacia L.	Robinia pseudoacacia	falsa-acácia	636969	S
+Rorippa islandica (Oeder) Borbás	Rorippa palustris		22305	S
+Rorippa palustris (L.) Besser	Rorippa palustris		22305	S
+Rosa banksiae	Rosa banksiae	roseira-miúda	642801	I
+Rosa banksiae R.Br.	Rosa banksiae	roseira-miúda	642801	S
+Rosa canina	Rosa canina	rosa-canina	136050	I
+Rosa canina L.	Rosa canina	rosa-canina	136050	S
+Rosa gallica L.	Rosa gallica		594158	S
+Rosa luciae	Rosa luciae	roseira-trepadeira	609525	I
+Rosa multiflora	Rosa multiflora	rosa-silvestre	609526	I
+Rosa multiflora Thunb.	Rosa multiflora	rosa-silvestre	609526	S
+Rosa rubiginosa L.	Rosa rubiginosa		643077	S
+Rosa sempervirens L.	Rosa sempervirens	rosa-silvestre	126508	S
+Rostraria cristata (L.) Tzvelev	Rostraria cristata		106143	S
+Rubus fruticosus	Rubus fruticosus	amora-silvestre	596494	I
+Rubus fruticosus L.	Rubus fruticosus	amora-silvestre	596494	S
+Rubus idaeus	Rubus idaeus	framboesa	132595	I
+Rubus idaeus L.	Rubus idaeus	framboesa	132595	S
+Rubus phoenicolasius	Rubus phoenicolasius		612559	I
+Rubus ulmifolius Schott	Rubus ulmifolius	framboesa	135093	S
+Rudbeckia hirta	Rudbeckia hirta	margarida-amarela	622715	I
+Rudbeckia hirta L.	Rudbeckia hirta	margarida-amarela	622715	S
+Ruellia simplex	Ruellia simplex	petúnia-mexicana	103914	I
+Rumex acetosa	Rumex acetosa	lingua-de-vaca	597344	I
+Rumex acetosa L.	Rumex acetosa	lingua-de-vaca	597344	S
+Rumex acetosella L.	Rumex acetosella	azedinha	13732	S
+Rumex crispus	Rumex crispus	língua-de-vaca	13734	I
+Rumex crispus L.	Rumex crispus	língua-de-vaca	13734	S
+Rumex obtusifolius L.	Rumex obtusifolius	azedinha	13735	S
+Ruppia drepanensis Tineo	Ruppia maritima		14341	S
+Ruppia maritima L.	Ruppia maritima		14341	S
+Ruscus aculeatus	Ruscus aculeatus	rusco	632046	I
+Ruscus aculeatus L.	Ruscus aculeatus	rusco	632046	S
+Ruscus hypophyllum L.	Ruscus hypophyllum		632048	S
+Russelia equisetiformis	Russelia equisetiformis	rabo-de-foguete	608878	I
+Ruta chalepensis L.	Ruta chalepensis		988	S
+Ruta graveolens	Ruta graveolens	arruda	991	I
+Ruta graveolens L.	Ruta graveolens	arruda	991	S
+Saccharum officinarum L.	Saccharum officinarum	cana-de-açúcar	26018	S
+Saccharum spontaneum L.	Saccharum spontaneum		615633	S
+Sagina apetala Ard.	Sagina apetala		109615	S
+Sagina procumbens L.	Sagina procumbens		109616	S
+Sagittaria montevidensis Cham. & Schltdl.	Sagittaria montevidensis		4275	S
+Saintpaulia ionantha	Saintpaulia ionantha	violeta	609720	I
+Salicornia fruticosa (L.) L.	Salicornia fruticosa	aspargo-marinho	139868	S
+Salix alba	Salix alba	chorão-branco	621686	I
+Salix alba L.	Salix alba	chorão-branco	621686	S
+Salix babylonica	Salix babylonica	salgueiro	599180	I
+Salix viminalis	Salix viminalis	vime-chileno	595004	I
+Salix viminalis L.	Salix viminalis	vime-chileno	595004	S
+Salpichroa origanifolia (Lam.) Baill.	Salpichroa origanifolia		102395	S
+Salsola kali L.	Salsola kali		139871	S
+Salvia farinacea	Salvia farinacea	sálvia--azul	137370	I
+Salvia guaranitica	Salvia guaranitica		8322	I
+Salvia hispanica L.	Salvia hispanica	chia	137374	S
+Salvia leucantha	Salvia leucantha	sálvia-bicolor	137302	I
+Salvia microphylla	Salvia microphylla		137334	I
+Salvia microphylla Kunth	Salvia microphylla		137334	S
+Salvia officinalis	Salvia officinalis	Sálvia-comum	136963	I
+Salvia officinalis L.	Salvia officinalis	Sálvia-comum	136963	S
+Salvia pratensis	Salvia pratensis	Sálvia-dos-prados	136956	I
+Salvia pratensis L.	Salvia pratensis	Sálvia-dos-prados	136956	S
+Salvia rosmarinus	Salvia rosmarinus	alecrim	633987	I
+Salvia splendens	Salvia splendens	Alegria-dos-jardins	8352	I
+Salvia viridis L.	Salvia viridis		621737	S
+Salvinia auriculata Aubl.	Salvinia auriculata		92033	S
+Salvinia molesta D.Mitch.	Salvinia molesta		606403	S
+Sambucus nigra	Sambucus nigra	sabugueiro	79933	I
+Sambucus nigra L.	Sambucus nigra	sabugueiro	79933	S
+Samolus valerandi L.	Samolus valerandi		14939	S
+Sansevieria cylindrica	Dracaena angolensis	lança-de-são-jorge	632049	I
+Santolina chamaecyparissus	Santolina chamaecyparissus	abrótano-fêmea	617916	I
+Santolina chamaecyparissus L.	Santolina chamaecyparissus	abrótano-fêmea	617916	S
+Santolina ericoides Poir.	Santolina chamaecyparissus	abrótano-fêmea	617916	S
+Saponaria officinalis	Saponaria officinalis	saponária	109624	I
+Saponaria officinalis L.	Saponaria officinalis	saponária	109624	S
+Sarracenia leucophylla	Sarracenia leucophylla		638248	I
+Satureja hortensis	Satureja hortensis	segurelha-de-verão	621774	I
+Satureja hortensis L.	Satureja hortensis	segurelha-de-verão	621774	S
+Satureja montana L.	Satureja montana	segurelha-de-verão	621779	S
+Scabiosa atropurpurea L.	Scabiosa atropurpurea	saudade	633234	S
+Schefflera arboricola	Heptapleurum arboricola	cheflera-pequena	606983	I
+Schinus molle	Schinus molle	aroeira-folha-de-salso	4398	I
+Schinus molle L.	Schinus molle	aroeira-folha-de-salso	4398	S
+Schinus terebinthifolia Raddi	Schinus terebinthifolia	aroeira-da-praia	15471	S
+Schkuhria pinnata (Lam.) Kuntze ex Thell.	Schkuhria pinnata	azureta	115251	S
+Schlumbergera truncata	Schlumbergera truncata	flor-de-maio	1743	I
+Schoenoplectiella supina (L.) Lye	Schoenoplectiella supina		35235	S
+Schoenoplectus tabernaemontani (C.C.Gmel.) Palla	Schoenoplectus tabernaemontani		35238	S
+Scindapsus pictus	Scindapsus pictus	potos-cetim	609334	I
+Scrophularia peregrina L.	Scrophularia peregrina		137665	S
+Secale cereale	Secale cereale	centeio	106128	I
+Secale cereale L.	Secale cereale	centeio	106128	S
+Sechium edule	Sicyos edulis	chuchu	137524	I
+Sedum acre	Sedum acre	carpete-dourado	609813	I
+Sedum acre L.	Sedum acre	carpete-dourado	609813	S
+Sedum album	Sedum album	tapete-branco	636723	I
+Sedum album L.	Sedum album	tapete-branco	636723	S
+Sedum dasyphyllum	Sedum dasyphyllum	sedum-dasifilum	609852	I
+Sedum dasyphyllum L.	Sedum dasyphyllum	sedum-dasifilum	609852	S
+Sedum dendroideum Moc. & Sessé ex DC.	Sedum dendroideum	bálsamo	609853	S
+Sedum hirsutum All.	Sedum hirsutum	mini-rosetas	636739	S
+Sedum mexicanum Britton	Sedum mexicanum	estrelinha-gorda	140027	S
+Sedum morganianum	Sedum morganianum	rabo-de-burro	609869	I
+Sedum multiceps Coss. & Durieu	Sedum multiceps	estrelinha	636761	S
+Sedum pachyphyllum Rose	Sedum pachyphyllum	dedo-de-moça	609872	S
+Sedum palmeri	Sedum palmeri	guarda-chuva-de-sapo	636762	I
+Sedum palmeri S.Watson	Sedum palmeri	guarda-chuva-de-sapo	636762	S
+Sedum praealtum A.DC.	Sedum praealtum	sedum-prealtum	609873	S
+Sedum rubrotinctum	Sedum rubrotinctum	dedinho-de-moça	609874	I
+Sedum sarmentosum Bunge	Sedum sarmentosum		636771	S
+Selaginella kraussiana	Selaginella kraussiana		92087	I
+Selaginella kraussiana (Kunze) A.Braun	Selaginella kraussiana		92087	S
+Selenicereus undatus	Selenicereus undatus	rainha-da-noite	622741	I
+Selenicereus undatus (Haw.) D.R.Hunt	Selenicereus undatus	rainha-da-noite	622741	S
+Sempervivum tectorum	Sempervivum tectorum	rosa-de-engrenagem	636778	I
+Sempervivum tectorum L.	Sempervivum tectorum	rosa-de-engrenagem	636778	S
+Senecio macroglossus	Senecio macroglossus	hera-do-cabo	632552	I
+Senecio vulgaris	Senecio vulgaris		582114	I
+Senecio vulgaris L.	Senecio vulgaris		582114	S
+Senna corymbosa (Lam.) H.S.Irwin & Barneby	Senna corymbosa		100900	S
+Sequoia sempervirens	Sequoia sempervirens	sequóia	600570	I
+Sequoia sempervirens (D.Don) Endl.	Sequoia sempervirens	sequóia	600570	S
+Sequoiadendron giganteum	Sequoiadendron giganteum	sequóia	594715	I
+Sequoiadendron giganteum (Lindl.) J.Buchholz	Sequoiadendron giganteum	sequóia	594715	S
+Sesamum indicum	Sesamum indicum	gergelim	621844	I
+Sesamum indicum L.	Sesamum indicum	gergelim	621844	S
+Setaria adhaerens (Forssk.) Chiov.	Setaria adhaerens		106418	S
+Setaria italica	Setaria italica		106601	I
+Setaria italica (L.) P.Beauv.	Setaria italica		106601	S
+Setaria parviflora (Poir.) Kerguélen	Setaria parviflora	capím-rabo-de-gato	13588	S
+Setaria pumila (Poir.) Roem. & Schult.	Setaria pumila		106606	S
+Setaria verticillata (L.) P.Beauv.	Setaria verticillata		20496	S
+Setaria viridis (L.) P.Beauv.	Setaria viridis	capim-rabo-de-raposa	87062	S
+Sida rhombifolia L.	Sida rhombifolia		9234	S
+Sigesbeckia orientalis L.	Sigesbeckia orientalis	Botão-de-ouro	111306	S
+Silene dioica	Silene dioica		109621	I
+Silene dioica (L.) Clairv.	Silene dioica		109621	S
+Silene gallica L.	Silene gallica	alfinete	109626	S
+Silybum marianum	Silybum marianum	cardo-santo	112267	I
+Silybum marianum (L.) Gaertn.	Silybum marianum	cardo-santo	112267	S
+Sinapis alba L.	Sinapis alba	mostarda	611919	S
+Sinningia speciosa	Sinningia speciosa	gloxínia	7930	I
+Sisymbrium altissimum L.	Sisymbrium altissimum		608549	S
+Sisymbrium erysimoides Desf.	Sisymbrium erysimoides		608545	S
+Sisymbrium officinale	Sisymbrium officinale		128416	I
+Sisymbrium officinale (L.) Scop.	Sisymbrium officinale		128416	S
+Sisyrinchium laxum Otto ex Sims	Sisyrinchium micranthum		8071	S
+Sisyrinchium micranthum Cav.	Sisyrinchium micranthum		8071	S
+Sisyrinchium platense I.M.Johnst.	Sisyrinchium platense		36397	S
+Solanum angustifolium Mill.	Solanum amygdalifolium		14726	S
+Solanum betaceum Cav.	Solanum betaceum		24880	S
+Solanum bonariense L.	Solanum bonariense		101622	S
+Solanum chenopodioides Lam.	Solanum chenopodioides		88083	S
+Solanum laxum	Solanum laxum		14800	I
+Solanum lycopersicum	Solanum lycopersicum	tomateiro	604231	I
+Solanum melongena	Solanum melongena	berinjela	597416	I
+Solanum pseudocapsicum	Solanum pseudocapsicum	peloteira	14834	I
+Solanum pseudocapsicum L.	Solanum pseudocapsicum	peloteira	14834	S
+Solanum sarrachoides Sendtn.	Solanum sarrachoides		102209	S
+Solanum tuberosum	Solanum tuberosum	batata	594049	I
+Solanum tuberosum L.	Solanum tuberosum	batata	594049	S
+Solidago canadensis	Solidago canadensis	tango	622600	I
+Solidago canadensis L.	Solidago canadensis	tango	622600	S
+Solidago chilensis Meyen	Solidago chilensis	arnica-brasileira	5503	S
+Soliva sessilis Ruiz & Pav.	Soliva sessilis	roseta	122935	S
+Sonchus asper	Sonchus asper		112277	I
+Sonchus asper (L.) Hill	Sonchus asper		112277	S
+Sonchus oleraceus	Sonchus oleraceus		16302	I
+Sonchus oleraceus L.	Sonchus oleraceus		16302	S
+Sorghum bicolor	Sorghum bicolor	sorgo	24311	I
+Sorghum bicolor (L.) Moench	Sorghum bicolor	sorgo	24311	S
+Sorghum halepense (L.) Pers.	Sorghum halepense	capim-argentino	87065	S
+Sparaxis tricolor (Schneev.) Ker Gawl.	Sparaxis tricolor	íris	638100	S
+Spartium junceum	Spartium junceum	giesta	595521	I
+Spartium junceum L.	Spartium junceum	giesta	595521	S
+Spathiphyllum wallisii	Spathiphyllum wallisii	lírio-da-paz	609336	I
+Spergula arvensis L.	Spergula arvensis	espérgula	109630	S
+Spergularia marina (L.) Besser	Spergularia marina		25357	S
+Spinacia oleracea	Spinacia oleracea	espinafre	139870	I
+Spiraea cantoniensis	Spiraea cantoniensis	buque-de-noiva	126511	I
+Spiraea chamaedryfolia	Spiraea chamaedryfolia	buquê-de-noiva	609527	I
+Spiraea chamaedryfolia L.	Spiraea chamaedryfolia	buquê-de-noiva	609527	S
+Spirodela punctata (G.Mey.) C.H.Thomps.	Landoltia punctata		33856	S
+Sporobolus indicus (L.) R.Br.	Sporobolus indicus		13617	S
+Stachys arvensis	Stachys arvensis	hortelã-das-roças	17917	I
+Stachys arvensis (L.) L.	Stachys arvensis	hortelã-das-roças	17917	S
+Stachys byzantina	Stachys byzantina	orelha-de-lebre	609994	I
+Stachys byzantina K.Koch	Stachys byzantina	orelha-de-lebre	609994	S
+Stapelia gigantea	Stapelia gigantea	rosa-do-deserto-gigante	631293	I
+Stellaria media	Stellaria media	esperguta	6729	I
+Stellaria media (L.) Vill.	Stellaria media	esperguta	6729	S
+Stenotaphrum secundatum (Walter) Kuntze	Stenotaphrum secundatum	grama-da-praia	13635	S
+Stephanotis floribunda	Stephanotis floribunda	flor-de-noiva	631295	I
+Stevia rebaudiana	Stevia rebaudiana		111704	I
+Strelitzia reginae	Strelitzia reginae	bananeira-rainha	609307	I
+Stromanthe sanguinea	Stromanthe thalia	caeté-roxo	9384	I
+Stuckenia filiformis (Pers.) Börner	Stuckenia filiformis		132880	S
+Stuckenia pectinata (L.) Börner	Stuckenia pectinata		121910	S
+Syagrus romanzoffiana	Syagrus romanzoffiana	geriva	15745	I
+Symphyotrichum ericoides (L.) G.L.Nesom	Symphyotrichum ericoides	mosquinha	604372	S
+Symphyotrichum laeve (L.) Á.Löve & D.Löve	Symphyotrichum laeve		103346	S
+Symphyotrichum lanceolatum (Willd.) G.L.Nesom	Symphyotrichum lanceolatum		582891	S
+Symphyotrichum novi-belgii	Symphyotrichum novi-belgii	cajado-de-são-josé	582890	I
+Symphyotrichum novi-belgii (L.) G.L.Nesom	Symphyotrichum novi-belgii	cajado-de-são-josé	582890	S
+Symphytum asperum Lepech.	Symphytum asperum	confrei	631531	S
+Symphytum officinale	Symphytum officinale	confrei	631529	I
+Symphytum officinale L.	Symphytum officinale	confrei	631529	S
+Syngonium angustatum	Syngonium angustatum		80506	I
+Syngonium podophyllum	Syngonium podophyllum	aninga-de-cinco-dedos	5081	I
+Synsepalum dulcificum	Synsepalum dulcificum	fruta-do-milagre	638807	I
+Tagetes erecta L.	Tagetes erecta	cravo-de-defunto	22240	S
+Tagetes minuta L.	Tagetes minuta	chinchilho	16341	S
+Tagetes tenuifolia Cav.	Tagetes tenuifolia		632662	S
+Tamarindus indica	Tamarindus indica	tamarindo	23201	I
+Tamarix gallica	Tamarix gallica	tamarisco	130909	I
+Tamarix gallica L.	Tamarix gallica	tamarisco	130909	S
+Tanacetum cinerariifolium (Trevis.) Sch.Bip.	Tanacetum cinerariifolium	pirétro	621426	S
+Tanacetum parthenium	Tanacetum parthenium	artemisia	621468	I
+Tanacetum parthenium (L.) Sch.Bip.	Tanacetum parthenium	artemisia	621468	S
+Tanacetum vulgare	Tanacetum vulgare	palma-de-santa-rita	80737	I
+Tanacetum vulgare L.	Tanacetum vulgare	palma-de-santa-rita	80737	S
+Tara spinosa (Molina) Britton & Rose	Tara spinosa		619376	S
+Taraxacum officinale	Taraxacum officinale	amargosa	614022	I
+Taxodium distichum	Taxodium distichum	cipreste-calvo	596865	I
+Taxodium distichum (L.) Rich.	Taxodium distichum	cipreste-calvo	596865	S
+Taxus baccata	Taxus baccata	pinheiro-europeu	616899	I
+Taxus baccata L.	Taxus baccata	pinheiro-europeu	616899	S
+Tecomaria capensis	Tecomaria capensis	tecomária	594461	I
+Tecomaria capensis (Thunb.) Spach	Tecomaria capensis	tecomária	594461	S
+Tectona grandis	Tectona grandis	teca	622144	I
+Tetragonia tetragonoides (Pall.) Kuntze	Tetragonia tetragonoides	espinafre-da-nova-zelândia	102541	S
+Tetrapanax papyrifer	Tetrapanax papyrifer	árvore-do-papel-de-arroz	631687	I
+Teucrium rotundifolium Schreb.	Salvia procurrens		8341	S
+Thelypteris dentata (Forssk.) E.P.St.John	Christella dentata		602685	S
+Theobroma grandiflorum	Theobroma grandiflorum	cupuaçu	23619	I
+Thlaspi arvense	Thlaspi arvense		117569	I
+Thlaspi arvense L.	Thlaspi arvense		117569	S
+Thuja occidentalis	Thuja occidentalis	tuia-compacta	609915	I
+Thuja occidentalis L.	Thuja occidentalis	tuia-compacta	609915	S
+Thuja plicata	Thuja plicata	cipreste	612240	I
+Thuja plicata Donn ex D.Don	Thuja plicata	cipreste	612240	S
+Thunbergia alata	Thunbergia alata	cu-de-cachorro	21730	I
+Thunbergia erecta	Thunbergia erecta	tumbérgia-azul-arbustiva	605565	I
+Thymus caespititius Brot.	Thymus caespititius	thymus	609999	S
+Thymus vulgaris	Thymus vulgaris	tomilho	622202	I
+Thymus vulgaris L.	Thymus vulgaris	tomilho	622202	S
+Tillandsia ionantha	Tillandsia ionantha		609199	I
+Tillandsia usneoides	Tillandsia usneoides	barba-de-velho	6412	I
+Tipuana tipu	Tipuana tipu	tipuana	23207	I
+Tipuana tipu (Benth.) Kuntze	Tipuana tipu	tipuana	23207	S
+Torilis arvensis (Huds.) Link	Torilis arvensis	lapola	103087	S
+Torilis japonica (Houtt.) DC.	Torilis japonica	salsinha-de-arbusto-japonês	103089	S
+Torilis nodosa (L.) Gaertn.	Torilis nodosa	laponina	103088	S
+Trachelospermum jasminoides	Trachelospermum jasminoides	jasmim-estrela	609313	I
+Trachycarpus fortunei	Trachycarpus fortunei	palmeira-moinho-de-vento	609620	I
+Tradescantia fluminensis	Tradescantia fluminensis	judeu-errante	126857	I
+Tradescantia fluminensis Vell.	Tradescantia fluminensis	judeu-errante	126857	S
+Tradescantia pallida	Tradescantia pallida	trapoeraba-roxa	608688	I
+Tradescantia pallida (Rose) D.R.Hunt	Tradescantia pallida	trapoeraba-roxa	608688	S
+Tradescantia sillamontana	Tradescantia sillamontana	veludo-branco	608690	I
+Tradescantia sillamontana Matuda	Tradescantia sillamontana	veludo-branco	608690	S
+Tradescantia spathacea	Tradescantia spathacea	abacaxi-roxo	608654	I
+Tradescantia zebrina	Tradescantia zebrina	lambari	126861	I
+Tragopogon dubius Scop.	Tragopogon dubius	Craveiro-do-monte	622813	S
+Tragopogon porrifolius L.	Tragopogon dubius	Craveiro-do-monte	622813	S
+Tribulus terrestris L.	Tribulus terrestris	cruz-de-malta	26185	S
+Trichocereus macrogonus (Salm-Dyck) Riccob.	Trichocereus macrogonus	cacto-de-são-pedro	633745	S
+Trifolium alexandrinum L.	Trifolium alexandrinum		622593	S
+Trifolium campestre Schreb.	Trifolium campestre		604253	S
+Trifolium dubium Sibth.	Trifolium dubium		594285	S
+Trifolium fragiferum L.	Trifolium fragiferum	trevo-morango	638818	S
+Trifolium incarnatum	Trifolium incarnatum		604254	I
+Trifolium incarnatum L.	Trifolium incarnatum		604254	S
+Trifolium pratense	Trifolium pratense		597294	I
+Trifolium pratense L.	Trifolium pratense		597294	S
+Trifolium repens	Trifolium repens		600068	I
+Trifolium repens L.	Trifolium repens		600068	S
+Trifolium resupinatum L.	Trifolium resupinatum		597938	S
+Trifolium subterraneum L.	Trifolium subterraneum	trevo-subterrâneo	604255	S
+Trifolium vesiculosum Savi	Trifolium vesiculosum		596651	S
+Triglochin scilloides (Poir.) Mering & Kadereit	Triglochin scilloides		606111	S
+Triglochin striata Ruiz & Pav.	Triglochin striata		36457	S
+Tripleurospermum inodorum (L.) Sch.Bip.	Tripleurospermum inodorum	maçanilha	631591	S
+Triticum aestivum	Triticum aestivum	trigo	106130	I
+Triticum aestivum L.	Triticum aestivum	trigo	106130	S
+Tritonia crocata (L.) Ker Gawl.	Tritonia crocata	setembrina	638110	S
+Tropaeolum majus	Tropaeolum majus		599289	I
+Tropaeolum majus L.	Tropaeolum majus		599289	S
+Tsuga canadensis	Tsuga canadensis	pinheiro-canadense	616919	I
+Tulbaghia violacea	Tulbaghia violacea	alho-social	608986	I
+Tulipa gesneriana	Tulipa gesneriana	tulipa	610004	I
+Tulipa gesneriana L.	Tulipa gesneriana	tulipa	610004	S
+Typha angustifolia L.	Typha angustifolia	taboa	76464	S
+Typha domingensis Pers.	Typha domingensis	taboa	15032	S
+Typha latifolia	Typha latifolia	taboa	15033	I
+Typha latifolia L.	Typha latifolia	taboa	15033	S
+Ulex europaeus L.	Ulex europaeus	tôjo	120617	S
+Urtica dioica	Urtica dioica		15081	I
+Urtica dioica L.	Urtica dioica		15081	S
+Urtica urens	Urtica urens		15082	I
+Urtica urens L.	Urtica urens		15082	S
+Utricularia gibba L.	Utricularia gibba		8578	S
+Utricularia subulata L.	Utricularia subulata		8598	S
+Utricularia vulgaris L.	Utricularia foliosa		8576	S
+Vaccinium corymbosum	Vaccinium corymbosum	mirtilo	622298	I
+Vaccinium myrtillus	Vaccinium myrtillus	mirtilo	622301	I
+Vaccinium myrtillus L.	Vaccinium myrtillus	mirtilo	622301	S
+Vachellia caven (Molina) Seigler & Ebinger	Vachellia caven		121303	S
+Vachellia farnesiana (L.) Wight & Arn.	Vachellia farnesiana	espinilho	114576	S
+Valeriana excelsa Poir.	Valeriana officinalis	erva-de-gato	622302	S
+Valeriana locusta L.	Valerianella locusta	erva-benta	622307	S
+Valeriana officinalis	Valeriana officinalis	erva-de-gato	622302	I
+Valeriana officinalis L.	Valeriana officinalis	erva-de-gato	622302	S
+Valeriana stolonifera Czern.	Valeriana officinalis	erva-de-gato	622302	S
+Valerianella locusta	Valerianella locusta	erva-benta	622307	I
+Vanilla planifolia	Vanilla planifolia	baunilha	38421	I
+Verbascum virgatum Stokes	Verbascum virgatum		137668	S
+Verbena bonariensis	Verbena bonariensis		15203	I
+Verbena bonariensis L.	Verbena bonariensis		15203	S
+Verbena incompta P.W.Michael	Verbena bonariensis		15203	S
+Verbena officinalis L.	Verbena officinalis		39785	S
+Verbena rigida Spreng.	Verbena rigida		15214	S
+Veronica anagallis-aquatica L.	Veronica anagallis-aquatica		137683	S
+Veronica arvensis L.	Veronica arvensis		137684	S
+Veronica beccabunga L.	Veronica beccabunga		641358	S
+Veronica peregrina L.	Veronica peregrina		137723	S
+Veronica persica Poir.	Veronica persica		137724	S
+Veronica polita Fr.	Veronica polita		137729	S
+Veronica serpyllifolia L.	Veronica serpyllifolia		137725	S
+Veronica speciosa	Veronica speciosa	verônica	641387	I
+Veronica spicata	Veronica spicata		608879	I
+Veronica spicata L.	Veronica spicata		608879	S
+Viburnum tinus	Viburnum tinus	viburno	609235	I
+Viburnum tinus L.	Viburnum tinus	viburno	609235	S
+Vicia benghalensis L.	Vicia benghalensis	ervilhaca	622379	S
+Vicia cracca L.	Vicia cracca	cisirão	622385	S
+Vicia faba	Vicia faba	fava	622367	I
+Vicia faba L.	Vicia faba	fava	622367	S
+Vicia lens (L.) Coss. & Germ.	Lens culinaris	lentilha	617271	S
+Vicia narbonensis L.	Vicia narbonensis	ervilhaca-de-narbona	622391	S
+Vicia sativa	Vicia sativa	ervilhaca	598586	I
+Vicia sativa L.	Vicia sativa	ervilhaca	598586	S
+Vicia villosa Roth	Vicia villosa	ervilhaca-peluda	622387	S
+Vigna angularis	Vigna angularis	feijão-azuki	620170	I
+Vigna radiata	Vigna radiata	feijão-mungo-verde	620410	I
+Vigna unguiculata	Vigna unguiculata	feijão-caupi	83865	I
+Vinca major	Vinca major	congonha	108485	I
+Vinca major L.	Vinca major	congonha	108485	S
+Vinca minor	Vinca minor	pervinca	108484	I
+Vinca minor L.	Vinca minor	pervinca	108484	S
+Viola cornuta L.	Viola cornuta	amor-perfeito	609230	S
+Viola odorata	Viola odorata	violeta	609231	I
+Viola odorata L.	Viola odorata	violeta	609231	S
+Viola tricolor	Viola tricolor	amor-perfeito	609232	I
+Viola tricolor L.	Viola tricolor	amor-perfeito	609232	S
+Vitex agnus-castus	Vitex agnus-castus	angola	36608	I
+Vitex agnus-castus L.	Vitex agnus-castus	angola	36608	S
+Vitis labrusca L.	Vitis labrusca	videira	622472	S
+Vitis vinifera	Vitis vinifera	videira	622470	I
+Vitis vinifera L.	Vitis vinifera	videira	622470	S
+Washingtonia filifera	Washingtonia filifera	palmeira-washingtonia-de-saia	596077	I
+Washingtonia filifera (Rafarin) H.Wendl. ex de Bary	Washingtonia filifera	palmeira-washingtonia-de-saia	596077	S
+Washingtonia robusta	Washingtonia robusta	palmeira-washingtonia-robusta	597710	I
+Washingtonia robusta H.Wendl.	Washingtonia robusta	palmeira-washingtonia-robusta	597710	S
+Watsonia meriana (L.) Mill.	Watsonia meriana	palminha	630964	S
+Weigela florida	Weigela florida	veigela	636157	I
+Westringia fruticosa	Westringia fruticosa	alecrim-australiano	610001	I
+Wisteria floribunda	Wisteria floribunda	glicínia	615864	I
+Wisteria sinensis	Wisteria sinensis	glicínia	609688	I
+Wisteria sinensis (Sims) DC.	Wisteria sinensis	glicínia	609688	S
+Withania somnifera	Withania somnifera	ginseng-indiano	640329	I
+Withania somnifera (L.) Dunal	Withania somnifera	ginseng-indiano	640329	S
+Wolffia arrhiza (L.) Horkel ex Wimm.	Wolffia arrhiza	lentilha-d`água	33929	S
+Xanthium spinosum L.	Xanthium spinosum	carrapicho-de-carneiro	105004	S
+Xanthium strumarium L.	Xanthium strumarium	carrapichão	80772	S
+Xanthosoma sagittifolium	Xanthosoma sagittifolium	mangará	594804	I
+Xerochrysum bracteatum (Vent.) Tzvelev	Xerochrysum bracteatum	sempre-viva	604051	S
+Yucca aloifolia	Yucca aloifolia		632074	I
+Yucca aloifolia L.	Yucca aloifolia		632074	S
+Yucca filamentosa	Yucca filamentosa	iuca	609427	I
+Yucca filamentosa L.	Yucca filamentosa	iuca	609427	S
+Yucca gigantea	Yucca gigantea	iuca-elefante	609428	I
+Yucca gigantea Lem.	Yucca gigantea	iuca-elefante	609428	S
+Yucca gloriosa	Yucca gloriosa	iuca	632078	I
+Yucca gloriosa L.	Yucca gloriosa	iuca	632078	S
+Zamia furfuracea	Zamia furfuracea	araruta-da-flórida	622492	I
+Zamioculcas zamiifolia	Zamioculcas zamiifolia	zamioculcas	609340	I
+Zannichellia palustris L.	Zannichellia palustris		106535	S
+Zantedeschia aethiopica	Zantedeschia aethiopica	copo-de-leite	609342	I
+Zantedeschia aethiopica (L.) Spreng.	Zantedeschia aethiopica	copo-de-leite	609342	S
+Zea mays	Zea mays	milho	87094	I
+Zea mays L.	Zea mays	milho	87094	S
+Zingiber officinale	Zingiber officinale	gengibre	110731	I
+Zinnia elegans	Zinnia elegans	canela-de-velho	80776	I
+Zinnia elegans Jacq.	Zinnia elegans	canela-de-velho	80776	S
+Zinnia haageana Regel	Zinnia haageana	zínia-do-méxico	632763	S
+Zygopetalum maculatum	Zygopetalum maculatum		38436	I

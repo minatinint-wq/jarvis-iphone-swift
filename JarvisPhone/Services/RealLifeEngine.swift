@@ -15,6 +15,7 @@ struct RealLifeText:Identifiable {
 struct RealLifeFrameResult {
     var detections:[RealLifeDetection]=[]
     var sceneTags:[RealLifeSceneTag]=[]
+    var productCode: String?
     var vegetation=false
     var text:[RealLifeText]=[]
     var message:String=""
@@ -26,6 +27,8 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
     private struct Observation {
         let label:String, confidence:Float, boundingBox:CGRect
     }
+    private let productReader = ProductBarcodeReader61()
+    private let brazilPlants = BrazilPlantRecognizer61()
     private var plantModel:VNCoreMLModel?
     private var plantLoadFailed=false
     private var plantVotes=[UUID:PlantVisualVote]()
@@ -51,22 +54,28 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
     }
 
     private func rankPlant(_ image:CIImage,region:CGRect)->PlantVisualMatch? {
-        guard !isSuspended(),!plantLoadFailed else { return nil }
-        if plantModel==nil {
+        guard !isSuspended() else { return nil }
+        let rect = VNImageRectForNormalizedRect(region, Int(image.extent.width), Int(image.extent.height)).intersection(image.extent)
+        guard rect.width >= 64, rect.height >= 64, let pixels = context.createCGImage(image, from: rect) else { return nil }
+        if plantModel == nil && !plantLoadFailed {
             do {
-                guard let url=Bundle.main.url(forResource:"StreetFlora",withExtension:"mlmodelc") else { throw CocoaError(.fileNoSuchFile) }
-                let config=MLModelConfiguration();config.computeUnits = .cpuAndNeuralEngine
-                plantModel=try VNCoreMLModel(for:MLModel(contentsOf:url,configuration:config))
-            } catch { plantLoadFailed=true;return nil }
+                guard let url = Bundle.main.url(forResource: "StreetFlora", withExtension: "mlmodelc") else { throw CocoaError(.fileNoSuchFile) }
+                let config = MLModelConfiguration()
+                config.computeUnits = .cpuAndNeuralEngine
+                plantModel = try VNCoreMLModel(for: MLModel(contentsOf: url, configuration: config))
+            } catch { plantLoadFailed = true }
         }
-        guard let plantModel else { return nil }
-        let request=VNCoreMLRequest(model:plantModel)
-        request.imageCropAndScaleOption = .scaleFill
-        let rect=VNImageRectForNormalizedRect(region,Int(image.extent.width),Int(image.extent.height)).intersection(image.extent)
-        guard rect.width>=64,rect.height>=64,let pixels=context.createCGImage(image,from:rect),
-              (try? VNImageRequestHandler(cgImage:pixels).perform([request])) != nil else { return nil }
-        let ranked=(request.results as? [VNClassificationObservation] ?? []).prefix(5)
-        return PlantVisualMatch.candidate(ranked.map{($0.identifier,$0.confidence)})
+        var match: PlantVisualMatch?
+        if let plantModel {
+            let request = VNCoreMLRequest(model: plantModel)
+            request.imageCropAndScaleOption = .scaleFill
+            if (try? VNImageRequestHandler(cgImage: pixels).perform([request])) != nil,
+               let ranked = request.results as? [VNClassificationObservation] {
+                match = PlantVisualMatch.candidate(ranked.prefix(5).map { ($0.identifier, $0.confidence) })
+            }
+        }
+        guard !isSuspended() else { return nil }
+        return brazilPlants.refine(match, image: pixels)
     }
 
     private let queue=DispatchQueue(label:"jarvis.real-life.inference",qos:.userInitiated)
@@ -115,6 +124,9 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                 guard !isSuspended() else { return nil }
                 let start=ProcessInfo.processInfo.systemUptime
                 var result=RealLifeFrameResult()
+                if enrich && mode.identifiesObjects && ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue {
+                    result.productCode = productReader.scan(pixels, orientation: orientation, time: time)
+                }
                 do {
                     if detector==nil && modelError==nil && (mode == .vision || mode == .cars) {
                         do {
@@ -298,6 +310,62 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
 
 @MainActor final class RealLifeEngine:ObservableObject {
     let sky=SkyObservation()
+    private let productLookup = ProductLookup61()
+    private let fieldGuide = NearbyFieldGuide61()
+    @Published private(set) var productLabel = ""
+    private var recentGTIN: String?
+    private var productSeenAt = Date.distantPast
+    private var fieldQuery: Task<Void, Never>?
+    private var fieldProductTarget: String?
+    private var fieldRequest = UUID()
+
+    func clearFieldQuery() {
+        fieldQuery?.cancel()
+        fieldQuery = nil
+        fieldProductTarget = nil
+        fieldRequest = UUID()
+    }
+
+    private func receiveProduct(_ code: String?) {
+        if let code {
+            if let target = fieldProductTarget, target != code { clearFieldQuery() }
+            if recentGTIN != code || productLabel.isEmpty { productLabel = productLookup.label(for: code) }
+            recentGTIN = code
+            productSeenAt = Date()
+        } else if !productLabel.isEmpty && Date().timeIntervalSince(productSeenAt) > 6 {
+            productLabel = ""
+        }
+    }
+
+    private func requestFieldInfo(_ action: String) -> String? {
+        let product = action == "consultar produto" || action == "comparar precos"
+        let code = recentGTIN
+        if product && (code == nil || Date().timeIntervalSince(productSeenAt) > 30) {
+            return "Mostre o código de barras da embalagem e repita o pedido."
+        }
+        clearFieldQuery()
+        let request = fieldRequest
+        fieldProductTarget = product ? code : nil
+        fieldQuery = Task { [weak self] in
+            guard let self else { return }
+            let answer: String
+            if product, let code {
+                if action == "comparar precos" { answer = await self.productLookup.compare(gtin: code) }
+                else { answer = await self.productLookup.identify(gtin: code) }
+                if !Task.isCancelled, self.fieldRequest == request, self.recentGTIN == code, Date().timeIntervalSince(self.productSeenAt) <= 6 {
+                    self.productLabel = self.productLookup.label(for: code)
+                }
+            } else {
+                answer = await self.fieldGuide.lookup(action == "aves na regiao" ? .birds : .landmarks)
+            }
+            guard !Task.isCancelled, self.fieldRequest == request, !self.stopped, !self.paused, !answer.isEmpty else { return }
+            self.fieldQuery = nil
+            self.fieldProductTarget = nil
+            self.identification = answer
+            self.identificationReply = answer
+        }
+        return nil
+    }
     private var vegetationInView=false
     private var lookingAtPlant:Bool {
         detections.contains(where:\.isPlant) || (detections.isEmpty && vegetationInView)
@@ -393,6 +461,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     }
     func setPaused(_ value:Bool) {
         paused=value
+        if paused { clearFieldQuery(); recentGTIN = nil; productLabel = "" }
         if paused { sky.suspend();player.silence();airBoard.resetGesture();airStringsVisible = !airBoard.strings.isEmpty;drawing.hand(nil,drawing:false);carAnnouncements=[] }
         status=paused ? "Análise pausada · câmera continua ao vivo." : "Análise retomada."
     }
@@ -410,6 +479,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:.vision,readText:selected == .translate,enrich:(!selected.capturesHands && !airStringGestureActive) || identificationPending || yearRequested,plantRequested:identificationPending && identificationKind=="planta",plateTarget:yearRequested ? yearTarget:nil) { [weak self] result in
             Task { @MainActor in
                 guard let self,!self.stopped,self.generation==own,self.mode==selected,!self.paused,!self.spatialCapturePriority else { return }
+                self.receiveProduct(result.productCode)
                 self.vegetationInView=result.vegetation
                 self.sceneTags=result.sceneTags;self.receiveDetections(result.detections);self.text=result.text;self.status=result.message;self.latencyMS=result.milliseconds
                 self.lastDetectionArrival=ProcessInfo.processInfo.systemUptime
@@ -497,6 +567,8 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         if ["desfazer corda","desfazer ultima corda"].contains(value) { undoAirString();return "Última corda removida." }
         if value.hasPrefix("rota para ") { sky.route.begin(String(value.dropFirst("rota para ".count)));return nil }
         if value == "cancelar rota" { sky.route.end(announce:true);return nil }
+        if value == "reconhecer som" { return AmbientSound61.shared.answer() }
+        if ["consultar produto", "comparar precos", "aves na regiao", "lugares na regiao"].contains(value) { return requestFieldInfo(value) }
         if value == "mostrar iss" { sky.focusISS();return "Localizando a Estação Espacial." }
         if value == "abrir ceu" { sky.select(true);return "God Eye ativo. Aponte para o céu." }
         if value == "fechar ceu" { sky.select(false);return "Céu desativado." }
@@ -645,6 +717,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     func stop() {
         identificationTimeout?.cancel();identificationPending=false;identification="";identificationReply=nil
         cancelYearRequest();Task { await plateLookup.cancelPending() }
+        clearFieldQuery(); recentGTIN = nil; productLabel = ""
         sky.suspend();sky.route.end();stopped=true;generation=UUID();airBoard.clear();airStringsVisible=false;player.stop();pixels=nil;detections=[];sceneTags=[];text=[];translated=[:];sign=nil;selectedCar=nil;carAnnouncements=[]
         signs.reset();processor.reset()
     }

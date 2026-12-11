@@ -44,6 +44,7 @@ private final class WakeAudioInput: @unchecked Sendable {
             request.append(buffer)
         }
         lock.unlock()
+        AmbientCapture61.shared.append(buffer)
     }
 }
 
@@ -125,6 +126,9 @@ private final class WakeAudioInput: @unchecked Sendable {
             engine.prepare()
             try engine.start()
             paused = false
+            AmbientSound61.shared.onCaptureModeChanged = { [weak self] in self?.updateMicrophoneProcessing() }
+            updateMicrophoneProcessing()
+            AmbientCapture61.shared.setMicrophone(true)
             rapidFailures = 0
             window.setContinuous(continuousRequested,at:now)
             waiting=continuousRequested;needsNewPhrase=waiting
@@ -136,6 +140,8 @@ private final class WakeAudioInput: @unchecked Sendable {
     func setPaused(_ value: Bool) {
         guard running, paused != value else { return }
         paused = value
+        AmbientCapture61.shared.setOutputPaused(value)
+        updateMicrophoneProcessing()
         clearRecognition()
         idleTimer?.cancel()
         if value { window.pause(at: now) } else { window.resume(at: now) }
@@ -160,6 +166,8 @@ private final class WakeAudioInput: @unchecked Sendable {
     }
 
     func stop(releaseSession: Bool = true) {
+        AmbientCapture61.shared.setMicrophone(false)
+        if engine != nil { AmbientSound61.shared.onCaptureModeChanged = nil }
         idleTimer?.cancel()
         continuousRequested=false
         conversationEngaged=false
@@ -260,7 +268,15 @@ private final class WakeAudioInput: @unchecked Sendable {
     func standbyAfterMute() {
         continuousRequested=false
         paused = false
+        AmbientCapture61.shared.setOutputPaused(false)
+        updateMicrophoneProcessing()
         endConversation() // Also discards the previous recognition request and its timers.
+    }
+
+    private func updateMicrophoneProcessing() {
+        // Preserve environmental calls while listening. Restore echo cancellation
+        // during Jarvis playback so that the local interruption command still works.
+        engine?.inputNode.isVoiceProcessingBypassed = AmbientSound61.shared.enabled && !paused
     }
 
     private func restart(afterFailure: Bool) {

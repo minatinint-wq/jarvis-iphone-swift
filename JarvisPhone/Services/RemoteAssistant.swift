@@ -795,7 +795,7 @@ import ActivityKit
             if openRealLife(mode:.libras) { realLifeAction=action }
             return
         }
-        if let action=Self.realLifeLocalAction(localWords),action.hasPrefix("identificar ") || action.hasPrefix("rota para ") || action == "o que estou vendo" || action == "consultar ano veiculo" || action == "abrir ceu" || action == "mostrar iss" {
+        if let action=Self.realLifeLocalAction(localWords),action.hasPrefix("identificar ") || action.hasPrefix("rota para ") || action == "o que estou vendo" || action == "consultar ano veiculo" || action == "abrir ceu" || ["mostrar iss", "reconhecer som", "consultar produto", "comparar precos", "aves na regiao", "lugares na regiao"].contains(action) {
             if openIdentificationWorkspace() { realLifeAction=action }
             return
         }
@@ -889,6 +889,11 @@ import ActivityKit
             return content.isEmpty ? nil : "soletrar "+String(content.prefix(80))
         }
         let actions:[String:[String]]=[
+            "reconhecer som":["que som foi esse","que som e esse","que barulho foi esse","o que estou ouvindo","que passaro e esse","que ave esta cantando","qual e esse canto","que passarinho ta cantando","qual o canto dessa ave","identificar canto de ave","identificar som"],
+            "consultar produto":["qual produto","que produto e esse","qual e esse produto","ler produto","consultar produto","ler codigo de barras","qual e o produto"],
+            "comparar precos":["comparar precos","compare os precos","compara os precos","compara o preco","comparar valor","quanto custa","qual o preco","qual o preco desse produto","onde esta mais barato","onde ta mais barato","qual mercado esta mais barato","consultar precos nos mercados","comparar nos mercados"],
+            "aves na regiao":["que aves tem por aqui","quais aves tem aqui perto","aves na regiao","passaros aqui perto"],
+            "lugares na regiao":["pontos de interesse","o que tem aqui perto","lugares por perto","lugares na regiao","pontos turisticos por perto"],
             "mostrar iss":["mostrar iss","onde esta a iss","cade a iss","ver a iss","mostrar estacao espacial","onde esta a estacao espacial","proxima passagem da iss","mostrar a iss"],
             "cancelar rota":["cancelar rota","cancela a rota","cancelar a rota","parar navegacao","encerrar rota","fechar rota"],
             "abrir ceu":["god eye","god eye view","gods eye","modo ceu","abrir ceu","mostrar ceu","o que tem no ceu","mostrar avioes","que aviao e esse","tem aviao por perto","quais avioes estao perto","que aviao esta passando","mostrar planetas","mostrar estrelas"],

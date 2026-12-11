@@ -13,3 +13,6 @@ xcuserdata/
 CarVisualEvidence/
 JarvisPhone/Resources/AutoVisionCars.mlpackage/
 JarvisPhone/Resources/CarVisualCalibration.json
+
+# BirdNET is downloaded at build time and bundled for offline use.
+JarvisPhone/Resources/BirdSound61.mlpackage/

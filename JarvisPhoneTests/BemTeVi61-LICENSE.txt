@@ -1,0 +1,14 @@
+BemTeVi61.wav
+
+Original recording by Eurico Zimbres, "Pitangus sulphuratus call", recorded
+in Petrópolis, Rio de Janeiro, Brazil, on March 19, 2007.
+Source page: https://commons.wikimedia.org/wiki/File:Pitangus_sulphuratus_call.ogg
+Original audio: https://upload.wikimedia.org/wikipedia/commons/8/8f/Pitangus_sulphuratus_call.ogg
+
+The author released the original recording under the Creative Commons
+Attribution-ShareAlike 2.5 Generic license (CC BY-SA 2.5).
+https://creativecommons.org/licenses/by-sa/2.5/
+
+This test fixture uses the first three seconds of the recording, converted
+to mono 32 kHz, 16-bit PCM WAV. The adapted audio is distributed under the
+same CC BY-SA 2.5 license.

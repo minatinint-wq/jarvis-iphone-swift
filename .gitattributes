@@ -8,3 +8,8 @@
 *.xcprivacy text eol=lf
 *.shortcut binary
 *.png binary
+
+# Empty table columns are significant, labels match model output indices.
+JarvisPhone/Resources/BirdSound61Labels.tsv text eol=lf whitespace=-blank-at-eol,-blank-at-eof
+JarvisPhone/Resources/BirdSound61Notices.txt text eol=lf whitespace=-blank-at-eof
+JarvisPhone/Resources/BrazilFlora61.tsv text eol=lf whitespace=-blank-at-eol

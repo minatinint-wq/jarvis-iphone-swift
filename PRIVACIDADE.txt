@@ -12,3 +12,5 @@ O aplicativo pode abrir Spotify, WhatsApp, Instagram, Mapas e Atalhos, sujeitos 
 Antes de publicar
 na App Store, o titular deve revisar esta declaração, fornecer sua URL pública de
 política e contato de suporte e preencher as informações no App Store Connect.
+
+Vida Real — revisão 61. A classificação de sons, cantos, plantas e a leitura dos códigos de barras rodam no iPhone. Ao pedir produto ou preço, o app consulta serviços públicos com o código da embalagem. Consultas sobre lugares ou aves da região usam uma área aproximada, arredondada antes do envio à Wikipédia ou ao GBIF. Essas consultas guardam resultados no aparelho para reutilização.

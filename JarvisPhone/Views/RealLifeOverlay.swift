@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
     @ObservedObject var assistant:RemoteAssistant
     var headset:Bool
     var clean:Bool
+    @Environment(\.scenePhase) private var scenePhase
+    private var ambientActive: Bool { scenePhase == .active && !engine.paused }
     @State private var showModes=false
     @State private var showReply=false
     private var hudReply:String { assistant.realLifeReply.isEmpty ? engine.identification:assistant.realLifeReply }
@@ -48,6 +50,11 @@ import UniformTypeIdentifiers
                     .font(.caption).padding(8).background(.black.opacity(0.8),in:Capsule()).padding(.top,80).frame(maxHeight:.infinity,alignment:.top)
             }
         }.foregroundStyle(.white)
+        .onChange(of: ambientActive, initial: true) { _, active in
+            AmbientSound61.shared.setEnabled(active)
+            if !active { engine.clearFieldQuery() }
+        }
+        .onDisappear { AmbientSound61.shared.setEnabled(false); engine.clearFieldQuery() }
         .background(WalkingRouteVoice(route:engine.sky.route,assistant:assistant))
         .task(id:hudReply) {
             showReply = !hudReply.isEmpty
@@ -80,6 +87,11 @@ import UniformTypeIdentifiers
                 RealLifeScannerHUD(detections:engine.recognitionNotice != nil ? []:engine.detections,headset:headset,showDetails:!showReply || hudReply.isEmpty)
                 SkyHUD(tracker:engine.sky)
                 WalkingRouteHUD(route:engine.sky.route)
+                if !engine.paused && !showReply {
+                    FieldEvidenceHUD61(sound: AmbientSound61.shared, product: engine.productLabel)
+                        .padding(.leading, 10).padding(.bottom, headset || clean ? 25 : 80)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading).allowsHitTesting(false)
+                }
                 VStack {
                     if let notice=engine.recognitionNotice {
                         Text(notice).font(.system(size:11,weight:.medium)).lineLimit(3).padding(8).background(.black.opacity(0.75),in:RoundedRectangle(cornerRadius:8))

@@ -610,3 +610,8 @@ resources:
 - JarvisPhone/Resources/SkyStars.json
 - JarvisPhone/Resources/SkyStars-LICENSE.txt
 - JarvisPhone/Resources/StreetFlora-LICENSE.txt
+- JarvisPhone/Resources/BirdSound61Labels.tsv
+- JarvisPhone/Resources/BirdSound61Notices.txt
+- JarvisPhone/Resources/BrazilFlora61.tsv
+- JarvisPhone/Resources/BirdSound61.mlpackage
+- JarvisPhone/Resources/GardenFlora61.mlpackage

@@ -1,3 +1,16 @@
+Additional offline botany resources in revision 61
+
+Iris 9 by brunopaiva15 (Bruno Paiva). GardenFlora61 is a Core ML conversion of the TFLite model with its original output labels. Licensed under CC BY 4.0.
+https://huggingface.co/brunopaiva15/iris/tree/0d5bd2131f62c7ccbb2af2dbf772e391397ab8b7
+https://creativecommons.org/licenses/by/4.0/
+
+Flora e Funga do Brasil, Instituto de Pesquisas Jardim Botânico do Rio de Janeiro, version 393.434. BrazilFlora61.tsv adapts the published checklist to the labels of the two bundled classifiers. It includes accepted names, Portuguese vernacular names when available and identifiers for species recorded in Brazil. Licensed under CC BY 4.0.
+https://doi.org/10.15468/1mtkaw
+https://ipt.jbrj.gov.br/jbrj/resource?r=lista_especies_flora_brasil&v=393.434
+https://creativecommons.org/licenses/by/4.0/
+
+Original StreetFlora model and license
+
 Pl@ntNet, MobileNetV4 Conv-S PlantCLEF 2024. Converted to FP16 Core ML with embedded normalization and probability labels for Jarvis.
 https://huggingface.co/PlantNet/mobilenetv4-conv-s-plantclef2024
 

@@ -117,12 +117,17 @@ struct PlantVisualMatch:Equatable {
         "Helianthus annuus":"Girassol", "Ficus carica":"Figueira", "Jacaranda mimosifolia":"Jacarandá-mimoso",
         "Eucalyptus globulus":"Eucalipto-azul", "Tipuana tipu":"Tipuana", "Olea europaea":"Oliveira",
         "Morus alba":"Amoreira-branca", "Morus nigra":"Amoreira-preta", "Pinus pinea":"Pinheiro-manso",
-        "Ricinus communis":"Mamona", "Nerium oleander":"Espirradeira", "Carica papaya":"Mamoeiro"
+        "Ricinus communis":"Mamona", "Nerium oleander":"Espirradeira", "Carica papaya":"Mamoeiro",
+        "Psidium guajava":"Goiabeira", "Mangifera indica":"Mangueira", "Euterpe oleracea":"Açaizeiro",
+        "Ceiba speciosa":"Paineira", "Ceiba pentandra":"Samaúma", "Paubrasilia echinata":"Pau-brasil"
     ]
-    var name:String { genusOnly ? taxon : Self.commonNames[taxon] ?? taxon }
+    private var commonName:String? {
+        Self.commonNames[taxon] ?? BrazilFlora61.shared.record(for: taxon)?.portugueseName
+    }
+    var name:String { genusOnly ? taxon : commonName ?? taxon }
     var qualifiedName:String {
         if genusOnly && taxon=="Helianthus" { return "Parece um girassol (Helianthus)" }
-        return genusOnly ? "Possível gênero \(name)" : "Possível \(Self.commonNames[taxon]?.lowercased() ?? taxon)"
+        return genusOnly ? "Possível gênero \(name)" : "Possível \(commonName?.lowercased() ?? taxon)"
     }
     static let guidance="Ainda não distingui a espécie. Mostre uma folha inteira com o ramo ou o botão. Para árvores, também ajuda enquadrar a casca ou o fruto."
     static func candidate(_ ranked:[(String,Float)])->Self? {
@@ -133,7 +138,8 @@ struct PlantVisualMatch:Equatable {
         let taxon=words.prefix(words[1]=="×" ? 3:2).joined(separator:" ")
         let second=ranked.dropFirst().first?.1 ?? 0
         if score>=0.22 && score-second>=0.09 {
-            return Self(taxon:taxon,score:score,genusOnly:false)
+            let accepted = BrazilFlora61.shared.record(for: label)?.scientificName ?? taxon
+            return Self(taxon:accepted,score:score,genusOnly:false)
         }
         let related=ranked.prefix(5).filter{$0.0.hasPrefix(genus+" ")}
         let support=related.reduce(Float(0)){$0+$1.1}
