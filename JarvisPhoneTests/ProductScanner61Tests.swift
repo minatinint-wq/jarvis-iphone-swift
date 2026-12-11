@@ -9,6 +9,37 @@ import Vision
 
 final class ProductScanner61Tests: XCTestCase {
     private let gtin = "7898024395232"
+    // Independently encoded with ReportLab's Ean13BarcodeWidget.
+    private let referenceBars = Array("10100011010100111010111101111010001001011001101010100001010000101000010111010010000101100110101".utf8)
+    private let damagedBars = Array("10100011010100111010111101111010001001011001101010100001010000101000010111010010000101101100101".utf8)
+
+    func testOfflineEAN13ReadsRotatedReversedAndNoisyLuminance() {
+        for vertical in [false, true] {
+            for reversed in [false, true] {
+                let width = vertical ? 160 : 480, height = vertical ? 480 : 160
+                let found = ProductEAN13Scan61.read(width: width, height: height) { x, y in
+                    let position = vertical ? y : x, across = vertical ? x : y
+                    let index = (reversed ? 479 - position : position) - 50
+                    let dark = (24...130).contains(across) && (0..<380).contains(index) && self.referenceBars[index / 4] == 49
+                    if (x * 23 + y * 7).isMultiple(of: 197) { return dark ? 232 : 18 }
+                    let jitter = UInt8((x * 13 + y * 5) % 24)
+                    return (dark ? 25 : 201) + jitter
+                }
+                XCTAssertEqual(found, "4006381333931")
+            }
+        }
+    }
+
+    func testOfflineEAN13RejectsBlankDamageMissingQuietZoneAndSingleRow() {
+        XCTAssertNil(ProductEAN13Scan61.read(width: 480, height: 160) { _, _ in 110 })
+        for (bars, start, rows) in [(damagedBars, 50, 24...130), (referenceBars, 1, 24...130), (referenceBars, 50, 79...79)] {
+            let result = ProductEAN13Scan61.read(width: 480, height: 160) { x, y in
+                let index = x - start
+                return rows.contains(y) && (0..<380).contains(index) && bars[index / 4] == 49 ? 0 : 255
+            }
+            XCTAssertNil(result)
+        }
+    }
 
     func testGTINValidatesChecksumExpandsUPCAndRejectsNoise() {
         XCTAssertEqual(ProductGTIN61.valid(gtin), gtin)
@@ -24,6 +55,22 @@ final class ProductScanner61Tests: XCTestCase {
     }
 
     #if canImport(Vision)
+    func testFallbackReadsCameraLumaPlaneWithRotatedBars() throws {
+        let w = 160, h = 480
+        var pixel: CVPixelBuffer?
+        XCTAssertEqual(CVPixelBufferCreate(nil, w, h, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, nil, &pixel), kCVReturnSuccess)
+        let frame = try XCTUnwrap(pixel)
+        XCTAssertEqual(CVPixelBufferLockBaseAddress(frame, []), kCVReturnSuccess)
+        let ptr = try XCTUnwrap(CVPixelBufferGetBaseAddressOfPlane(frame, 0)).assumingMemoryBound(to: UInt8.self)
+        let stride = CVPixelBufferGetBytesPerRowOfPlane(frame, 0)
+        memset(ptr, 232, stride * h)
+        for (i, bit) in referenceBars.enumerated() where bit == 49 {
+            for y in (50 + i * 4)..<(54 + i * 4) { memset(ptr + y * stride + 24, 20, 106) }
+        }
+        CVPixelBufferUnlockBaseAddress(frame, [])
+        XCTAssertEqual(ProductBarcodeReader61.fallback(frame), "4006381333931")
+    }
+
     func testVisionReadsEAN13FromTheExistingPixelBuffer() throws {
         // GS1 EAN-13 bars for the sample, including a white quiet zone on both sides.
         let l = ["0001101","0011001","0010011","0111101","0100011","0110001","0101111","0111011","0110111","0001011"]

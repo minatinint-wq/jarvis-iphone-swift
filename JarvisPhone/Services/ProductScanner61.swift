@@ -18,19 +18,121 @@ final class ProductBarcodeReader61 {
         guard time.isFinite, time < lastScan || time - lastScan >= 1.2 else { return nil }
         lastScan = time
         let handler = VNImageRequestHandler(cvPixelBuffer: pixels, orientation: orientation)
-        guard (try? handler.perform([request])) != nil else { return nil }
-        let centered = (request.results ?? []).sorted {
-            hypot($0.boundingBox.midX - 0.5, $0.boundingBox.midY - 0.5)
-                < hypot($1.boundingBox.midX - 0.5, $1.boundingBox.midY - 0.5)
+        if (try? handler.perform([request])) != nil {
+            let centered = (request.results ?? []).sorted {
+                hypot($0.boundingBox.midX - 0.5, $0.boundingBox.midY - 0.5)
+                    < hypot($1.boundingBox.midX - 0.5, $1.boundingBox.midY - 0.5)
+            }
+            for observation in centered {
+                guard let payload = observation.payloadStringValue else { continue }
+                if let code = ProductGTIN61.valid(payload, upce: observation.symbology == .upce) { return code }
+            }
         }
-        for observation in centered {
-            guard let payload = observation.payloadStringValue else { continue }
-            if let code = ProductGTIN61.valid(payload, upce: observation.symbology == .upce) { return code }
+        return Self.fallback(pixels)
+    }
+
+    static func fallback(_ pixels: CVPixelBuffer) -> String? {
+        guard CVPixelBufferLockBaseAddress(pixels, .readOnly) == kCVReturnSuccess else { return nil }
+        defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
+        let format = CVPixelBufferGetPixelFormatType(pixels)
+        let width = CVPixelBufferGetWidth(pixels), height = CVPixelBufferGetHeight(pixels)
+        switch format {
+        case kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange:
+            guard CVPixelBufferGetPlaneCount(pixels) >= 1, let base = CVPixelBufferGetBaseAddressOfPlane(pixels, 0) else { return nil }
+            let bytes = base.assumingMemoryBound(to: UInt8.self), stride = CVPixelBufferGetBytesPerRowOfPlane(pixels, 0)
+            return ProductEAN13Scan61.read(width: width, height: height) { x, y in bytes[y * stride + x] }
+        case kCVPixelFormatType_32BGRA:
+            guard let base = CVPixelBufferGetBaseAddress(pixels) else { return nil }
+            let bytes = base.assumingMemoryBound(to: UInt8.self), stride = CVPixelBufferGetBytesPerRow(pixels)
+            return ProductEAN13Scan61.read(width: width, height: height) { x, y in
+                let p = y * stride + x * 4
+                return UInt8((29 * Int(bytes[p]) + 150 * Int(bytes[p + 1]) + 77 * Int(bytes[p + 2])) >> 8)
+            }
+        default:
+            return nil
+        }
+    }
+}
+#endif
+
+/// EAN-13 has 59 alternating runs across 95 modules. Demand the same complete
+/// symbol on independent scanlines before returning a code from the fallback.
+enum ProductEAN13Scan61 {
+    private static let leftWidths = [3211, 2221, 2122, 1411, 1132, 1231, 1114, 1312, 1213, 3112]
+    private static let reverseWidths = [1123, 1222, 2212, 1141, 2311, 1321, 4111, 2131, 3121, 2113]
+    private static let parityMasks = [0, 11, 13, 14, 19, 25, 28, 21, 22, 26]
+
+    static func read(width: Int, height: Int, luma: (Int, Int) -> UInt8) -> String? {
+        guard width >= 3, height >= 3 else { return nil }
+        for vertical in [false, true] {
+            let length = vertical ? height : width, across = vertical ? width : height
+            guard length >= 109 else { continue }
+            // At most 19 lines of 2,048 samples per axis, ordered from the reticle out.
+            let step = max(1, (length + 2047) / 2048)
+            var votes: [String: Int] = [:], visited = Set<Int>()
+            for offset in [0,-1,1,-2,2,-3,3,-4,4,-5,5,-6,6,-7,7,-8,8,-9,9] {
+                let line = (across - 1) * (10 + offset) / 20
+                guard visited.insert(line).inserted else { continue }
+                let samples = stride(from: 0, to: length, by: step).map { vertical ? luma(line, $0) : luma($0, line) }
+                if let code = decode(samples) {
+                    votes[code, default: 0] += 1
+                    if votes[code] == 3 { return code }
+                }
+            }
+        }
+        return nil
+    }
+
+    private static func decode(_ samples: [UInt8]) -> String? {
+        guard let low = samples.min(), let high = samples.max(), Int(high) - Int(low) >= 35 else { return nil }
+        let threshold = (Int(high) + Int(low)) / 2
+        var runs = [0], black = false
+        var previous = false, current = Int(samples[0]) <= threshold
+        // A three-sample majority removes isolated dark/light specks without moving clean edges.
+        for i in samples.indices {
+            let next = i + 1 < samples.count && Int(samples[i + 1]) <= threshold
+            let dark = (current && (previous || next)) || (previous && next)
+            if dark != black { runs.append(0); black = dark }
+            runs[runs.count - 1] += 1
+            previous = current
+            current = next
+        }
+        if black { runs.append(0) }
+        guard runs.count >= 61 else { return nil }
+        if let code = forward(runs) { return code }
+        runs.reverse()
+        return forward(runs)
+    }
+
+    private static func forward(_ runs: [Int]) -> String? {
+        for start in stride(from: 1, to: runs.count - 59, by: 2) {
+            // Most edges are not next to a quiet zone. Reject them before examining any digit.
+            guard runs[start - 1] >= 5 * runs[start], runs[start + 59] >= 4 * runs[start + 58] else { continue }
+            let unit = Double(runs[start..<(start + 59)].reduce(0, +)) / 95
+            guard unit >= 1.5, Double(runs[start - 1]) >= 9 * unit, Double(runs[start + 59]) >= 6 * unit else { continue }
+            let guards = [0,1,2,27,28,29,30,31,56,57,58]
+            guard guards.allSatisfy({ (0.50...1.60).contains(Double(runs[start + $0]) / unit) }) else { continue }
+            var digits: [Int] = [], parity = 0
+            for position in 0..<12 {
+                let first = start + (position < 6 ? 3 + 4 * position : 32 + 4 * (position - 6))
+                let group = runs[first..<(first + 4)]
+                let digitUnit = Double(group.reduce(0, +)) / 7
+                guard (0.6...1.55).contains(digitUnit / unit) else { break }
+                let pattern = group.reduce(0) { $0 * 10 + Int((Double($1) / digitUnit).rounded()) }
+                if let digit = leftWidths.firstIndex(of: pattern) {
+                    digits.append(digit)
+                    if position < 6 { parity *= 2 }
+                } else if position < 6, let digit = reverseWidths.firstIndex(of: pattern) {
+                    digits.append(digit)
+                    parity = parity * 2 + 1
+                } else { break }
+            }
+            guard digits.count == 12, let leading = parityMasks.firstIndex(of: parity) else { continue }
+            if let code = ProductGTIN61.valid(String(leading) + digits.map(String.init).joined()) { return code }
         }
         return nil
     }
 }
-#endif
 
 enum ProductGTIN61 {
     static func valid(_ raw: String, upce: Bool = false) -> String? {
