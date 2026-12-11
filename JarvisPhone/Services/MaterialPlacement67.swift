@@ -52,7 +52,7 @@ import SceneKit
             guard ready.apply(to:node) else {onResult?(false);return true}
             let anchor=ARAnchor(name:"JarvisMaterial67-"+target.rawValue,transform:pose)
             patches[target]=(node,anchor);view.scene.rootNode.addChildNode(node);view.session.add(anchor:anchor)
-            pending=nil;onResult?(true);return true
+            self.pending=nil;onResult?(true);return true
         }
         let camera=frame.camera.transform.columns.3
         DispatchQueue.global(qos:.userInitiated).async {
