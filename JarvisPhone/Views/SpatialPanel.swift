@@ -510,7 +510,7 @@ enum SpatialPanelGeometry {
     private func items(for destination: SpatialModule) -> [(String,String,SpatialPanelAction)] {
         switch destination {
         case .dashboard:
-            return [("Cores e gestos","hand.draw",.wall(.handTools))] + SpatialModule.navigationCases.filter{$0 != .dashboard}.map { ($0.title,$0.symbol,.module($0)) }
+            return SpatialModule.navigationCases.filter{$0 != .dashboard}.map { ($0.title,$0.symbol,.module($0)) }
         case .browser,.youtube:return []
         case .network, .system, .apps:
             let controls:[PhoneAction]
