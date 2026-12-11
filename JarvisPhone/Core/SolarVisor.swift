@@ -36,7 +36,19 @@ enum SunDisc {
     static func locate(width: Int, height: Int, near p: CGPoint, luma: (Int, Int) -> Int) -> CGPoint? {
         guard width >= 64, height >= 64, (0...1).contains(p.x), (0...1).contains(p.y) else { return nil }
         let short = min(width, height)
-        let step = max(1, short / 360), ring = max(4, short / 53), span = max(ring, short / 14)
+        let step = max(1, short / 360), span = max(6, short / 14)
+        // A phone can bloom the disc or digitally crop it at sunset. Verify the dark
+        // surround at two image scales before giving up on a larger apparent disc.
+        for ring in [max(4,short/53), max(6,short/24)] {
+            if let centre=compactPatch(width:width,height:height,near:p,step:step,span:span,ring:ring,luma:luma) {
+                return centre
+            }
+        }
+        return nil
+    }
+
+    private static func compactPatch(width:Int,height:Int,near p:CGPoint,step:Int,span:Int,ring:Int,
+                                     luma:(Int,Int)->Int) -> CGPoint? {
         let cx = Int(p.x * CGFloat(width)), cy = Int(p.y * CGFloat(height))
         let x0 = max(ring, cx-span), x1 = min(width-1-ring, cx+span)
         let y0 = max(ring, cy-span), y1 = min(height-1-ring, cy+span)
@@ -66,7 +78,16 @@ enum SunDisc {
             }
         }
         guard let best, best.score >= 22, best.score-runnerUp >= 9 else { return nil }
-        return CGPoint(x: CGFloat(best.x)/CGFloat(width), y: CGFloat(best.y)/CGFloat(height))
+        // Return the luminous core's centroid rather than the first equally bright pixel.
+        let threshold=max(188,luma(best.x,best.y)-14)
+        var sx=0, sy=0, count=0
+        for y in stride(from:best.y-ring,through:best.y+ring,by:step) {
+            for x in stride(from:best.x-ring,through:best.x+ring,by:step) {
+                if luma(x,y) >= threshold { sx+=x; sy+=y; count+=1 }
+            }
+        }
+        guard count > 0 else { return nil }
+        return CGPoint(x:CGFloat(sx)/CGFloat(count)/CGFloat(width),y:CGFloat(sy)/CGFloat(count)/CGFloat(height))
     }
 }
 

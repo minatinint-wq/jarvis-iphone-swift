@@ -31,6 +31,15 @@ final class SolarVisorTests: XCTestCase {
         XCTAssertEqual(point.y*480,244,accuracy:4)
     }
 
+    func testLargerDimmerDiscAtSunset() throws {
+        let near=CGPoint(x:0.49,y:0.31)
+        let p=try XCTUnwrap(SunDisc.locate(width:1000,height:1400,near:near) { x,y in
+            (x-505)*(x-505)+(y-420)*(y-420) <= 27*27 ? 220:146
+        })
+        XCTAssertEqual(p.x*1000,505,accuracy:5)
+        XCTAssertEqual(p.y*1400,420,accuracy:5)
+    }
+
     func testRejectsBlankCloudBandsDistantAndCompetingHighlights() {
         func sample(_ luma:(Int,Int)->Int)->CGPoint? {
             SunDisc.locate(width:600,height:600,near:middle,luma:luma)
