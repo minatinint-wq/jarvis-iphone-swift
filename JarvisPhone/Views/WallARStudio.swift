@@ -298,6 +298,30 @@ enum WallMeasureMode { case none, outline, opening }
             guard let self else { return false }
             return !self.panel.isDragging && !self.desktop.isDragging
         }
+        panel.sceneActions = { [weak self] in
+            guard let self else { return [] }
+            var rows:[(String,String,SpatialPanelAction)]=[]
+            if self.spatial.placing || self.spatial.hasSelection {
+                rows += [("Adicionar outro","plus",.wall(.addObject)),
+                         ("Interagir","hand.tap",.wall(.interact)),
+                         ("Remover selecionado","trash",.wall(.removeObject))]
+            }
+            if self.spatial.characterSelected {
+                let names=["Idle":"Observar","Survey":"Observar","Attack":"Atacar","Dance":"Dançar","Wave":"Acenar","Jump":"Pular","Death":"Cair","Roar":"Rugir"]
+                for clip in self.spatial.selectedCharacterClips where !["Walk","Run","walk","run"].contains(clip) {
+                    rows.append((names[clip] ?? clip,"figure.wave",.wall(.character(clip))))
+                }
+                if self.spatial.selectedCharacterID != "animated_dragon" {
+                    rows += [("Andar","figure.walk",.wall(.character("walk"))),
+                             ("Correr","figure.run",.wall(.character("run")))]
+                }
+                rows.append(("Parar personagem","pause",.wall(.character("stop"))))
+                if self.spatial.selectedCharacterID == "animated_robot" {
+                    rows.append(("Impacto na parede","burst",.wall(.character("impact"))))
+                }
+            }
+            return rows
+        }
         panel.onChange = { [weak self] in self?.spatial.markDirty();self?.lastWindow="panel" }
         desktop.onChange = { [weak self] in self?.spatial.markDirty();self?.lastWindow="desktop" }
         hands=SpatialHands(view:view)
@@ -369,7 +393,7 @@ enum WallMeasureMode { case none, outline, opening }
                 self.panel.hand(nil);_ = self.desktop.hand(nil);self.spatial.hand(nil)
                 self.dualScale=SpatialDualPinchScale();self.palmRecall=SpatialPalmRecall()
                 self.realLife.ambientHand(nil,size:self.view.bounds.size,blocked:true)
-                self.panel.openEffectsRadial(tracking:true);self.hands.showProgress(0);return
+                self.panel.open(.dashboard,tracking:true);self.hands.showProgress(0);return
             }
             if closed {
                 self.realLife.ambientHand(nil,size:self.view.bounds.size,blocked:true)
@@ -973,7 +997,7 @@ enum WallMeasureMode { case none, outline, opening }
         if colorFistMenu.update(closed:sample.map { $0.closedFist },time:time) {
             fistMenu=colorFistMenu
             cancelColorTransfer()
-            if interactionReady { panel.openWristMenu(tracking:true,tools:true) }
+            if interactionReady { panel.open(.creation,tracking:true) }
             else { showCreationMessage("Mão livre. Cor guardada. Diga cores e gestos para abrir as ferramentas.") }
             hands.showProgress(0)
             return true
@@ -1134,7 +1158,7 @@ enum WallMeasureMode { case none, outline, opening }
         if command == .handTools {
             cancelColorTransfer()
             realLife.setMode(.vision)
-            panel.openWristMenu(tracking:interactionReady,tools:true)
+            panel.open(.creation,tracking:interactionReady)
             return
         }
         if case .solarVisor(let action) = command {
@@ -1197,7 +1221,20 @@ enum WallMeasureMode { case none, outline, opening }
         case .roomClear: cancelLiveWallCapture();roomWall.clearPaint();liveWall.clear();notice="Pintura removida."
         case .open: break
         case .headset(let enabled): setHeadset(enabled)
-        case .recover: retryLocalization();feedback(status)
+        case .recover: panel.close(recordChange:false);retryLocalization();feedback(status)
+        case .lens(let ultra): selectLens(ultra:ultra)
+        case .scanSurface: toggleScan()
+        case .addObject: spatial.addAnother()
+        case .undoPoint: undoPoint()
+        case .refreshLibrary:
+            Task { [weak self] in
+                await SpatialCloudLibrary.shared.refresh(force:true)
+                guard let self,!self.stopped else { return }
+                self.panel.showResult(SpatialCloudLibrary.shared.status)
+            }
+        case .remoteHybrid(let enabled): remote.enabled=enabled;feedback(enabled ? remote.status : "Controle desligado. Gestos nas duas mãos.")
+        case .remoteKeyboard(let enabled): remote.keyboardPointer=enabled;feedback(remote.status)
+        case .signHand(let hand): remote.signHand=hand;feedback("Sinais na mão "+hand.title.lowercased()+".")
         case .keyboard(let show):
             if show && !desktop.visible { desktop.open(tracking:tracking) }
             desktop.showKeyboard(show);feedback(show ? "Teclado projetado na janela do computador." : "Teclado recolhido.")
@@ -1247,6 +1284,7 @@ enum WallMeasureMode { case none, outline, opening }
             if spatial.creatureCommand(action) { notice=spatial.status;return }
             if action == "walk" { spatial.walk() }
             else if action == "stop" { spatial.stopMoving() }
+            else if action == "run" { spatial.walk(running:true) }
             else if action == "impact" { requestWallAttack() }
             else if action == "repair" { repairWall() }
             else { spatial.animate(action) }
@@ -1580,16 +1618,10 @@ struct WallCameraView: UIViewRepresentable {
     @ObservedObject var model: RemoteAssistant
     @StateObject private var controller = WallARController()
     @Environment(\.scenePhase) private var scenePhase
-    @State private var help = false
-    @State private var surfaceTools = false
-    @State private var mapTools = false
-    @State private var toolsExpanded = false
     @State private var immersive=false
     @State private var panelVisible = false
     @State private var webModule: SpatialModule?
-    @State private var panelStatus = ""
     @State private var menuSheet: SpatialSheet?
-    @State private var search = ""
     @State private var confirmAction: PhoneAction?
     private var cameraLayers: some View {
         ZStack {
@@ -1615,42 +1647,13 @@ struct WallCameraView: UIViewRepresentable {
                     Button { controller.panel.open(.dashboard,tracking:controller.tracking) } label: {
                         Image(systemName:"square.grid.2x2").frame(width:36,height:36)
                     }.accessibilityLabel("Abrir menu projetado")
-                    Menu {
-                        Button("Tela do PC",systemImage:"desktopcomputer") { controller.desktop.open(tracking:controller.tracking) }
-                        Button("Centralizar painel",systemImage:"scope") { controller.panel.reposition() }
-                        Button("Modo óculos",systemImage:"visionpro") { controller.setHeadset(true) }
-                        Button("Modo limpo",systemImage:"eye.slash") { controller.panel.open(.dashboard,tracking:controller.tracking);controller.panel.cleanInterface() }.disabled(!controller.tracking)
-                        Divider()
-                        Button(controller.scanning ? "Parar leitura" : "Escanear por 8 segundos",systemImage:"viewfinder") { controller.toggleScan() }
-                        Button("Recuperar mapa",systemImage:"map") { controller.localizationTimedOut.toggle();controller.refreshSavedMaps() }
-                        Menu("Câmera · \(controller.lensLabel)") {
-                            Button("0,5× · ultra-angular") { controller.selectLens(ultra:true) }
-                            Button("1× · principal") { controller.selectLens(ultra:false) }
-                        }
-                    } label: { Image(systemName:"ellipsis").frame(width:36,height:36) }.accessibilityLabel("Mais opções do Cenário 3D")
                 }.padding(10).background(.black.opacity(0.72),in:RoundedRectangle(cornerRadius:16))
                 if model.realLifeMode == .vision && (controller.localizationTimedOut || controller.recoveryBusy) {
                     SpatialRecoveryControls(controller:controller)
                 }
                 Spacer()
                 SpatialDesktopControls(desktop:controller.desktop)
-                if panelVisible {
-                    HStack(spacing:10) {
-                        Text(panelStatus).font(.caption).lineLimit(1)
-                        Spacer(minLength:0)
-                        Button { search="";menuSheet = .directory } label: { Image(systemName:"list.bullet").frame(width:36,height:36) }.accessibilityLabel("Todos os módulos")
-                    }.padding(10).background(.black.opacity(0.75),in:RoundedRectangle(cornerRadius:14))
-                } else if toolsExpanded && model.realLifeMode == .vision {
-                    sceneTools
-                } else if model.realLifeMode == .vision {
-                    HStack {
-                        Button { toolsExpanded=true } label: {
-                            Label("Cenário 3D",systemImage:"slider.horizontal.3").font(.subheadline.weight(.medium)).padding(12)
-                        }.buttonStyle(.plain).background(.black.opacity(0.75),in:Capsule())
-                            .accessibilityLabel("Abrir ferramentas do Cenário 3D")
-                        Spacer()
-                    }
-                }
+
             }.padding(12)
             }
             RealLifeOverlay(engine:controller.realLife,assistant:model,headset:controller.headset,clean:immersive)
@@ -1698,6 +1701,7 @@ struct WallCameraView: UIViewRepresentable {
                 controller.desktop.send = { job in model.requestDesktop(job) }
                 controller.panel.onAction = { action in
                     switch action {
+                    case .editor(.directory): controller.panel.open(.dashboard,tracking:controller.tracking)
                     case .editor(let sheet): menuSheet=sheet
                     case .instrument(let instrument):
                         if model.openStudio("music",instrument:instrument) { controller.panel.close() }
@@ -1741,25 +1745,8 @@ struct WallCameraView: UIViewRepresentable {
                 case .notes: NotesView(controller:.shared)
                 case .reminder: ReminderEditor(controller:.shared)
                 case .directory:
-                    NavigationStack {
-                        let results=controller.panel.directory(search)
-                        List {
-                            ForEach(results) { result in
-                                Button {
-                                    menuSheet=nil
-                                    controller.panel.openDirectory(result,tracking:controller.tracking)
-                                } label: {
-                                    VStack(alignment:.leading) {
-                                        Label(result.module.title,systemImage:result.module.symbol)
-                                        if result.title != result.module.title { Text(result.title).font(.caption).foregroundStyle(.secondary) }
-                                    }
-                                }
-                            }
-                            if results.isEmpty { Text("Nenhum módulo ou ação com esse nome.") }
-                        }.navigationTitle("Todos os módulos")
-                        .searchable(text:$search,prompt:"Buscar módulo ou ação")
-                        .toolbar { Button("Fechar") { menuSheet=nil } }
-                    }
+                    EmptyView().task { menuSheet=nil;controller.panel.open(.dashboard,tracking:controller.tracking) }
+
                 }
             }
             .confirmationDialog("Confirmar no iPhone?",isPresented:Binding(get:{ confirmAction != nil },set:{ if !$0 { confirmAction=nil } }),presenting:confirmAction) { action in
@@ -1780,7 +1767,6 @@ struct WallCameraView: UIViewRepresentable {
                 immersive=$0;controller.hands.setSkeletonVisible(!$0 || model.realLifeMode != .vision || controller.roomWall.forestActive || controller.forestGame.enabled)
                 controller.spatial.panelBlocking=(panelVisible && !$0) || overlayVisible
             }
-            .onReceive(controller.panel.$status) { panelStatus=$0 }
             .onChange(of:model.spatialPanelResponse) { _,data in if let data { controller.panel.receive(data) } }
             .onChange(of:model.desktopResponse) { _,data in if let data { controller.desktop.receive(data) } }
             .onChange(of:model.message) { _,text in controller.panel.showResult(text) }
@@ -1813,67 +1799,6 @@ struct WallCameraView: UIViewRepresentable {
             }
             .onChange(of:scenePhase) { _,phase in controller.setForeground(phase == .active) }
             .onDisappear { controller.stop() }
-    }
-    private var sceneTools: some View {
-        VStack(spacing:10) {
-            HStack {
-                Label("Cenário 3D",systemImage:"cube.transparent").font(.headline)
-                Spacer()
-                Button { toolsExpanded=false } label: { Image(systemName:"xmark").frame(width:44,height:44) }
-                    .accessibilityLabel("Recolher ferramentas")
-            }
-            ScrollView {
-                VStack(alignment:.leading,spacing:14) {
-                    Text(controller.status).font(.caption).foregroundStyle(.secondary)
-                    HStack {
-                        Button("Portal",systemImage:"door.left.hand.open") { controller.apply(.portal);toolsExpanded=false }
-                        Button("Catálogo projetado",systemImage:"circle.grid.2x2") {
-                            controller.panel.openEffectsRadial(tracking:controller.tracking);toolsExpanded=false
-                        }
-                    }.buttonStyle(.bordered).controlSize(.small)
-                    SpatialControls(world:controller.spatial,onCommand:{ controller.apply($0) })
-                    SpatialRemoteControls(remote:controller.remote)
-                    DisclosureGroup("Paredes e medidas",isExpanded:$surfaceTools) {
-                        VStack(alignment:.leading,spacing:10) {
-                            HStack {
-                                Button("Branco") { controller.apply(.roomWall("white"));toolsExpanded=false }
-                                Button("Tijolos") { controller.apply(.roomWall("brick"));toolsExpanded=false }
-                                Button("Limpar") { controller.apply(.roomClear) }
-                            }.buttonStyle(.bordered).controlSize(.small)
-                            ScrollView(.horizontal,showsIndicators:false) {
-                                HStack { ForEach(WallFinish.allCases) { finish in
-                                    Button(finish.title) { controller.apply(.finish(finish)) }.buttonStyle(.bordered)
-                                } }.font(.caption)
-                            }
-                            LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],alignment:.leading) {
-                                Button("Marcar parede",systemImage:"ruler") { controller.beginOutline() }.disabled(!controller.tracking)
-                                Button("Adicionar ponto",systemImage:"plus.circle") { controller.addPoint() }.disabled(controller.measureMode == .none || !controller.tracking)
-                                Button("Excluir área",systemImage:"rectangle.dashed") { controller.beginOpening() }.disabled(!controller.selected)
-                                Button("Desfazer ponto",systemImage:"arrow.uturn.backward") { controller.undoPoint() }
-                                Button("Aplicar",systemImage:"checkmark") { controller.confirm() }.disabled(!controller.tracking || !controller.selected)
-                                Button("Comparar",systemImage:"eye") { controller.apply(.compare) }
-                            }.font(.caption).buttonStyle(.bordered)
-                            Text("\(controller.pointsCount) pontos · \(controller.openingsCount) exclusões · \(controller.measurement)").font(.caption2).foregroundStyle(.cyan)
-                        }.padding(.top,8)
-                    }
-                    DisclosureGroup("Mapa e alinhamento",isExpanded:$mapTools) {
-                        VStack(alignment:.leading,spacing:8) {
-                            Button("Reconhecer captura automaticamente",systemImage:"scope") { controller.apply(.registerForest) }
-                            Button("Salvar mapa",systemImage:"square.and.arrow.down") { controller.spatial.saveMap() }
-                            Text(controller.spatial.persistenceStatus).font(.caption2).foregroundStyle(.secondary)
-                            ShareLink("Compartilhar diagnóstico",item:SpatialArchive.file.deletingLastPathComponent().appendingPathComponent("diagnostics.json"))
-                        }.font(.caption).buttonStyle(.bordered).padding(.top,8)
-                    }
-                    DisclosureGroup("Como usar",isExpanded:$help) {
-                        Text("Escolha um objeto ou ambiente e aponte para uma superfície mapeada. Indicador por 2 segundos clica; pinça arrasta. Feche a mão para abrir o catálogo projetado. Para pintura manual, marque o contorno e exclua portas, janelas e móveis antes de aplicar. As medidas são estimativas; o scanner não identifica todos os batentes automaticamente.")
-                            .font(.caption).foregroundStyle(.secondary).padding(.top,8)
-                    }
-                    if !model.wakeEnabled {
-                        Button("Ativar pedidos por voz") { model.setWakeEnabled(true) }.buttonStyle(.bordered)
-                    }
-                }
-            }.frame(maxHeight:300)
-        }.padding(14).background(.ultraThinMaterial,in:RoundedRectangle(cornerRadius:20))
     }
     private var overlayVisible: Bool { webModule != nil || menuSheet != nil || confirmAction != nil }
     private func syncOverlay() {

@@ -68,7 +68,6 @@ enum SpatialPanelGeometry {
     @Published private(set) var immersive=false
     private var compact=false
     private(set) var wristMenu=false
-    private var wristTools=false
     private(set) var roomConsole=false
     private var roomConsoleEnabled=true
     func setRoomConsoleEnabled(_ value:Bool) { roomConsoleEnabled=value;if roomConsole { root?.isHidden = !value || !trackingGood || !visible } }
@@ -80,21 +79,14 @@ enum SpatialPanelGeometry {
     }
     private var radialExpanded=false
     private var radialIndex=0
-    private var effectsCatalog=false
     private var spatialCategory:String?
-    var showingEffectsCatalog:Bool { visible && effectsCatalog && radialExpanded }
+    var sceneActions:(()->[(String,String,SpatialPanelAction)])?
+    var showingEffectsCatalog:Bool { visible && module.canonical == .scenes }
     func openEffectsRadial(tracking:Bool) {
-        spatialCategory=nil
-        open(.dashboard,tracking:tracking)
-        guard tracking,visible else { return }
-        // An explicit summoning gesture brings the catalog into view once.
-        reposition()
-        effectsCatalog=true;immersive=true;compact=true;radialExpanded=true;radialIndex=0
-        status="Catálogo de efeitos · solte a mão e aponte por dois segundos para escolher."
-        render();onChange?()
+        open(.scenes,tracking:tracking)
     }
-    func openWristMenu(tracking:Bool,palm:SIMD3<Float>?=nil,screen:CGPoint?=nil,tools:Bool=false) {
-        if wristMenu && visible && wristTools==tools { close(recordChange:false);return }
+    func openWristMenu(tracking:Bool,palm:SIMD3<Float>?=nil,screen:CGPoint?=nil) {
+        if wristMenu && visible { close(recordChange:false);return }
         open(.dashboard,tracking:tracking)
         guard tracking,let root,let camera=view.session.currentFrame?.camera.transform else { return }
         if let palm,simd_distance(palm,SIMD3(camera.columns.3.x,camera.columns.3.y,camera.columns.3.z))<1.6 {
@@ -104,8 +96,8 @@ enum SpatialPanelGeometry {
             let direction=SIMD3(far.x,far.y,far.z)-eye
             if simd_length(direction)>0.001 { root.simdPosition=eye+simd_normalize(direction)*0.62+SIMD3(0,0.10,0) }
         }
-        root.simdScale=SIMD3(repeating:0.85);wristMenu=true;wristTools=tools;compact=true;radialExpanded=false;immersive=true
-        status=tools ? "Cores e gestos · aponte por dois segundos para escolher." : "Menu da mão · dois dedos para o lado abrem cores e gestos."
+        root.simdScale=SIMD3(repeating:0.85);wristMenu=true;compact=true;radialExpanded=false;immersive=true
+        status="Atalhos do pulso · aponte por dois segundos para escolher."
         render()
     }
     func cleanInterface() {
@@ -162,7 +154,10 @@ enum SpatialPanelGeometry {
         contextRevision += 1
         trackingGood=tracking
         guard tracking else { status="Aguarde o mapeamento estabilizar e abra o painel novamente.";return }
-        module=destination;compact=false;radialExpanded=false;effectsCatalog=false;wristMenu=false;roomConsole=console
+        module=destination;compact=false;radialExpanded=false;wristMenu=false;roomConsole=console
+        if destination == .dashboard && !console {
+            compact=true;radialExpanded=true;radialIndex=0;immersive=true
+        }
         cardPage=max(0,page)
         if root == nil { reposition() }
         guard root != nil else { return }
@@ -342,10 +337,12 @@ enum SpatialPanelGeometry {
         contextRevision += 1
         switch action {
         case .hideInterface: cleanInterface()
-        case .radialToggle: radialExpanded.toggle();render()
+        case .radialToggle:
+            if radialExpanded { radialExpanded=false;render() }
+            else { open(.dashboard,tracking:trackingGood) }
         case .radialPage(let direction):
             radialIndex=(radialIndex+direction+radialPageCount)%radialPageCount;render()
-        case .showInterface: wristMenu=false;immersive=false;compact=false;radialExpanded=false;render()
+        case .showInterface: open(.dashboard,tracking:trackingGood)
         case .switchOutput:
             guard pending == nil else { return }
             pcOutput.toggle()
@@ -355,12 +352,8 @@ enum SpatialPanelGeometry {
             render()
         case .dragHandle: break
         case .cardsPage(let delta):
-            if wristMenu {
-                wristTools.toggle();handGesture.reset()
-                status=wristTools ? "Cores e gestos · aponte por dois segundos para escolher." : "Menu da mão · dois dedos para o lado abrem cores e gestos."
-            } else { cardPage=max(0,min(max(0,(items().count-1)/4),cardPage+delta)) }
-            render()
-        case .module(let target): spatialCategory=nil;open(target,tracking:true,console:roomConsole)
+            if !wristMenu { cardPage=max(0,min(max(0,(items().count-1)/4),cardPage+delta));render() }
+        case .module(let target): spatialCategory=nil;open(target,tracking:true,console:roomConsole && target != .dashboard)
         case .catalogCategory(let category):
             spatialCategory=category;cardPage=0;radialIndex=0
             if !compact { module = .scenes }
@@ -463,14 +456,15 @@ enum SpatialPanelGeometry {
     /// Render the actual cards in tests without pretending the simulator has LiDAR.
     func preview(_ destination: SpatialModule) {
         close();cardPage=0;module=destination;visible=true
+        if destination == .dashboard { compact=true;radialExpanded=true;radialIndex=0;immersive=true }
         let node=SCNNode();root=node;view.scene.rootNode.addChildNode(node);render()
     }
     func previewRoomConsole() { preview(.spotify);roomConsole=true;roomConsoleEnabled=true;render() }
-    func previewWristMenu(tools:Bool=false) {
-        preview(.dashboard);wristMenu=true;wristTools=tools;compact=true;immersive=true;radialExpanded=false;render()
+    func previewWristMenu() {
+        preview(.dashboard);wristMenu=true;compact=true;immersive=true;radialExpanded=false;render()
     }
     func previewEffectsCatalog() {
-        preview(.dashboard);effectsCatalog=true;compact=true;immersive=true;radialExpanded=true;radialIndex=0;render()
+        preview(.scenes)
     }
     #endif
 
@@ -519,7 +513,21 @@ enum SpatialPanelGeometry {
             case .system: controls=[.lowPower,.lowPowerOff,.rotationLock,.rotationUnlock,.meeting,.endMeeting,.lock,.shortcutCheck]
             default: controls=[.wallet,.location,.whatsapp,.instagram]
             }
-            return controls.map { ($0.title,$0.symbol,.systemAction($0)) }
+            let rows=controls.map { ($0.title,$0.symbol,SpatialPanelAction.systemAction($0)) }
+            if destination != .system { return rows }
+            return rows + [("Usar controle no AR","gamecontroller",.wall(.remoteHybrid(true))),
+                           ("Usar só gestos","hand.raised",.wall(.remoteHybrid(false))),
+                           ("Sinais na mão direita","hand.point.right",.wall(.signHand(.right))),
+                           ("Sinais na mão esquerda","hand.point.left",.wall(.signHand(.left))),
+                           ("Teclado como ponteiro","keyboard",.wall(.remoteKeyboard(true))),
+                           ("Desativar ponteiro do teclado","keyboard",.wall(.remoteKeyboard(false))),
+                           ("Modo óculos","visionpro",.wall(.headset(true))),
+                           ("Usar sem óculos","iphone",.wall(.headset(false))),
+                           ("Centralizar painel","scope",.reposition),
+                           ("Câmera 0,5×","camera",.wall(.lens(true))),
+                           ("Câmera 1×","camera",.wall(.lens(false))),
+                           ("Ler superfícies por 8 segundos","viewfinder",.wall(.scanSurface)),
+                           ("Recuperar posição","map",.wall(.recover))]
         case .notebook:
             return [("Nova nota","square.and.pencil",.editor(.note)),("Minhas notas","note.text",.editor(.notes)),("Criar lembrete","checklist",.editor(.reminder))]
         case .commands:
@@ -540,16 +548,25 @@ enum SpatialPanelGeometry {
         case .camera:
             return [("O que estou vendo?","viewfinder",.command("o que estou vendo")),("Visão contínua","video",.command("ativar visão ao vivo")),("Traduzir câmera","character.bubble",.studio("translate"))]
         case .creation:
-            return [("Desenhar","pencil.tip",.studio("sketch")),("Gerar imagem por voz","photo",.command("gere uma imagem")),("Objetos e cenários","cube",.module(.scenes))]
+            return [("Copiar cor","eyedropper",.wall(.colorTransfer(.pick))),
+                    ("Cor na luz","lightbulb",.wall(.colorTransfer(.light))),
+                    ("Pegar Sol","sun.max",.wall(.solarVisor(.arm))),
+                    ("Modo luz","sun.min",.wall(.solarVisor(.daylight))),
+                    ("Limpar pintura","eraser",.wall(.clear)),
+                    ("Mão livre","hand.raised",.wall(.colorTransfer(.cancel))),
+                    ("Desenhar","pencil.tip",.studio("sketch")),("Gerar imagem por voz","photo",.command("gere uma imagem")),("Objetos e cenários","cube",.module(.scenes))]
         case .scenes,.walls:
-            return [("Meu quarto cyberpunk","sparkles",.wall(.roomCyberpunk(true))),("Caçada da Floresta","scope",.wall(.forestGame("start"))),("Pausar jogo","pause",.wall(.forestGame("pause"))),("Continuar jogo","play",.wall(.forestGame("resume"))),("Sair do jogo","xmark",.wall(.forestGame("stop"))),("Floresta do meu quarto","leaf.fill",.wall(.roomForest(true))),("Voltar ao quarto real","house",.wall(.roomForest(false))),("Arma de portal na porta","hand.point.up.left",.wall(.doorPortal)),("Calibrar floresta","viewfinder",.wall(.registerForest)),("Portal na parede","door.left.hand.open",.wall(.portal)),("Fechar portal","xmark",.wall(.closePortal)),
+            let rows:[(String,String,SpatialPanelAction)] = [("Meu quarto cyberpunk","sparkles",.wall(.roomCyberpunk(true))),("Caçada da Floresta","scope",.wall(.forestGame("start"))),("Pausar jogo","pause",.wall(.forestGame("pause"))),("Continuar jogo","play",.wall(.forestGame("resume"))),("Sair do jogo","xmark",.wall(.forestGame("stop"))),("Floresta do meu quarto","leaf.fill",.wall(.roomForest(true))),("Voltar ao quarto real","house",.wall(.roomForest(false))),("Arma de portal na porta","hand.point.up.left",.wall(.doorPortal)),("Calibrar floresta","viewfinder",.wall(.registerForest)),("Portal na parede","door.left.hand.open",.wall(.portal)),("Fechar portal","xmark",.wall(.closePortal)),
                     ("Parede branca","paintbrush",.wall(.roomWall("white"))),("Tijolos","square.grid.3x3",.wall(.roomWall("brick"))),
                     ("Marcar parede","ruler",.wall(.measure)),("Adicionar ponto","plus.circle",.wall(.point)),
                     ("Excluir porta ou móvel","rectangle.dashed",.wall(.opening)),("Aplicar recorte","checkmark",.wall(.approve)),
                     ("Comparar pintura","eye",.wall(.compare)),("Limpar parede","eraser",.wall(.roomClear)),
-                    ("Tela do PC ao vivo","desktopcomputer",.wall(.desktop)),("Salvar ambiente","square.and.arrow.down",.wall(.saveMap))]
+                    ("Tela do PC ao vivo","desktopcomputer",.wall(.desktop)),("Salvar ambiente","square.and.arrow.down",.wall(.saveMap)),
+                    ("Desfazer ponto","arrow.uturn.backward",.wall(.undoPoint)),
+                    ("Atualizar biblioteca","arrow.clockwise",.wall(.refreshLibrary))]
                 + WallFinish.allCases.map { ($0.title,"paintbrush",.wall(.finish($0))) }
                 + SpatialTheme.allCases.map { ($0.title,$0.symbol,.scene($0)) } + categoryItems
+            return (sceneActions?() ?? []) + rows
         case .instruments:
             return StudioInstrument.allCases.map { ($0.rawValue,"music.note",.instrument($0)) }
         case .libras:return [("Abrir reconhecimento","hands.sparkles",.studio("libras"))]
@@ -566,7 +583,7 @@ enum SpatialPanelGeometry {
         if wristMenu { return wristItems }
         if compact {
             guard radialExpanded else { return [("Abrir menu radial","circle.grid.2x2.fill",.radialToggle)] }
-            return Array(radialItems.dropFirst(radialIndex*6).prefix(6))+[("Recolher menu","sparkles",.radialToggle),("Próxima página","chevron.right",.radialPage(1)),("Mostrar interface","eye",.showInterface)]
+            return Array(radialItems.dropFirst(radialIndex*6).prefix(6))+[("Recolher menu","sparkles",.radialToggle),("Próxima página","chevron.right",.radialPage(1)),("Central JARVIS","square.grid.2x2",.module(.dashboard))]
         }
         var rows=Array(items().dropFirst(cardPage*4).prefix(4))+transportItems()
         if cardPage>0 { rows.append(("Página anterior de cartões","chevron.left",.cardsPage(-1))) }
@@ -576,23 +593,8 @@ enum SpatialPanelGeometry {
         return rows
     }
     private var radialItems:[(String,String,SpatialPanelAction)] {
-        if effectsCatalog {
-            if let category = spatialCategory { return modelCategoryItems(for: category) }
-            return [("Cores e gestos","hand.draw",.wall(.handTools)),("Quarto cyberpunk","sparkles",.wall(.roomCyberpunk(true))),("Caçada da Floresta","scope",.wall(.forestGame("start"))),("Guardião","pawprint.fill",.model("animated_treant")),("Portal na porta","door.left.hand.open",.wall(.doorPortal)),("Quarto floresta","leaf.fill",.wall(.roomForest(true))),("Quarto real","house",.wall(.roomForest(false))), ("Portal na parede","door.left.hand.open",.wall(.portal)),("Fechar portal","xmark",.wall(.closePortal)),("Branco","paintbrush.fill",.wall(.roomWall("white"))),
-                    ("Tijolos","square.grid.3x3.fill",.wall(.roomWall("brick"))),
-                    ("Robô","figure.wave",.model("animated_robot")),
-                    ("Raposa","pawprint.fill",.model("animated_fox")),
-                    ("Bosque","leaf.fill",.scene(.forest)),
-                    ("Aquário","water.waves",.scene(.aquarium)),
-                    ("Noturno","moon.stars.fill",.scene(.enchanted)),
-                    ("Estúdio","hifispeaker.fill",.scene(.studio)),
-                    ("Garagem","car.fill",.scene(.garage)),
-                    ("Sala","sofa.fill",.scene(.lounge)),
-                    ("Limpar parede","eraser.fill",.wall(.roomClear)),
-                    ("Módulos","square.grid.2x2",.showInterface)] + SpatialTheme.allCases.filter{!([.forest,.enchanted,.studio,.garage,.lounge,.aquarium] as [SpatialTheme]).contains($0)}.map{($0.title,$0.symbol,.scene($0))} + categoryItems
-        }
-        return SpatialModule.navigationCases.filter { $0 != .dashboard }.map { ($0.title,$0.symbol,.module($0)) }
-            + [("Tela do PC","desktopcomputer",.wall(.desktop)),("Mostrar interface","eye",.showInterface)]
+        SpatialModule.navigationCases.filter { $0 != .dashboard }.map { ($0.title,$0.symbol,.module($0)) }
+            + [("Tela do PC","desktopcomputer",.wall(.desktop)),("Fechar","xmark",.close)]
     }
     private var categoryItems:[(String,String,SpatialPanelAction)] {
         SpatialLibraryIndex.categories.filter{category in SpatialAssets.catalog.contains{$0.category==category.id}}
@@ -624,19 +626,11 @@ enum SpatialPanelGeometry {
                 (b.0 as NSString).draw(in:CGRect(x:rect.minX+8,y:rect.minY+135,width:rect.width-16,height:46),withAttributes:[.font:UIFont.systemFont(ofSize:30,weight:.medium),.foregroundColor:UIColor.white,.paragraphStyle:paragraph])
             }
             let footer=NSMutableParagraphStyle();footer.alignment = .center
-            let instruction=wristTools ? "2 dedos para o lado · voltar aos apps" : "2 dedos para o lado · cores e gestos"
+            let instruction="Central reúne os módulos · indicador por 2 segundos"
             (instruction as NSString).draw(in:CGRect(x:70,y:572,width:910,height:31),withAttributes:[.font:UIFont.systemFont(ofSize:24,weight:.medium),.foregroundColor:UIColor(white:1,alpha:0.8),.paragraphStyle:footer])
         }
     }
     private var wristItems:[(String,String,SpatialPanelAction)] {
-        if wristTools {
-            return [("Copiar cor","eyedropper",.wall(.colorTransfer(.pick))),
-                    ("Cor na luz","lightbulb",.wall(.colorTransfer(.light))),
-                    ("Pegar Sol","sun.max",.wall(.solarVisor(.arm))),
-                    ("Modo luz","sun.min",.wall(.solarVisor(.daylight))),
-                    ("Limpar pintura","eraser",.wall(.clear)),
-                    ("Mão livre","hand.raised",.wall(.colorTransfer(.cancel)))]
-        }
         return [("PC","desktopcomputer",.wall(.desktop)),("Web","safari",.module(.browser)),("Spotify","music.note",.module(.spotify)),("Cenários","cube.transparent",.module(.scenes)),("Central","square.grid.2x2",.showInterface),("Fechar","xmark",.close)]
     }
     private var radialPageCount:Int { max(1,(radialItems.count+5)/6) }

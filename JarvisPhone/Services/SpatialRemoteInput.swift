@@ -196,21 +196,3 @@ struct SpatialRemotePointer {
         cursor?.simdWorldPosition=origin+direction*0.45;cursor?.isHidden=false
     }
 }
-
-struct SpatialRemoteControls:View {
-    @ObservedObject var remote:SpatialRemoteInput
-    var body:some View {
-        DisclosureGroup("Controle Bluetooth + sinais") {
-            VStack(alignment:.leading,spacing:8) {
-                Toggle("Usar controle no espaço AR",isOn:$remote.enabled)
-                Toggle("Teclado move o cursor",isOn:$remote.keyboardPointer)
-                Picker("Mão dos sinais",selection:$remote.signHand) {
-                    ForEach(SpatialSignHand.allCases) { Text($0.title).tag($0) }
-                }.pickerStyle(.segmented)
-                Text(remote.status).foregroundStyle(.cyan)
-                Text("Sinais na mão escolhida; controle na outra. Mouse: mover, botão esquerdo selecionar, roda rolar, direito menu. Gamepad: analógico mover, A selecionar, B menu, X centralizar, Y teclado; direcional/ombros rolam. Teclado: setas, Enter, Esc, Espaço e Page Up/Down. Os cliques acontecem ao soltar.")
-                Text("Pareie em Ajustes → Bluetooth. A compatibilidade depende do perfil que o iOS reconhecer; controles só de mídia podem não fornecer ponteiro.").foregroundStyle(.secondary)
-            }.font(.caption).padding(.top,8)
-        }
-    }
-}

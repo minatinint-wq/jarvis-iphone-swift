@@ -47,24 +47,29 @@ final class ColorTransferTests: XCTestCase {
         XCTAssertTrue(general.update(closed:true,time:3.55))
     }
 
-    @MainActor func testHandToolsFitTheExistingWristPanel() throws {
+    @MainActor func testColorToolsBelongToCreationAndWristHasOnlyQuickApps() throws {
         let view=ARSCNView(frame:CGRect(x:0,y:0,width:1050,height:615))
         view.scene=SCNScene()
         let panel=SpatialPanel(view:view)
-        panel.previewWristMenu(tools:true)
-        let image=panel.wristMenuImage()
-        XCTAssertEqual(image.size,CGSize(width:1050,height:615))
+        panel.preview(.creation)
+        XCTAssertEqual(panel.module,.creation)
+        XCTAssertEqual(panel.directory("copiar cor").first?.module,.creation)
+        XCTAssertEqual(panel.directory("cor na luz").first?.module,.creation)
+        let image=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil)
+        image.scene=view.scene
+        let camera=SCNNode();camera.camera=SCNCamera();camera.position=SCNVector3(0,0,1)
+        camera.camera?.usesOrthographicProjection=true;camera.camera?.orthographicScale=0.36
+        image.pointOfView=camera
+        let attachment=XCTAttachment(image:image.snapshot(atTime:0,with:CGSize(width:1000,height:900),antialiasingMode:.multisampling2X))
+        attachment.name="JARVIS-66-cores-dentro-criacao";attachment.lifetime = .keepAlways;add(attachment)
+        panel.previewWristMenu()
         var count=0
         view.scene.rootNode.enumerateChildNodes { node,_ in
             if node.name?.hasPrefix("wrist-action:")==true { count+=1 }
         }
         XCTAssertEqual(count,6)
-        let attachment=XCTAttachment(image:image)
-        attachment.name="JARVIS-65-cores-gestos"
-        attachment.lifetime = .keepAlways
-        add(attachment)
-        panel.previewWristMenu()
-        XCTAssertNotEqual(image.pngData(),panel.wristMenuImage().pngData())
+        let wrist=XCTAttachment(image:panel.wristMenuImage())
+        wrist.name="JARVIS-66-pulso";wrist.lifetime = .keepAlways;add(wrist)
     }
 
     func testCommandsLeaveOtherPinchesAndLightCommandsAvailable() {

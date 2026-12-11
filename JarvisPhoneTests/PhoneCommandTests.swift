@@ -815,14 +815,15 @@ final class PhoneCommandTests: XCTestCase {
         XCTAssertEqual(WallARCommand.parse("abrir catálogo de efeitos",inStudio:true),.effects)
         XCTAssertEqual(WallARCommand.parse("testar parede branca",inStudio:true),.roomWall("white"))
     }
-    @MainActor func testEffectsCatalogRendersSixRadialSectorsWithRealActions() throws {
+    @MainActor func testEffectsCatalogUsesTheSharedSceneModule() throws {
         guard let device=MTLCreateSystemDefaultDevice() else { throw XCTSkip("Metal unavailable") }
         let view=ARSCNView(frame:CGRect(x:0,y:0,width:1000,height:900));view.scene=SCNScene()
         let panel=SpatialPanel(view:view);panel.previewEffectsCatalog()
         XCTAssertTrue(panel.showingEffectsCatalog)
         let sectors=view.scene.rootNode.childNodes.flatMap(\.childNodes).filter{$0.name?.hasPrefix("radial-sector:")==true}
-        XCTAssertEqual(sectors.count,6)
-        XCTAssertTrue(sectors.allSatisfy{$0.geometry is SCNShape})
+        XCTAssertEqual(panel.module,.scenes)
+        XCTAssertTrue(sectors.isEmpty,"Effects belong to the scene module inside the central.")
+        XCTAssertEqual(panel.directory("Copiar cor").first?.module,.creation)
         let camera=SCNNode();camera.camera=SCNCamera();camera.camera?.usesOrthographicProjection=true;camera.camera?.orthographicScale=0.34
         camera.camera?.zNear=0.01;camera.camera?.zFar=10;camera.position=SCNVector3(0,0,1)
         view.scene.rootNode.addChildNode(camera)
@@ -987,7 +988,7 @@ final class PhoneCommandTests: XCTestCase {
         view.scene.rootNode.addChildNode(camera);view.pointOfView=camera
         let panel=SpatialPanel(view:view);panel.preview(.dashboard);panel.setTracking(true)
         let root=try XCTUnwrap(view.scene.rootNode.childNodes.first { $0.childNodes.contains { $0.geometry is SCNPlane } })
-        let clean=try XCTUnwrap(root.childNodes.first { $0.name?.contains("hideInterface") == true })
+        let clean=try XCTUnwrap(root.childNodes.first { $0.name=="immersive-orb" })
         let screen=view.projectPoint(clean.worldPosition)
         XCTAssertTrue(panel.hit(CGPoint(x:CGFloat(screen.x),y:CGFloat(screen.y))))
         XCTAssertTrue(panel.immersive);XCTAssertEqual(root.childNodes.count,1)
@@ -1623,11 +1624,11 @@ final class PhoneCommandTests: XCTestCase {
         panel.interpret("mostrar mais cartões")
         let first=try XCTUnwrap(job["items"] as? [[String:String]])
         XCTAssertEqual(first.first?["title"],"Spotify")
-        let next=try XCTUnwrap(first.firstIndex(where:{$0["title"]=="Mais cartões"}))
+        let next=try XCTUnwrap(first.firstIndex(where:{$0["title"]=="Próxima página"}))
         try panel.receive(JSONSerialization.data(withJSONObject:["requestId":job["requestId"]!,"navigation":["operation":"activate","slot":next]]))
         panel.interpret("mostrar esta página")
         let second=try XCTUnwrap(job["items"] as? [[String:String]])
-        XCTAssertEqual(second.first?["title"],"Controles do iPhone")
+        XCTAssertEqual(second.first?["title"],"Visão e câmera")
         panel.close()
     }
     @MainActor func testDirectoryFindsModulesAndActionsOnLaterPages() throws {

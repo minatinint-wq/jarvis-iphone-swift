@@ -34,7 +34,9 @@ import UniformTypeIdentifiers
                     Spacer()
                     if showModes { controls }
                     HStack(spacing:8) {
-                        Button { showModes.toggle() } label: { Label("Ajustes",systemImage:"slider.horizontal.3").padding(10).frame(minWidth:44,minHeight:44) }
+                        if let title=([RealLifeMode.strings:"Instrumento",.sketch:"Pincel",.translate:"Tradução",.libras:"Sinais",.camera:"Foto"])[engine.mode] {
+                            Button { showModes.toggle() } label: { Label(title,systemImage:"slider.horizontal.3").padding(10).frame(minWidth:44,minHeight:44) }
+                        }
                         Button { engine.togglePause() } label: { Image(systemName:engine.paused ? "play.fill" : "pause.fill").padding(10) }.accessibilityLabel("Pausar ou retomar análise")
                         Button { engine.captureProtectedPhoto() } label: { Image(systemName:"camera").padding(10) }.accessibilityLabel("Captura com fundo borrado").disabled(engine.exporting)
                         Spacer()
