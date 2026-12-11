@@ -971,6 +971,7 @@ enum WallMeasureMode { case none, outline, opening }
         guard colorArmed else { return false }
         let time = sample?.time ?? ProcessInfo.processInfo.systemUptime
         if colorFistMenu.update(closed:sample.map { $0.closedFist },time:time) {
+            fistMenu=colorFistMenu
             cancelColorTransfer()
             if interactionReady { panel.openWristMenu(tracking:true,tools:true) }
             else { showCreationMessage("Mão livre. Cor guardada. Diga cores e gestos para abrir as ferramentas.") }

@@ -33,6 +33,20 @@ final class ColorTransferTests: XCTestCase {
         XCTAssertNil(g.update(ratio:0.8,time:2.40))
     }
 
+    func testHoldingFistAfterOpeningToolsCannotReopenAnotherMenu() {
+        var capture=SpatialFistMenuGesture()
+        _=capture.update(closed:true,time:1)
+        _=capture.update(closed:true,time:1.3)
+        XCTAssertTrue(capture.update(closed:true,time:1.65))
+        var general=capture
+        for t in [1.7,1.9,2.2,2.5] { XCTAssertFalse(general.update(closed:true,time:t)) }
+        _=general.update(closed:false,time:2.6)
+        _=general.update(closed:false,time:2.85)
+        _=general.update(closed:true,time:2.9)
+        _=general.update(closed:true,time:3.2)
+        XCTAssertTrue(general.update(closed:true,time:3.55))
+    }
+
     @MainActor func testHandToolsFitTheExistingWristPanel() throws {
         let view=ARSCNView(frame:CGRect(x:0,y:0,width:1050,height:615))
         view.scene=SCNScene()
