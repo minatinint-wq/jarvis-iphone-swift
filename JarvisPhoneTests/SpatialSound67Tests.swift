@@ -70,7 +70,7 @@ final class SpatialSound67Tests: XCTestCase {
         let request = try XCTUnwrap(requests.first)
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Token fixture")
         XCTAssertEqual(request.url?.scheme, "https")
-        XCTAssertEqual(request.url?.path, "/apiv2/search/")
+        XCTAssertEqual(request.url?.path, "/apiv2/search")
         let items = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
         XCTAssertFalse(items.contains { $0.name == "token" })
         XCTAssertEqual(items.first { $0.name == "query" }?.value, "rain")
