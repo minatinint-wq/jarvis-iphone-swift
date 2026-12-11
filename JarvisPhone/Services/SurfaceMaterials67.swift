@@ -13,7 +13,7 @@ enum SurfaceMaterialTarget67: String, CaseIterable, Identifiable {
 }
 
 enum SurfaceMaterialCommand67: Equatable {
-    case search(String, SurfaceMaterialTarget67?), apply(Int), remove(SurfaceMaterialTarget67?), show
+    case search(String, SurfaceMaterialTarget67?), apply(Int), remove(SurfaceMaterialTarget67?), show, close
 
     static func normalized(_ value: String) -> String {
         value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_BR"))
@@ -25,6 +25,7 @@ enum SurfaceMaterialCommand67: Equatable {
         var value = normalized(text)
         if value.hasPrefix("jarvis ") { value.removeFirst(7) }
         if ["materiais", "abrir materiais", "biblioteca de materiais"].contains(value) { return .show }
+        if ["fechar materiais", "fechar biblioteca de materiais", "ocultar materiais"].contains(value) {return .close}
         for prefix in ["remover material", "tirar material", "limpar material"] {
             if value == prefix { return .remove(nil) }
             if [prefix + " da parede", prefix + " parede"].contains(value) { return .remove(.wall) }
@@ -312,6 +313,7 @@ actor SurfaceMaterialCache67 {
     @discardableResult func handle(_ text: String) -> Bool {
         guard let command = SurfaceMaterialCommand67.parse(text) else { return false }
         switch command {
+        case .close: close()
         case .show: isPresented = true
         case let .search(query, target): if let target { self.target = target }; search(query)
         case .apply(let number): apply(number: number)

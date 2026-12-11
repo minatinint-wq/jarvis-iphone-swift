@@ -17,6 +17,7 @@ final class SurfaceMaterials67Tests: XCTestCase {
         XCTAssertNil(SurfaceMaterialCommand67.parse("aplicar material 7"))
         XCTAssertNil(SurfaceMaterialCommand67.parse("a parede de metal está velha"))
         XCTAssertNil(SurfaceMaterialCommand67.parse("madeira"))
+        XCTAssertEqual(SurfaceMaterialCommand67.parse("fechar materiais"),.close)
     }
 
     func testCurrentCatalogMetadataAndMillimetres() throws {

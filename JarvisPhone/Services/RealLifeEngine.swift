@@ -605,6 +605,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         if AdvancedLife67.recognizes(command) {return handleAdvanced67(command)}
         if let action=ARTranslationCommand67.parse(command) {
             objectWillChange.send()
+            if action == .disable,mode == .translate {setMode(.vision)}
             if case .language(let code)=action { targetLanguage=code;translated=[:] }
             return translation67.perform(action)
         }

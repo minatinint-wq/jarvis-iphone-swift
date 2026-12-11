@@ -15,7 +15,7 @@ struct SurfaceMaterialsHUD67: View {
                     }
                     Text("Powered by Poly Haven · CC0").font(.caption2).foregroundStyle(.secondary)
                 }.padding(8).frame(maxWidth: 380, alignment: .leading)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+                    .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 10))
                     .padding(.horizontal).allowsHitTesting(false)
             } else {
               VStack(alignment: .leading, spacing: 8) {

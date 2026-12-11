@@ -19,4 +19,12 @@ final class ARTranslation67Tests:XCTestCase {
         XCTAssertEqual(evidence.receive([line("OTHER")]),["OTHER"])
         evidence.reset();XCTAssertTrue(evidence.receive([line("OTHER")]).isEmpty)
     }
+    @MainActor func testStopTranslationExitsLegacyFocusButKeepsWorkspace() {
+        let engine=RealLifeEngine();engine.setMode(.translate)
+        XCTAssertTrue(engine.translationActive67)
+        _=engine.handleAction("parar traducao")
+        XCTAssertFalse(engine.translationActive67)
+        XCTAssertEqual(engine.mode,.vision)
+        engine.stop()
+    }
 }

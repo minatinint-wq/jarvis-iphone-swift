@@ -952,7 +952,7 @@ enum SpatialTheme: String, CaseIterable {
             let available=SpatialRig.clips(in:root)
             let reaction=["Wave","Attack","Dance","Jump"].first{available.contains($0)} ?? "Idle"
             let clip=model.hasPrefix("animated_q_") ? reaction : model == "animated_robot" ? "Wave" : model == "animated_fox" ? "Survey" : model == "animated_dragon" ? "DragonArmature|DragonArmature|Dragon_Attack2" : "Roar"
-            if SpatialRig.play(root,clip:clip) { _=SpatialCreatureAudio.shared.play(model,position:root.simdWorldPosition,camera:view.session.currentFrame?.camera.transform);status="Personagem reagindo. Diga guardião ataque, guardião ande ou guardião pare." }
+            if SpatialRig.play(root,clip:clip) { _=SpatialCreatureAudio.shared.play(model,on:root,in:view);status="Personagem reagindo. Diga guardião ataque, guardião ande ou guardião pare." }
         } else if let car=root.childNode(withName:"movingCar",recursively:true) {
             if car.action(forKey:"drive") != nil { car.removeAction(forKey:"drive");car.position=SCNVector3(0,0.005,0);status="Carro parado." }
             else { car.runAction(.repeatForever(.sequence([.moveBy(x:0,y:0,z:0.12,duration:1.2),.moveBy(x:0,y:0,z:-0.12,duration:1.2)])),forKey:"drive");status="Carro em movimento dentro da base." }

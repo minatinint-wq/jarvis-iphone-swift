@@ -1819,8 +1819,10 @@ struct WallCameraView: UIViewRepresentable {
             .onChange(of:controller.realLife.mode) { _,mode in
                 if model.realLifeMode != mode { model.realLifeMode=mode }
             }
-            .onChange(of:controller.realLife.materials67.results.map(\.id)) { _,_ in controller.panel.refreshCatalog67() }
-            .onChange(of:controller.realLife.sound67.choices.map(\.id)) { _,_ in controller.panel.refreshCatalog67() }
+            .onReceive(controller.realLife.materials67.$results.dropFirst()) { _ in controller.panel.refreshCatalog67() }
+            .onReceive(controller.realLife.sound67.$choices.dropFirst()) { _ in controller.panel.refreshCatalog67() }
+            .onReceive(controller.realLife.sound67.$enabled.dropFirst()) { _ in controller.panel.refreshCatalog67() }
+            .onReceive(controller.realLife.materials67.$isPresented.dropFirst()) { _ in controller.panel.refreshCatalog67() }
             .onChange(of:model.realLifeAction,initial:true) { _,action in
                 guard let action else { return };model.realLifeAction=nil
                 if let reply=controller.realLife.handleAction(action) { model.wallARFeedback(reply) }
