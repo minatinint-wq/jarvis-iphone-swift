@@ -352,7 +352,9 @@ enum SpatialPanelGeometry {
             render()
         case .dragHandle: break
         case .cardsPage(let delta):
-            if !wristMenu { cardPage=max(0,min(max(0,(items().count-1)/4),cardPage+delta));render() }
+            if compact && radialExpanded && !wristMenu {
+                radialIndex=(radialIndex+delta+radialPageCount)%radialPageCount;render()
+            } else if !wristMenu { cardPage=max(0,min(max(0,(items().count-1)/4),cardPage+delta));render() }
         case .module(let target): spatialCategory=nil;open(target,tracking:true,console:roomConsole && target != .dashboard)
         case .catalogCategory(let category):
             spatialCategory=category;cardPage=0;radialIndex=0

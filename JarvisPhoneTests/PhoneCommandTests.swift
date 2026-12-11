@@ -1631,6 +1631,17 @@ final class PhoneCommandTests: XCTestCase {
         XCTAssertEqual(second.first?["title"],"Visão e câmera")
         panel.close()
     }
+    @MainActor func testTwoFingerSwipePagesTheSharedCentral() throws {
+        let view=ARSCNView(frame:CGRect(x:0,y:0,width:600,height:900));view.scene=SCNScene()
+        let panel=SpatialPanel(view:view);panel.preview(.dashboard);panel.setTracking(true)
+        panel.hand(SpatialHandSample(point:CGPoint(x:420,y:450),ratio:1,menuPose:true,pointing:false,time:1))
+        panel.hand(SpatialHandSample(point:CGPoint(x:240,y:450),ratio:1,menuPose:true,pointing:false,time:1.2))
+        var job:[String:Any]=[:];panel.onSpotify={job=$0}
+        panel.interpret("mostrar esta página")
+        let rows=try XCTUnwrap(job["items"] as? [[String:String]])
+        XCTAssertEqual(rows.first?["title"],"Visão e câmera")
+        panel.close()
+    }
     @MainActor func testDirectoryFindsModulesAndActionsOnLaterPages() throws {
         let view=ARSCNView(frame:.zero);view.scene=SCNScene()
         let panel=SpatialPanel(view:view)
