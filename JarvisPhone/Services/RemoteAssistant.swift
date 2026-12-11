@@ -807,6 +807,11 @@ import ActivityKit
             if openRealLife(mode:.cars) { realLifeAction="escanear carro" }
             return
         }
+        if let creation = LiveCreation.command(value) {
+            add(true,value)
+            if studioMode == "wallAR" || openStudio("wallAR") { wallARRequest = WallARRequest(command:creation) }
+            return
+        }
         if !fromSpatialPanel, let command = WallARCommand.parse(value, inStudio:studioMode == "wallAR") {
             add(true,value)
             if command == .close { studioMode = nil; wallARRequest = nil; message = "Modo AR fechado."; return }

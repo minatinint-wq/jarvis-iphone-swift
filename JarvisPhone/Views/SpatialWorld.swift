@@ -681,6 +681,7 @@ enum SpatialTheme: String, CaseIterable {
     }
     private func radius(_ id:UUID)->Float { radii[id] ?? 0.48 }
     private func footprint(_ model: String?) -> Float {
+        if let model,let (recipe,_)=LiveCreation.decode(model) { return recipe.meters * recipe.shape.radiusRatio }
         if let model,let spec=SpatialAssets.specifications.first(where:{$0["id"] as? String==model}),
            let radius=spec["footprintMeters"] as? Double,radius.isFinite,radius>0,radius<10 {
             return Float(radius)*(spec["rig"] == nil ? 0.30 : 1)
@@ -714,17 +715,55 @@ enum SpatialTheme: String, CaseIterable {
         let startScale=startingScale(selectedModel),placementRadius=footprint(selectedModel)*startScale
         guard let placement=placement(point,radius:placementRadius,ignoring:nil) else { return }
         do {
-            let content=try content(), root=SCNNode()
-            guard triangles(content)+objects.values.reduce(0,{ $0+triangles($1) })<=350000 else { status="Remova um objeto antes de adicionar outro modelo detalhado.";return }
-            let id=UUID(),anchor=ARAnchor(name:"JarvisObject:"+id.uuidString,transform:placement.0)
-            root.simdTransform=anchor.transform;root.simdScale=SIMD3(repeating:startScale);root.addChildNode(content);root.isHidden = !visibility
-            view.scene.rootNode.addChildNode(root);view.session.add(anchor:anchor)
-            objects[id]=root;anchors[id]=anchor;supports[id]=placement.1;radii[id]=footprint(selectedModel)
-            supportProofs[id]=SpatialSupportProof(confirmed:true)
-            remember(id,model:selectedModel ?? "theme:"+theme.rawValue)
-            selected=id;objectCount=objects.count;hasSelection=true;placing=false;markSelection()
+            try insert(try content(), model:selectedModel ?? "theme:"+theme.rawValue, scale:startScale, radius:footprint(selectedModel), placement:placement)
             status="Objeto fixado. Arraste, gire com dois dedos ou use pinça. Toque para interagir."
-        } catch { status="Falha ao abrir o modelo local: \(error.localizedDescription)" }
+        } catch { status=error.localizedDescription }
+    }
+
+    private func insert(_ content:SCNNode, model:String, scale:Float, radius:Float, placement:(simd_float4x4,UUID)) throws {
+        guard objects.count<6 else { throw NSError(domain:"JarvisAR",code:1,userInfo:[NSLocalizedDescriptionKey:"Já há seis objetos. Remova um para liberar espaço."]) }
+        guard triangles(content)+objects.values.reduce(0,{ $0+triangles($1) })<=350000 else {
+            throw NSError(domain:"JarvisAR",code:2,userInfo:[NSLocalizedDescriptionKey:"Remova um objeto antes de adicionar outro modelo detalhado."])
+        }
+        let id=UUID(),anchor=ARAnchor(name:"JarvisObject:"+id.uuidString,transform:placement.0)
+        let root=SCNNode();root.simdTransform=anchor.transform;root.simdScale=SIMD3(repeating:scale)
+        root.addChildNode(content);root.isHidden = !visibility
+        view.scene.rootNode.addChildNode(root);view.session.add(anchor:anchor)
+        objects[id]=root;anchors[id]=anchor;supports[id]=placement.1;radii[id]=radius
+        supportProofs[id]=SpatialSupportProof(confirmed:true)
+        remember(id,model:model)
+        selected=id;objectCount=objects.count;hasSelection=true;placing=false;active=true;markSelection()
+    }
+
+    /// Use the optical axis for both eyes. Only geometry measured in the current world is eligible.
+    func liveFloor(_ recipe:LiveCreation, camera:simd_float4x4)->(simd_float4x4,UUID)? {
+        let origin=SIMD3(camera.columns.3.x,camera.columns.3.y,camera.columns.3.z)
+        let forward = -SIMD3(camera.columns.2.x,camera.columns.2.y,camera.columns.2.z)
+        guard forward.y < -0.06 else { return nil }
+        let query=ARRaycastQuery(origin:origin,direction:forward,allowing:.existingPlaneGeometry,alignment:.horizontal)
+        guard let hit=view.session.raycast(query).first,let plane=hit.anchor as? ARPlaneAnchor else { return nil }
+        let point=hit.worldTransform.columns.3,drop=origin.y-point.y
+        guard simd_distance(origin,SIMD3(point.x,point.y,point.z))<5,
+              Self.liveGroundEligible(floor:plane.classification == .floor,unclassified:plane.classification == .none,
+                                      drop:drop,lowest:planes.values.filter{$0.alignment == .horizontal}.map{$0.transform.columns.3.y}.min(),y:point.y),
+              fits(point,radius:recipe.meters*recipe.shape.radiusRatio,on:plane,ignoring:nil) else { return nil }
+        var transform=matrix_identity_float4x4
+        let yaw=atan2(origin.x-point.x,origin.z-point.z)
+        transform.columns.0=SIMD4(cos(yaw),0,-sin(yaw),0);transform.columns.2=SIMD4(sin(yaw),0,cos(yaw),0)
+        transform.columns.3=point
+        return (transform,plane.identifier)
+    }
+
+    static func liveGroundEligible(floor:Bool,unclassified:Bool,drop:Float,lowest:Float?,y:Float)->Bool {
+        if floor { return drop>0.10 }
+        // On devices without semantic classification use the lowest measured horizontal plane.
+        return unclassified && (0.85...2.40).contains(drop) && lowest.map { abs($0-y)<0.12 } == true
+    }
+
+    func placeLive(_ recipe:LiveCreation, at placement:(simd_float4x4,UUID)) throws {
+        let variant=Int.random(in:0..<16)
+        try insert(recipe.node(variant:variant),model:recipe.identifier(variant:variant),scale:1,
+                   radius:recipe.meters*recipe.shape.radiusRatio,placement:placement)
     }
     private func hit(_ point: CGPoint) -> UUID? {
         for result in view.hitTest(point,options:[.categoryBitMask:1,.searchMode:SCNHitTestSearchMode.closest.rawValue]) {
@@ -928,6 +967,7 @@ enum SpatialTheme: String, CaseIterable {
         do {
             let node:SCNNode
             if record.model.hasPrefix("theme:"),let value=SpatialTheme(rawValue:String(record.model.dropFirst(6))) { node=try SpatialAssets.composition(value) }
+            else if let (recipe,variant)=LiveCreation.decode(record.model) { node=recipe.node(variant:variant) }
             else if let demo=SpatialDemo(rawValue:record.model) { node=try demo.make() }
             else { let holder=SCNNode();let mesh=try SpatialAssets.load(record.model);if !SpatialRig.identifiers.contains(record.model) { mesh.simdScale=SIMD3(repeating:0.3) };holder.addChildNode(mesh);node=holder }
             let root=SCNNode();root.addChildNode(node);root.simdTransform=anchor.transform;root.simdScale=SIMD3(repeating:record.scale);root.isHidden=true

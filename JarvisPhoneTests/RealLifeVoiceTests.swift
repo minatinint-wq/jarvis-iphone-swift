@@ -2,6 +2,48 @@ import XCTest
 @testable import JarvisPhone
 
 final class RealLifeVoiceTests:XCTestCase {
+    func testCreateRobotFromVoiceWithoutOpeningAStudio() {
+        let blue=LiveCreation(shape:.robo,tint:.azul,cm:80)
+        for phrase in ["Jarvis, cria um robô aqui", "crie um robô azul de oitenta centímetros no chão", "gera um robô de 80 cm aqui"] {
+            XCTAssertEqual(WallARCommand.parse(phrase,inStudio:false),.createHere(blue))
+        }
+        for (phrase,height) in [("cria uma árvore de 1,20 m",120),("cria uma árvore de um metro e meio",150),
+                                ("cria uma árvore de 1 25 metros",125)] {
+            XCTAssertEqual(WallARCommand.parse(phrase,inStudio:true),.createHere(.init(shape:.arvore,tint:.verde,cm:height)))
+        }
+        XCTAssertNil(LiveCreation.command("gera uma imagem de um robô"))
+        XCTAssertNil(LiveCreation.command("não cria um robô aqui"))
+        XCTAssertEqual(LiveCreation.command("cria um robô de 9 metros"),.creationHelp)
+        XCTAssertEqual(LiveCreation.command("cria um robô de -10 centímetros"),.creationHelp)
+        XCTAssertEqual(WallARCommand.parse("coloca o robô",inStudio:true),.model("animated_robot"))
+    }
+
+    @MainActor func testGeneratedGeometryHeightAndFeetAcrossVariants() {
+        for shape in [LiveCreation.Shape.robo,.arvore,.luminaria] {
+            let request=LiveCreation(shape:shape,tint:.verde,cm:135)
+            for variant in [0,5,15] {
+                let id=request.identifier(variant:variant)
+                XCTAssertEqual(LiveCreation.decode(id)?.0,request)
+                XCTAssertEqual(LiveCreation.decode(id)?.1,variant)
+                let node=request.node(variant:variant), bounds=node.boundingBox
+                XCTAssertEqual(bounds.min.y*node.simdScale.y,0,accuracy:0.002)
+                XCTAssertEqual(bounds.max.y*node.simdScale.y,1.35,accuracy:0.002)
+                XCTAssertFalse(node.childNodes.isEmpty)
+            }
+        }
+    }
+
+    @MainActor func testLiveFloorRejectsTableAndUnstableHits() {
+        XCTAssertFalse(SpatialWorld.liveGroundEligible(floor:false,unclassified:false,drop:1,lowest:0,y:0))
+        XCTAssertFalse(SpatialWorld.liveGroundEligible(floor:false,unclassified:true,drop:1,lowest:0,y:0.5))
+        XCTAssertTrue(SpatialWorld.liveGroundEligible(floor:false,unclassified:true,drop:1.4,lowest:0,y:0.02))
+        XCTAssertTrue(SpatialWorld.liveGroundEligible(floor:true,unclassified:false,drop:0.6,lowest:nil,y:0))
+        var lock=LiveGroundLock();let a=UUID(),b=UUID()
+        XCTAssertFalse(lock.accepts(a,.zero,at:1));XCTAssertFalse(lock.accepts(a,.zero,at:1.1))
+        XCTAssertTrue(lock.accepts(a,.zero,at:1.3));XCTAssertFalse(lock.accepts(b,.zero,at:1.4))
+        XCTAssertFalse(lock.accepts(b,SIMD3(0.3,0,0),at:2))
+    }
+
     @MainActor func testQuickGestureAndLetterProfilesRouteByVoiceWithoutTheBridge() {
         for command in ["modo gestos","modo palavras","sinais rápidos","reconhecer gestos","modo letras","letras e gestos"] {
             let words=PhoneVoiceControl.words(command)

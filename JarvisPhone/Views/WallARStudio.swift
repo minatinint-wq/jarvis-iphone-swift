@@ -126,7 +126,7 @@ enum WallMeasureMode { case none, outline, opening }
     var materials: [WallFinish:SCNMaterial] = [:]
     private var gate = WallTrackingGate()
     var foreground = true
-    private var started = false
+    private(set) var started = false
     private var initialMap: ARWorldMap?
     private var mapStarted = false
     var stopped = false
@@ -461,7 +461,7 @@ enum WallMeasureMode { case none, outline, opening }
         link.isPaused=true;link.add(to:.main,forMode:.common);frameLink=link
     }
 
-    func start() async {
+    func start(liveOnly:Bool = false) async {
         guard !started, !stopped else { return }
         guard ARWorldTrackingConfiguration.isSupported else {
             status = "Este modo precisa de ARKit no aparelho. O simulador não reproduz o rastreamento."; fatal = true; return
@@ -477,7 +477,10 @@ enum WallMeasureMode { case none, outline, opening }
             if hint.valid { self.spatial.locationHint=hint }
             self.refreshSavedMaps()
         }
-        do { initialMap = try await spatial.loadMap(mappingOnly:true,resumeRememberedScene:true) }
+        do {
+            if liveOnly { spatial.suspendSavedMap();savedMapSuspended=true }
+            else { initialMap = try await spatial.loadMap(mappingOnly:true,resumeRememberedScene:true) }
+        }
         catch {
             status="Não consegui ler o mapa salvo. Ele foi preservado. Escolha outro mapa ou inicie um novo."
             localizationTimedOut=true;refreshSavedMaps()
@@ -498,7 +501,7 @@ enum WallMeasureMode { case none, outline, opening }
         if foreground { remote.start() }
         if foreground {
             if localizationTimedOut { spatial.suspendSavedMap();savedMapSuspended=true;initialMap=nil;localizationTimedOut=false }
-            calibrateCurrentRoom()
+            if liveOnly { run() } else { calibrateCurrentRoom() }
         }
     }
 
@@ -510,6 +513,7 @@ enum WallMeasureMode { case none, outline, opening }
         updateRecognitionPriority()
         let shouldReset=reset || pendingMapReset
         let config = SpatialCaptureProfile.configuration(scanning:scanning)
+        if pendingCreation != nil { config.planeDetection.insert(.horizontal) }
         if (liveWall.capturing || roomRegistering),ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) { config.sceneReconstruction = .meshWithClassification }
         if (portalGunArmed || portal.root != nil || forestGame.enabled),ARWorldTrackingConfiguration.supportsFrameSemantics(.smoothedSceneDepth) { config.frameSemantics.insert(.smoothedSceneDepth) }
         if !mapStarted || shouldReset { config.initialWorldMap=initialMap;mapStarted=true }
@@ -763,6 +767,7 @@ enum WallMeasureMode { case none, outline, opening }
             else { run() }
         }
         else if !active {
+            cancelCreation();creationMessageTimer?.cancel();creationMessage=""
             SpatialCreatureAudio.shared.stop()
             frameLink?.isPaused=true
             cancelRoomRecovery();scanTask?.cancel();scanTask=nil;scanning=false
@@ -777,6 +782,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
 
     func stop() {
+        creationTimeout?.cancel();creationMessageTimer?.cancel();pendingCreation=nil
         remote.stop()
         realLife.stop()
         nearFieldOcclusion.stop()
@@ -887,6 +893,74 @@ enum WallMeasureMode { case none, outline, opening }
         return edges
     }
 
+    private var pendingCreation:LiveCreation?
+    private var creationTimeout:Task<Void,Never>?
+    private var creationMessageTimer:Task<Void,Never>?
+    @Published private(set) var creationMessage=""
+    private var groundLock=LiveGroundLock()
+    private var lastGroundProbe=0.0
+
+    private func showCreationMessage(_ text:String, spoken:Bool=true, hold:Bool=false) {
+        creationMessageTimer?.cancel()
+        creationMessage=text
+        if spoken { feedback(text) }
+        if !hold {
+            creationMessageTimer=Task { [weak self] in
+                try? await Task.sleep(for:.seconds(5))
+                if !Task.isCancelled { self?.creationMessage="" }
+            }
+        }
+    }
+    private func cancelCreation() {
+        creationTimeout?.cancel();creationTimeout=nil
+        guard pendingCreation != nil else { return }
+        pendingCreation=nil;groundLock=LiveGroundLock();creationMessage=""
+        if started && foreground && !stopped { run() }
+    }
+    private func beginCreation(_ recipe:LiveCreation) {
+        cancelCreation()
+        modelSelectionTask?.cancel();spatial.placing=false
+        if spatial.objectCount>=6 && !spatial.recovering && tracking {
+            showCreationMessage("Já há seis objetos. Remova um antes de criar outro.");return
+        }
+        cancelRoomRecovery();endManualWallInput();cancelLiveWallCapture()
+        pendingCreation=recipe;lastGroundProbe = -.infinity
+        // Never stamp street coordinates into the bedroom archive. Keep a located room's current session.
+        let reset = initialMap != nil && (!tracking || spatial.recovering || view.session.currentFrame.map {
+            if case .normal=$0.camera.trackingState { return false };return true
+        } != false)
+        if reset {
+            recoveryTimer?.cancel();recoveryTimer=nil;scanTask?.cancel();scanTask=nil;scanning=false
+            explicitEnvironmentSelection=false;portalGunArmed=false;gameRequested=false;forestGame.stop()
+            desktop.close(recordChange:false);panel.close(recordChange:false);portal.clear(recordChange:false)
+            roomWall.clear();liveWall.clear();spatial.suspendSavedMap();savedMapSuspended=true;initialMap=nil
+            projectionContinuity.reset();poseStability.reset();planes.removeAll()
+            occluders.values.forEach{$0.removeFromParentNode()};occluders.removeAll()
+            tracking=false;interactionReady=false
+        }
+        run(reset:reset)
+        showCreationMessage("Aponte para um trecho livre do chão.",spoken:false,hold:true)
+        creationTimeout=Task { [weak self] in
+            try? await Task.sleep(for:.seconds(20))
+            guard !Task.isCancelled,let self,self.pendingCreation != nil else { return }
+            self.cancelCreation()
+            self.showCreationMessage("Não confirmei espaço no chão. Aponte um pouco mais para baixo e repita o pedido.")
+        }
+    }
+    private func updateCreation(_ frame:ARFrame,stable:Bool) {
+        guard let recipe=pendingCreation else { return }
+        guard stable && !comparing && !spatial.recovering else { groundLock=LiveGroundLock();return }
+        guard frame.timestamp-lastGroundProbe>=0.10 else { return }
+        lastGroundProbe=frame.timestamp
+        guard let hit=spatial.liveFloor(recipe,camera:frame.camera.transform) else { groundLock=LiveGroundLock();return }
+        let p=hit.0.columns.3
+        guard groundLock.accepts(hit.1,SIMD3(p.x,p.y,p.z),at:frame.timestamp) else { return }
+        cancelCreation()
+        do {
+            try spatial.placeLive(recipe,at:hit)
+            showCreationMessage("\(recipe.shape.title) no chão. Altura de \(recipe.cm) centímetros.")
+        } catch { showCreationMessage(error.localizedDescription) }
+    }
     private var modelSelectionTask:Task<Void,Never>?
     private func chooseTheme(_ theme:SpatialTheme) {
         modelSelectionTask?.cancel()
@@ -915,9 +989,18 @@ enum WallMeasureMode { case none, outline, opening }
         }
     }
     func apply(_ command: WallARCommand) {
-        guard !recoveryBusy else { return }
+        if recoveryBusy {
+            if case .createHere = command { showCreationMessage("Aguarde a troca de mapa e repita o pedido.") }
+            return
+        }
+        if case .createHere(let recipe)=command { realLife.setMode(.vision);beginCreation(recipe);return }
+        if command.requiresSpatialWorkspace { cancelCreation() }
         if command.requiresSpatialWorkspace { realLife.setMode(.vision);spatial.rememberScene=true;spatial.markDirty() }
         switch command {
+        case .createHere:break
+        case .creationHelp:
+            cancelCreation()
+            showCreationMessage("Posso montar um robô, uma árvore ou uma luminária de 10 a 300 centímetros. Diga, por exemplo, cria um robô azul de 80 centímetros.")
         case .forestGame(let action):
             switch action {
             case "start": desiredCyberpunk=false;roomWall.selectCyberpunk(false);panel.close();spatial.placing=false;gameRequested=true;portalGunArmed=false;setRoomForest(true);if roomWall.aligned { forestGame.start(room:roomWall);run() }
@@ -1067,6 +1150,7 @@ enum WallMeasureMode { case none, outline, opening }
         // This does not restart surface reconstruction or update meshes per frame.
         spatial.persistenceTick(frame,allowExpansion:interactionReady)
         spatial.setVisible(projected && !comparing)
+        updateCreation(frame,stable:interactionReady && projected)
         if good && normal && !comparing {
             if scanning { spatial.validateSupports(frame) }
             else { spatial.reuseLocalizedSupports() }
@@ -1400,6 +1484,17 @@ struct WallCameraView: UIViewRepresentable {
             }
             RealLifeOverlay(engine:controller.realLife,assistant:model,headset:controller.headset,clean:immersive)
             JarvisVisorFrame(headset:controller.headset,label:controller.lensLabel+" · AR")
+            if !controller.creationMessage.isEmpty {
+                GeometryReader { bounds in
+                    let eyes=controller.headset ? SpatialEyeLayout.frames(size:bounds.size) : [CGRect(origin:.zero,size:bounds.size)]
+                    ForEach(eyes.indices,id:\.self) { i in
+                        let eye=eyes[i]
+                        Text(controller.creationMessage).font(.caption.weight(.medium)).multilineTextAlignment(.center)
+                            .padding(8).background(.black.opacity(0.75),in:Capsule())
+                            .frame(width:eye.width*0.8).position(x:eye.midX,y:eye.minY+eye.height*0.72)
+                    }
+                }.allowsHitTesting(false)
+            }
             if controller.headset && !immersive {
                 GeometryReader { bounds in
                     let eyes=SpatialEyeLayout.frames(size:bounds.size)
@@ -1448,7 +1543,9 @@ struct WallCameraView: UIViewRepresentable {
                     default: break
                     }
                 }
-                await controller.start()
+                let liveOnly:Bool
+                if case .createHere? = model.wallARRequest?.command { liveOnly=true } else { liveOnly=false }
+                await controller.start(liveOnly:liveOnly)
                 controller.realLife.setMode(model.realLifeMode)
                 consume()
             }
@@ -1616,7 +1713,7 @@ struct WallCameraView: UIViewRepresentable {
         }
     }
     private func consume() {
-        guard let request = model.wallARRequest else { return }
+        guard controller.started, let request = model.wallARRequest else { return }
         model.wallARRequest = nil
         if case .panel(let target) = request.command {
             if target == .youtube || target == .browser { controller.panel.open(target,tracking:controller.tracking);return }
