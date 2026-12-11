@@ -1,7 +1,7 @@
 import XCTest
 @testable import JarvisPhone
 
-final class AdvancedLife67Tests:XCTestCase {
+@MainActor final class AdvancedLife67Tests:XCTestCase {
     func testNewToolsRouteLocallyThroughSameARWorkspace() {
         for command in ["som espacial","buscar som de chuva","tocar som 1","onde tem agua","qualidade do ar","parede de metal","aplicar material 1","compatibilidade ar","traducao continua","preparar traducao offline"] {
             XCTAssertNotNil(RemoteAssistant.extraLifeAction63("Jarvis, "+command),command)
