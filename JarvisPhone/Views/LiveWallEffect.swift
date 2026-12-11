@@ -71,7 +71,10 @@ enum LiveWallRegion {
         guard let query=view.raycastQuery(from:point,allowing:.existingPlaneGeometry,alignment:.vertical) else { return nil }
         return view.session.raycast(query).first { result in
             guard let plane=result.anchor as? ARPlaneAnchor else { return false }
-            return plane.classification == .wall || plane.classification == .none
+            switch plane.classification {
+            case .wall, .none: return true
+            default: return false
+            }
         }
     }
     func hand(_ sample:SpatialHandSample?)->Double {
@@ -85,9 +88,41 @@ enum LiveWallRegion {
         if !capturing,!busy,let hit=surface(point) { apply(hit) }
         return true
     }
-    private func apply(_ hit:ARRaycastResult) {
-        guard !meshes.isEmpty,let plane=hit.anchor as? ARPlaneAnchor,let frame=view.session.currentFrame else { return }
-        if let onSurface {
+    /// Consume a drop only over captured wall triangles or a classified, bounded AR plane.
+    func applySwatch(_ color: CameraSwatch, at point: CGPoint, completion: @escaping (Bool) -> Void) {
+        guard !busy, trackingGood, let hit = surface(point), let plane = hit.anchor as? ARPlaneAnchor,
+              let frame = view.session.currentFrame else { completion(false); return }
+        if let query = view.raycastQuery(from: point, allowing: .existingPlaneGeometry, alignment: .any),
+           let nearest = view.session.raycast(query).first, let blocker = nearest.anchor as? ARPlaneAnchor,
+           blocker.identifier != plane.identifier {
+            switch (blocker.alignment, blocker.classification) {
+            case (.vertical,.wall), (.vertical,.none): break
+            default: completion(false);return
+            }
+        }
+        let current = frame.anchors.compactMap { $0 as? ARMeshAnchor }.filter { $0.geometry.classification != nil }
+        if !current.isEmpty {
+            apply(hit, swatch: color, sources: current, completion: completion)
+            return
+        }
+        guard plane.classification == .wall, plane.alignment == .vertical,
+              let patch = ColorPlanePatch.geometry(plane:plane, hit:hit.worldTransform.columns.3, neighbours:frame.anchors.compactMap { $0 as? ARPlaneAnchor }) else {
+            completion(false); return
+        }
+        let local = simd_inverse(plane.transform)*frame.camera.transform.columns.3
+        var pose = plane.transform
+        pose.columns.3 += pose.columns.1 * (local.y >= 0 ? 0.008 : -0.008)
+        patch.materials = [WallMaterials.effect(color.style)]
+        let node = SCNNode(geometry:patch);node.simdTransform = pose;node.categoryBitMask = 1
+        removePaint()
+        let anchor = ARAnchor(name:"JarvisLiveWall",transform:pose)
+        self.anchor = anchor; self.root = node
+        view.scene.rootNode.addChildNode(node);view.session.add(anchor:anchor)
+        completion(true)
+    }
+    private func apply(_ hit:ARRaycastResult, swatch:CameraSwatch?=nil, sources:[ARMeshAnchor]?=nil, completion:((Bool)->Void)?=nil) {
+        guard !(sources ?? Array(meshes.values)).isEmpty,let plane=hit.anchor as? ARPlaneAnchor,let frame=view.session.currentFrame else { completion?(false);return }
+        if swatch == nil, let onSurface {
             if onSurface(hit,Array(meshes.values)) { armed=false;self.onSurface=nil;gesture.reset() }
             return
         }
@@ -97,10 +132,10 @@ enum LiveWallRegion {
         if simd_dot(SIMD3(camera.x,camera.y,camera.z)-origin,normal)<0 { normal = -normal }
         let right=simd_normalize(simd_cross(SIMD3<Float>(0,1,0),normal))
         let pose=simd_float4x4(SIMD4(right,0),SIMD4(0,1,0,0),SIMD4(normal,0),SIMD4(origin,1))
-        let values=Array(meshes.values),generation=ticket
+        let values=sources ?? Array(meshes.values),generation=ticket
         busy=true;status="Aplicando somente faces reconhecidas como parede…"
         DispatchQueue.global(qos:.userInitiated).async { [weak self] in
-            let patch=Self.extract(values,origin:origin,normal:normal,pose:pose)
+            let patch=Self.extract(values,origin:origin,normal:normal,pose:pose,requireHit:swatch != nil)
             let depths=values.compactMap { mesh -> SCNNode? in
                 guard let geometry=WallARController.occlusionGeometry(mesh.geometry) else { return nil }
                 let node=SCNNode(geometry:geometry);node.simdTransform=mesh.transform;node.renderingOrder = -100;node.categoryBitMask=2;return node
@@ -108,10 +143,11 @@ enum LiveWallRegion {
             Task { @MainActor [weak self] in
                 guard let self,self.ticket==generation else { return };self.busy=false
                 guard let patch else {
+                    if let completion { completion(false); return }
                     self.status="Essa região não foi confirmada como parede. Olhe outro trecho ou repita testar parede.";self.onFeedback?(self.status);return
                 }
                 self.removePaint()
-                patch.materials=[WallMaterials.effect(self.style)]
+                patch.materials=[WallMaterials.effect(swatch?.style ?? self.style)]
                 let node=SCNNode(geometry:patch);node.simdTransform=pose;node.simdPosition+=normal*0.012
                 let anchor=ARAnchor(name:"JarvisLiveWall",transform:node.simdTransform)
                 node.categoryBitMask=1;node.isHidden = !self.trackingGood;self.root=node;self.anchor=anchor
@@ -119,13 +155,14 @@ enum LiveWallRegion {
                 self.depthNodes=depths
                 for depth in depths { depth.simdTransform=simd_inverse(node.simdTransform)*depth.simdTransform;node.addChildNode(depth) }
                 self.armed=false;self.status="Efeito fixado. Faces classificadas como portas, janelas ou incertas ficaram fora."
-                self.onFeedback?(self.status)
+                if let completion { completion(true) } else { self.onFeedback?(self.status) }
             }
         }
     }
-    nonisolated static func extract(_ meshes:[ARMeshAnchor],origin:SIMD3<Float>,normal:SIMD3<Float>,pose:simd_float4x4)->SCNGeometry? {
+    nonisolated static func extract(_ meshes:[ARMeshAnchor],origin:SIMD3<Float>,normal:SIMD3<Float>,pose:simd_float4x4,requireHit:Bool=false)->SCNGeometry? {
         var vertices:[SCNVector3]=[],uv:[CGPoint]=[]
         let inverse=simd_inverse(pose)
+        var hitConfirmed = false
         for anchor in meshes {
             if vertices.count>=180000 { break }
             let g=anchor.geometry
@@ -143,11 +180,15 @@ enum LiveWallRegion {
                     world.append(SIMD3(p.x,p.y,p.z))
                 }
                 guard LiveWallRegion.accepts(world,classification:kind,origin:origin,normal:normal) else { continue }
-                for p in world { let local=inverse*SIMD4(p,1);vertices.append(SCNVector3(local.x,local.y,local.z));uv.append(CGPoint(x:CGFloat(local.x),y:CGFloat(local.y))) }
+                let local = world.map { inverse*SIMD4($0,1) }
+                if requireHit && !hitConfirmed {
+                    hitConfirmed = ColorPlanePatch.containsDrop(local.map { SIMD2($0.x,$0.y) })
+                }
+                for p in local { vertices.append(SCNVector3(p.x,p.y,p.z));uv.append(CGPoint(x:CGFloat(p.x),y:CGFloat(p.y))) }
                 if vertices.count>=180000 { break }
             }
         }
-        guard vertices.count>=30 else { return nil }
+        guard vertices.count>=30, !requireHit || hitConfirmed else { return nil }
         return SCNGeometry(sources:[SCNGeometrySource(vertices:vertices),SCNGeometrySource(normals:Array(repeating:SCNVector3(0,0,1),count:vertices.count)),SCNGeometrySource(textureCoordinates:uv)],elements:[SCNGeometryElement(indices:Array(0..<Int32(vertices.count)),primitiveType:.triangles)])
     }
     func update(_ updated:ARAnchor) { if updated.identifier==anchor?.identifier { anchor=updated;root?.simdTransform=updated.transform } }

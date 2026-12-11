@@ -71,6 +71,7 @@ enum WallARCommand: Equatable {
     case open, select, finish(WallFinish), undo, clear, compare, close
     case measure, point, opening, approve, theme(SpatialTheme), interact, removeObject, panel(SpatialModule), navigate(String)
     case createHere(LiveCreation), creationHelp
+    case colorTransfer(ColorTransferCommand)
     case model(String), resizeObject(Float), moveObject(Float,Float), saveMap, room(String), desktop
     case character(String), headset(Bool), recover, keyboard(Bool),wristMenu
     case roomSetup,roomWall(String),roomClear,effects,calibrate,portal,closePortal
@@ -97,6 +98,7 @@ enum WallARCommand: Equatable {
     static func parse(_ input: String, inStudio: Bool) -> Self? {
         let s = PhoneIntentPhrases.normalized(input)
         guard !s.isEmpty, s.range(of: #"\b(nao|nunca|nem|talvez|disse|dizer|dissesse|se)\b"#, options: .regularExpression) == nil else { return nil }
+        if let transfer = ColorTransferCommand.parse(input) { return .colorTransfer(transfer) }
         if let creation = LiveCreation.command(input) { return creation }
         if inStudio {
             if s.range(of:#"^(?:coloca|coloque|cria|crie|adiciona|adicione)\b"#,options:.regularExpression) != nil,

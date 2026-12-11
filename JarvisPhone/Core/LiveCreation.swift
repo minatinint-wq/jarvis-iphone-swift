@@ -19,6 +19,8 @@ struct LiveCreation: Equatable {
     let shape: Shape
     let tint: Tint
     let cm: Int
+    var searchSubject: String? = nil
+    var onTable = false
     var meters: Float { Float(cm)/100 }
     static let allowedCM = 10...300
 
@@ -26,6 +28,13 @@ struct LiveCreation: Equatable {
         let negative = input.range(of:#"[-−]\s*\d"#,options:.regularExpression) != nil
         let decimal = input.replacingOccurrences(of: #"(?<=\d)[.,](?=\d)"#, with:" virgula ", options:.regularExpression)
         let words = PhoneIntentPhrases.normalized(decimal)
+        if let join = words.range(of: #"\s+(?:e|para) (?=(?:procura|procure|encontra|encontre|busca|busque) )"#, options: .regularExpression) {
+            let creation = String(words[..<join.lowerBound]), search = String(words[join.upperBound...])
+            guard let initial = command(creation), case .createHere(var robot) = initial, robot.shape == .robo,
+                  !negative, case .search(let name)? = VisualMemoryCommand.parse(search) else { return nil }
+            robot.searchSubject = name
+            return .createHere(robot)
+        }
         let pattern = #"^(?:cria|crie|criar|gera|gere|gerar|monta|monte) (?:um |uma |o |a )?(robo|arvore|luminaria)\b(.*)$"#
         guard let match = words.range(of:pattern,options:.regularExpression), match == words.startIndex..<words.endIndex,
               let name = words.split(separator:" ").dropFirst().first(where:{Shape(rawValue:String($0)) != nil}),
@@ -34,7 +43,11 @@ struct LiveCreation: Equatable {
         var tail = String(words[location.upperBound...])
         let colors = ["vermelha":"vermelho","amarela":"amarelo","branca":"branco","roxa":"roxo"]
         for (a,b) in colors { tail = tail.replacingOccurrences(of:"\\b"+a+"\\b",with:b,options:.regularExpression) }
+        let tablePhrase = tail.range(of:#"\b(?:na|sobre a|em cima da) mesa\b"#,options:.regularExpression)
+        let onTable = tablePhrase != nil
+        if let tablePhrase { tail.removeSubrange(tablePhrase) }
         let tokens = tail.split(separator:" ").map(String.init)
+        if onTable && (tokens.contains("chao") || tokens.contains("piso")) {return .creationHelp}
         let tints = Set(tokens.compactMap(Tint.init(rawValue:)))
         guard tints.count<=1 else { return .creationHelp }
         let units = Set(["cm","centimetro","centimetros","m","metro","metros"])
@@ -62,7 +75,7 @@ struct LiveCreation: Equatable {
             height=Int(total.rounded())
         }
         let tint=tints.first ?? (shape == .arvore ? .verde : .azul)
-        return .createHere(.init(shape:shape,tint:tint,cm:height))
+        return .createHere(.init(shape:shape,tint:tint,cm:height,onTable:onTable))
     }
 
     private static func number(_ tokens:[String]) -> Double? {
@@ -125,9 +138,18 @@ struct LiveCreation: Equatable {
                 box(0.14,0.10,0.21,joint,side*0.105,0.05,0.025)
                 cylinder(0.054,0.22,joint,side*0.105,0.19,0)
                 box(0.14,0.16,0.15,shell,side*0.105,0.25,0)
-                box(0.11,0.16,0.15,shell,side*(0.244+detail),0.63,0)
-                cylinder(0.041,0.19,joint,side*(0.244+detail),0.48,0)
-                box(0.09,0.09,0.11,shell,side*(0.244+detail),0.38,0)
+                let pivot=SCNNode()
+                pivot.name = side > 0 ? "liveRobotRightShoulder" : "liveRobotLeftShoulder"
+                pivot.simdPosition=SIMD3(side*(0.244+detail),0.71,0)
+                root.addChildNode(pivot)
+                func armPart(_ geometry:SCNGeometry,_ material:SCNMaterial,_ y:Float) {
+                    let item=SCNNode(geometry:geometry);geometry.materials=[material]
+                    item.simdPosition=SIMD3(0,y,0);pivot.addChildNode(item)
+                }
+                armPart(SCNBox(width:0.11,height:0.16,length:0.15,chamferRadius:0.018),shell,-0.08)
+                let elbow=SCNCylinder(radius:0.041,height:0.19);elbow.radialSegmentCount=16
+                armPart(elbow,joint,-0.23)
+                armPart(SCNBox(width:0.09,height:0.09,length:0.11,chamferRadius:0.014),shell,-0.33)
             }
             box(0.31,0.14,0.20,joint,0,0.36,0)
             box(CGFloat(0.38+detail),0.29,0.22,shell,0,0.555,0)

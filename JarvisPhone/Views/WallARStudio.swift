@@ -14,6 +14,11 @@ enum WallMaterials {
     private static var images: [String: UIImage] = [:]
     static func effect(_ style:String)->SCNMaterial {
         let m=make(.white)
+        if let swatch = CameraSwatch(style:style) {
+            m.multiply.contents = UIColor.white
+            m.diffuse.contents = swatch.uiColor
+            return m
+        }
         guard style=="brick" else { return m }
         m.multiply.contents=UIColor.white
         for (prop,key) in [(m.diffuse,"Color"),(m.normal,"NormalGL"),(m.roughness,"Roughness")] {
@@ -321,6 +326,8 @@ enum WallMeasureMode { case none, outline, opening }
         hands.onLandmarks = { [weak self] hands,time in self?.realLife.landmarks(hands,time:time) }
         hands.onSample = { [weak self] sample in
             guard let self else { return }
+            if self.handleColorHand(sample) { return }
+            if self.realLife.interactiveHand(sample, size:self.view.bounds.size) { return }
             self.realLife.hand(sample,size:self.view.bounds.size)
             guard self.interactionReady,!self.recoveryBusy else {
                 // Screen-plane strings do not need a recovered room; existing
@@ -514,7 +521,8 @@ enum WallMeasureMode { case none, outline, opening }
         let shouldReset=reset || pendingMapReset
         let config = SpatialCaptureProfile.configuration(scanning:scanning)
         if pendingCreation != nil { config.planeDetection.formUnion([.horizontal,.vertical]) }
-        if (liveWall.capturing || roomRegistering),ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) { config.sceneReconstruction = .meshWithClassification }
+        if colorArmed { config.planeDetection.insert(.vertical) }
+        if (liveWall.capturing || roomRegistering || colorArmed),ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) { config.sceneReconstruction = .meshWithClassification }
         if (portalGunArmed || portal.root != nil || forestGame.enabled),ARWorldTrackingConfiguration.supportsFrameSemantics(.smoothedSceneDepth) { config.frameSemantics.insert(.smoothedSceneDepth) }
         if !mapStarted || shouldReset { config.initialWorldMap=initialMap;mapStarted=true }
         // Prefer moderate camera resolution at 60 Hz rather than 4K capture + AI.
@@ -767,7 +775,7 @@ enum WallMeasureMode { case none, outline, opening }
             else { run() }
         }
         else if !active {
-            cancelCreation();creationMessageTimer?.cancel();creationMessage=""
+            cancelColorTransfer();cancelCreation();creationMessageTimer?.cancel();creationMessage=""
             SpatialCreatureAudio.shared.stop()
             frameLink?.isPaused=true
             cancelRoomRecovery();scanTask?.cancel();scanTask=nil;scanning=false
@@ -782,7 +790,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
 
     func stop() {
-        creationTimeout?.cancel();creationMessageTimer?.cancel();pendingCreation=nil
+        cancelColorTransfer(refresh:false);creationTimeout?.cancel();creationMessageTimer?.cancel();pendingCreation=nil
         remote.stop()
         realLife.stop()
         nearFieldOcclusion.stop()
@@ -893,6 +901,112 @@ enum WallMeasureMode { case none, outline, opening }
         return edges
     }
 
+    private var colorArmed = false
+    private var colorBusy = false
+    private var colorGeneration = UUID()
+    private var colorGesture = ColorCarryGesture()
+    private var colorSamples: [(Double, CameraSwatch)] = []
+    private var lastColor: CameraSwatch?
+    private var holdingColor = false
+    private var lastColorPoint: (CGPoint, Double)?
+    var onSampledLight: ((String) -> Void)?
+
+    fileprivate func cancelColorTransfer(refresh: Bool = true) {
+        guard colorArmed else { return }
+        if colorBusy { liveWall.cancel() }
+        colorGeneration = UUID();colorArmed = false;colorBusy = false;holdingColor = false
+        hands.samplingColor = false;hands.carriedColor = nil
+        colorGesture = ColorCarryGesture();colorSamples.removeAll();lastColorPoint = nil
+        creationMessageTimer?.cancel();creationMessage = ""
+        if refresh, started, foreground, !stopped { run() }
+    }
+
+    private func handleColor(_ action: ColorTransferCommand) {
+        switch action {
+        case .pick:
+            cancelCreation();cancelColorTransfer(refresh:false)
+            cancelLiveWallCapture();roomWall.cancelPaint();endManualWallInput()
+            realLife.setMode(.vision)
+            panel.hand(nil);_=desktop.hand(nil);spatial.hand(nil);_=portal.hand(nil)
+            realLife.ambientHand(nil,size:view.bounds.size,blocked:true)
+            colorArmed = true;hands.samplingColor = true
+            run()
+            showCreationMessage("Coloque o círculo sobre a cor da blusa. Feche a pinça e segure.",hold:true)
+        case .cancel:
+            cancelColorTransfer()
+            showCreationMessage("Conta-gotas fechado.")
+        case .paint:
+            guard let color = lastColor, holdingColor || !colorArmed else {
+                showCreationMessage("Diga pega a cor da blusa e faça a pinça primeiro.");return
+            }
+            let aim = lastColorPoint.flatMap { ProcessInfo.processInfo.systemUptime-$0.1 < 0.45 ? $0.0 : nil }
+                ?? CGPoint(x:view.bounds.midX,y:view.bounds.midY)
+            if !colorArmed { colorArmed = true;holdingColor = true;hands.samplingColor = true;hands.carriedColor = color.uiColor;run() }
+            dropColor(color, at:aim, allowLight:false)
+        case .light:
+            guard let color = lastColor, holdingColor || !colorArmed else {
+                showCreationMessage("Pegue uma cor primeiro.");return
+            }
+            cancelColorTransfer()
+            onSampledLight?(color.style)
+        }
+    }
+
+    private func handleColorHand(_ sample: SpatialHandSample?) -> Bool {
+        guard colorArmed else { return false }
+        guard !colorBusy else { return true }
+        let time = sample?.time ?? ProcessInfo.processInfo.systemUptime
+        colorSamples.removeAll { time-$0.0 > 0.33 }
+        if let sample {
+            lastColorPoint = (sample.point, time)
+            if let swatch = sample.cameraSwatch, !holdingColor { colorSamples.append((time,swatch)) }
+        }
+        let event = colorGesture.update(ratio:sample?.closedFist == true ? .nan : sample?.ratio ?? .nan,time:time)
+        switch event {
+        case .pick?:
+            guard let swatch = CameraSwatch.representative(colorSamples.map { $0.1 }), colorSamples.count >= 2 else {
+                colorGesture = ColorCarryGesture()
+                showCreationMessage("Abra a mão e mantenha o círculo sobre a blusa ao fechar a pinça.",hold:true)
+                return true
+            }
+            lastColor = swatch;holdingColor = true;hands.carriedColor = swatch.uiColor
+            showCreationMessage("Cor na mão. Abra a pinça sobre a parede.",hold:true)
+        case .drop?:
+            if holdingColor, let color = lastColor, let point = sample?.point { dropColor(color,at:point) }
+        case nil: break
+        }
+        return true
+    }
+
+    private func dropColor(_ color: CameraSwatch, at point: CGPoint, allowLight: Bool = true) {
+        guard !colorBusy else { return }
+        if allowLight, interactionReady, realLife.workbench.lightTarget(at:point) {
+            cancelColorTransfer()
+            onSampledLight?(color.style)
+            return
+        }
+        let token = colorGeneration
+        let didPaint: (Bool) -> Void = { [weak self] painted in
+            guard let self, self.colorGeneration == token else { return }
+            self.colorBusy = false
+            if painted {
+                self.cancelColorTransfer()
+                self.showCreationMessage("Cor da amostra aplicada à parede.")
+            } else {
+                self.showCreationMessage("Cor guardada. Mostre uma parede e repita a pinça, ou diga aplique essa cor na parede.",hold:true)
+            }
+        }
+        guard !recoveryBusy, interactionReady else { didPaint(false);return }
+        if tracking, roomWall.applySwatch(color, at:point) {
+            liveWall.clear();spatial.markDirty();didPaint(true);return
+        }
+        colorBusy = true
+        liveWall.applySwatch(color, at:point) { [weak self] ok in
+            if ok { self?.roomWall.clearPaint() }
+            didPaint(ok)
+        }
+    }
+
     private var pendingCreation:LiveCreation?
     private var creationTimeout:Task<Void,Never>?
     private var creationMessageTimer:Task<Void,Never>?
@@ -939,12 +1053,12 @@ enum WallMeasureMode { case none, outline, opening }
             tracking=false;interactionReady=false
         }
         run(reset:reset)
-        showCreationMessage("Aponte para um trecho livre do chão.",spoken:false,hold:true)
+        showCreationMessage(recipe.onTable ? "Mostre um trecho livre da mesa.":"Aponte para um trecho livre do chão.",spoken:false,hold:true)
         creationTimeout=Task { [weak self] in
             try? await Task.sleep(for:.seconds(20))
             guard !Task.isCancelled,let self,self.pendingCreation != nil else { return }
             self.cancelCreation()
-            self.showCreationMessage("Não confirmei espaço no chão. Aponte um pouco mais para baixo e repita o pedido.")
+            self.showCreationMessage(recipe.onTable ? "Não confirmei a superfície da mesa. Mostre o tampo e repita.":"Não confirmei espaço no chão. Aponte um pouco mais para baixo e repita o pedido.")
         }
     }
     private func updateCreation(_ frame:ARFrame,stable:Bool) {
@@ -958,7 +1072,12 @@ enum WallMeasureMode { case none, outline, opening }
         cancelCreation()
         do {
             try spatial.placeLive(recipe,at:hit)
-            showCreationMessage("\(recipe.shape.title) no chão. Altura de \(recipe.cm) centímetros.")
+            if let subject = recipe.searchSubject {
+                let response = realLife.visualMemory.perform(.search(subject))
+                showCreationMessage((recipe.onTable ? "Robô na mesa. ":"Robô no chão. ") + response)
+                return
+            }
+            showCreationMessage("\(recipe.shape.title) \(recipe.onTable ? "na mesa" : "no chão"). Altura de \(recipe.cm) centímetros.")
         } catch { showCreationMessage(error.localizedDescription) }
     }
     private var modelSelectionTask:Task<Void,Never>?
@@ -989,6 +1108,10 @@ enum WallMeasureMode { case none, outline, opening }
         }
     }
     func apply(_ command: WallARCommand) {
+        if case .colorTransfer(let action) = command {
+            handleColor(action);return
+        }
+        if command.requiresSpatialWorkspace { cancelColorTransfer() }
         if recoveryBusy {
             if case .createHere = command { showCreationMessage("Aguarde a troca de mapa e repita o pedido.") }
             return
@@ -997,7 +1120,7 @@ enum WallMeasureMode { case none, outline, opening }
         if command.requiresSpatialWorkspace { cancelCreation() }
         if command.requiresSpatialWorkspace { realLife.setMode(.vision);spatial.rememberScene=true;spatial.markDirty() }
         switch command {
-        case .createHere:break
+        case .createHere, .colorTransfer:break
         case .creationHelp:
             cancelCreation()
             showCreationMessage("Posso montar um robô, uma árvore ou uma luminária de 10 a 300 centímetros. Diga, por exemplo, cria um robô azul de 80 centímetros.")
@@ -1057,7 +1180,7 @@ enum WallMeasureMode { case none, outline, opening }
             guard let previous = history.popLast() else { feedback("Não há outra cor para desfazer nesta parede."); return }
             finish = previous; painted?.childNodes.first?.geometry?.materials = [materials[previous] ?? WallMaterials.make(previous)]
             comparing = false; setVisible(tracking); status = "Voltei para \(previous.title)."; feedback(status)
-        case .clear: clear(); feedback("Pintura removida.")
+        case .clear: cancelColorTransfer();roomWall.clearPaint();liveWall.clear();clear(); feedback("Pintura removida.")
         case .compare: comparing.toggle(); setVisible(tracking && !comparing); status = comparing ? "Parede original." : "Pintura AR." 
         case .panel(let module): panel.open(module,tracking:interactionReady && spatial.restoredPanel == nil)
         case .navigate(let text): panel.interpret(text)
@@ -1122,6 +1245,9 @@ enum WallMeasureMode { case none, outline, opening }
         updateRecognitionPriority()
         // A street scene can never match the saved bedroom. Its live 2D pixels remain valid.
         realLife.frame(frame,view:view)
+        spatial.aimScout(at: realLife.visualMemory.target, frame: frame) {
+            realLife.visualMemory.measuredSearchPoint(frame: frame, view: view)
+        }
         guard !recoveryBusy else { return }
         // Reading existing anchor poses is distinct from scanning surfaces or
         // rebuilding meshes. This also recovers callbacks hidden by a renderer.
@@ -1516,6 +1642,7 @@ struct WallCameraView: UIViewRepresentable {
             .statusBarHidden(controller.headset || immersive)
             .task {
                 controller.onFeedback = { text in model.wallARFeedback(text) }
+                controller.onSampledLight = { hex in model.requestSampledLight(hex) }
                 controller.panel.onWeb = { target in
                     controller.spatial.hand(nil)
                     controller.hands.reset()
@@ -1544,7 +1671,10 @@ struct WallCameraView: UIViewRepresentable {
                     }
                 }
                 let liveOnly:Bool
-                if case .createHere? = model.wallARRequest?.command { liveOnly=true } else { liveOnly=false }
+                switch model.wallARRequest?.command {
+                case .createHere?, .colorTransfer?: liveOnly=true
+                default: liveOnly=false
+                }
                 await controller.start(liveOnly:liveOnly)
                 controller.realLife.setMode(model.realLifeMode)
                 consume()
@@ -1618,7 +1748,7 @@ struct WallCameraView: UIViewRepresentable {
                 }
                 controller.hands.reset();controller.spatial.stopMoving()
                 controller.panel.hand(nil);_=controller.desktop.hand(nil);controller.spatial.hand(nil)
-                if mode != .vision { controller.cancelCreation() }
+                if mode != .vision { controller.cancelColorTransfer();controller.cancelCreation() }
                 controller.realLife.setMode(mode)
                 controller.hands.setSkeletonVisible(mode != .camera && (!immersive || mode != .vision))
                 if mode.capturesHands { controller.panel.close(recordChange:false) }
@@ -1716,7 +1846,10 @@ struct WallCameraView: UIViewRepresentable {
     private func consume() {
         guard controller.started, let request = model.wallARRequest else { return }
         model.wallARRequest = nil
-        if case .createHere = request.command { webModule=nil;menuSheet=nil }
+        switch request.command {
+        case .createHere,.colorTransfer: webModule=nil;menuSheet=nil
+        default:break
+        }
         if case .panel(let target) = request.command {
             if target == .youtube || target == .browser { controller.panel.open(target,tracking:controller.tracking);return }
             webModule=nil

@@ -50,13 +50,23 @@ import UniformTypeIdentifiers
                     .font(.caption).padding(8).background(.black.opacity(0.8),in:Capsule()).padding(.top,80).frame(maxHeight:.infinity,alignment:.top)
             }
         }.foregroundStyle(.white)
+        .onAppear {
+            engine.visualMemory.onAnnouncement = { [weak engine] text in engine?.identificationReply=text }
+            engine.fieldUtilities.onSpeech = { [weak engine] text in engine?.identificationReply=text }
+            engine.workbench.onSpeech = { [weak engine] text in engine?.identificationReply=text }
+            engine.workbench.onHome = { [weak assistant] action in assistant?.requestHome63(action) }
+        }
+        .onChange(of:assistant.homeResult63?.id) { _,_ in
+            guard let answer=assistant.homeResult63 else {return}
+            if answer.action != "color" { engine.workbench.homeReply(answer.text,on:answer.on,duration:answer.duration) }
+        }
         .onChange(of: ambientActive, initial: true) { _, active in
             AmbientSound61.shared.setEnabled(active)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { engine.clearFieldQuery() }
+            if phase != .active { engine.clearFieldQuery();engine.suspendExtras();assistant.clearHome63() }
         }
-        .onDisappear { AmbientSound61.shared.setEnabled(false); engine.clearFieldQuery() }
+        .onDisappear { AmbientSound61.shared.setEnabled(false); engine.clearFieldQuery();engine.suspendExtras();assistant.clearHome63() }
         .background(WalkingRouteVoice(route:engine.sky.route,assistant:assistant))
         .task(id:hudReply) {
             showReply = !hudReply.isEmpty
@@ -147,6 +157,11 @@ import UniformTypeIdentifiers
                 }
                 if engine.mode != .vision {
                     VStack { Spacer();Text(engine.status).font(.caption).padding(9).background(.black.opacity(0.75),in:RoundedRectangle(cornerRadius:10)).padding(.bottom,clean || headset ? 10 : 110) }.frame(maxWidth:.infinity)
+                }
+                if !engine.paused {
+                    VisualMemoryHUD(memory:engine.visualMemory)
+                    WorkbenchHUD(shop:engine.workbench)
+                    FieldUtilitiesHUD63(tools:engine.fieldUtilities)
                 }
                 let reply=hudReply
                 if !reply.isEmpty && showReply {

@@ -298,6 +298,14 @@ struct ScannedRoomManifest:Decodable {
         guard m.planes.contains(where:{$0.id==id && $0.kind=="wall"}) else { status="Esse ponto não pertence a uma parede da captura. Aponte para a superfície vertical.";return true }
         paint(id);armed=false;onChange?();return true
     }
+    func applySwatch(_ color: CameraSwatch, at point: CGPoint) -> Bool {
+        guard tracking, aligned, let id = wallID(at: point) else { return false }
+        let previousStyle = style
+        style = color.style
+        guard paint(id) else { style = previousStyle; return false }
+        armed = false; onChange?()
+        return true
+    }
     func arm(_ value:String) {
         guard prepare(),aligned else { status="Primeiro alinhe a captura por três pontos do piso.";return }
         style=value=="brick" ? "brick" : "white";armed=true;dwell.reset()
@@ -328,9 +336,9 @@ struct ScannedRoomManifest:Decodable {
         let node=SCNNode(geometry:geometry);node.categoryBitMask=16;node.simdTransform=anchor.transform;node.renderingOrder = -50
         root=node;hitFaces=faces;view.scene.rootNode.addChildNode(node);aligned=true;node.isHidden = !tracking;updateCollision(forest:false)
     }
-    private func paint(_ id:Int) {
+    @discardableResult private func paint(_ id:Int) -> Bool {
         guard let base,let root,let m=manifest,let p=m.planes.first(where:{$0.id==id && $0.kind=="wall"}),p.normal.count==3,
-              let indices=try? data(p.indices),let vertex=base.sources(for:.vertex).first else { return }
+              let indices=try? data(p.indices),let vertex=base.sources(for:.vertex).first else { return false }
         patch?.removeFromParentNode()
         let n=SIMD3<Float>(p.normal[0],p.normal[1],p.normal[2]),u=simd_normalize(simd_cross(SIMD3<Float>(0,1,0),n))
         var uv:[SIMD2<Float>]=[]
@@ -344,21 +352,14 @@ struct ScannedRoomManifest:Decodable {
         let tex=uv.withUnsafeBytes{Data($0)}
         let sources=base.sources.filter{$0.semantic != .texcoord}+[SCNGeometrySource(data:tex,semantic:.texcoord,vectorCount:uv.count,usesFloatComponents:true,componentsPerVector:2,bytesPerComponent:4,dataOffset:0,dataStride:8)]
         let geometry=SCNGeometry(sources:sources,elements:[SCNGeometryElement(data:indices,primitiveType:.triangles,primitiveCount:indices.count/12,bytesPerIndex:4)])
-        let material=WallMaterials.make(.white)
-        if style=="brick" {
-            material.multiply.contents=UIColor.white
-            for (prop,key) in [(material.diffuse,"Color"),(material.normal,"NormalGL"),(material.roughness,"Roughness")] {
-                if let path=Bundle.main.path(forResource:"RoomFX_brick_"+key,ofType:"jpg") { prop.contents=UIImage(contentsOfFile:path) }
-                prop.contentsTransform=SCNMatrix4MakeScale(1/0.75,1/0.75,1)
-            }
-            material.normal.intensity=0.5
-        }
+        let material=WallMaterials.effect(style)
         geometry.materials=[material];let node=SCNNode(geometry:geometry);node.categoryBitMask=1;node.renderingOrder=0
         let camera=view.session.currentFrame?.camera.transform.columns.3 ?? SIMD4(0,0,0,1)
         let local=simd_inverse(root.simdTransform)*camera,center=p.center.count==3 ? SIMD3(p.center[0],p.center[1],p.center[2]) : SIMD3<Float>.zero
         let sign:Float=simd_dot(SIMD3(local.x,local.y,local.z)-center,n)>=0 ? 1 : -1
         node.simdPosition=n*(sign*0.008);root.addChildNode(node);patch=node;chosen=id
         status="Parede \(id) aplicada aos triângulos capturados. Vãos da malha permanecem abertos."
+        return true
     }
     func clearPaint() { patch?.removeFromParentNode();patch=nil;chosen=nil;armed=false;onChange?() }
     func cancelPaint() { armed=false;dwell.reset() }

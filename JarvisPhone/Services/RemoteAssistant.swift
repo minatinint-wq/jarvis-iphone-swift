@@ -324,6 +324,56 @@ import ActivityKit
     @Published var realLifeAction:String?
     @Published private(set) var realLifeSigningText=""
     @Published private(set) var realLifeReply=""
+    struct HomeResult63 {let id:UUID;let action:String;let text:String;let on:Bool?;let duration:Int?}
+    @Published var homeResult63: HomeResult63?
+    private var homePending63:(id:UUID,action:String)?
+    private var homeTimer63:Task<Void,Never>?
+    private var pendingColor63:(hex:String,date:Date)?
+    func clearHome63() {homeTimer63?.cancel();homePending63=nil;pendingColor63=nil;homeResult63=nil}
+    func requestSampledLight(_ hex:String) {
+        guard studioMode=="wallAR",active,!quietUntilCalled,CameraSwatch(style:hex) != nil else {return}
+        pendingColor63=(hex,Date())
+        realLifeReply="Aplicar essa cor na luminária?"
+        wallARFeedback(realLifeReply)
+    }
+    private func answerColor63(_ words:String)->Bool {
+        guard let pending=pendingColor63 else {return false}
+        pendingColor63=nil
+        guard Date().timeIntervalSince(pending.date)<22,studioMode=="wallAR" else {return false}
+        if ["sim","ok","pode","pode seguir","confirmar","confirmo","pode aplicar","aplica na luz"].contains(words) {
+            requestHome63("color",hex:pending.hex);return true
+        }
+        if ["nao","cancela","cancelar"].contains(words) { realLifeReply="Cor descartada.";wallARFeedback(realLifeReply);return true }
+        return false
+    }
+    func requestHome63(_ action:String,hex:String?=nil) {
+        guard ["status","on","off","heat","color"].contains(action),action != "color" || hex.flatMap(CameraSwatch.init(style:)) != nil else {return}
+        let id=UUID()
+        func failure(_ text:String) {
+            homeResult63=HomeResult63(id:id,action:action,text:text,on:nil,duration:nil)
+            if action=="color" {realLifeReply=text;wallARFeedback(text)}
+        }
+        guard homePending63==nil else {failure("Aguarde a confirmação do pedido anterior.");return}
+        guard active,studioMode=="wallAR",ready,let socket=ws else {failure("Conecte o Jarvis à ponte para consultar a Tuya.");return}
+        homePending63=(id,action)
+        var job:[String:Any]=["requestId":id.uuidString,"action":"home63","control":action]
+        if let hex {job["color"]=hex}
+        var packet=connectPacket();packet["spatialPanel"]=job
+        homeTimer63=Task { [weak self] in
+            do {try await Task.sleep(for:.seconds(27))} catch {return}
+            self?.finishHome63(id,reply:[:])
+        }
+        Task {do {try await send(packet,socket)} catch {finishHome63(id,reply:[:])}}
+    }
+    private func finishHome63(_ id:UUID,reply:[String:Any]) {
+        guard let pending=homePending63,pending.id==id else {return}
+        homeTimer63?.cancel();homePending63=nil
+        let ok=reply["ok"] as? Bool == true
+        let text=reply["message"] as? String ?? "A ponte não confirmou o pedido."
+        let seconds=reply["duration"] as? Int
+        homeResult63=HomeResult63(id:id,action:pending.action,text:text,on:ok ? reply["on"] as? Bool:nil,duration:ok && seconds==60 ? seconds:nil)
+        if pending.action=="color" {realLifeReply=text;wallARFeedback(text)}
+    }
     @Published var spatialPanelResponse: Data?
     @Published var desktopResponse: Data?
     @Published var wallARRequest: WallARRequest?
@@ -383,7 +433,8 @@ import ActivityKit
             guard let self else { return false }
             return self.studioMode == "wallAR" && !self.quietUntilCalled && self.active
         }
-        wake.isSpatialCommand = { phrase in
+        wake.isSpatialCommand = { [weak self] phrase in
+            (self?.pendingColor63 != nil && ["sim","ok","pode","pode seguir","confirmar","confirmo","pode aplicar","aplica na luz","nao","cancela","cancelar"].contains(PhoneVoiceControl.words(phrase))) ||
             RealLifeMode.command(phrase) != nil || WallARCommand.parse(phrase,inStudio:true) != nil ||
             PhoneLocalKit.studio(for:phrase) != nil ||
             Self.realLifeLocalAction(phrase) != nil || Self.isRealLifeCloseCommand(phrase) ||
@@ -636,6 +687,9 @@ import ActivityKit
     private func event(_ o:[String:Any]) async {
         if o["phase"] as? String == "desktop" { desktopResponse=try? JSONSerialization.data(withJSONObject:o);return }
         if o["phase"] as? String == "spatial-panel" {
+            if let value=o["requestId"] as? String,let id=UUID(uuidString:value),homePending63?.id==id {
+                finishHome63(id,reply:o);return
+            }
             spatialPanelResponse=try? JSONSerialization.data(withJSONObject:o);return
         }
         if quietUntilCalled, let type = o["type"] as? String, !["pc-status","status"].contains(type) {
@@ -773,6 +827,7 @@ import ActivityKit
         guard !quietUntilCalled else { message = "Em silêncio. Diga “Oi, Jarvis”."; return }
         guard active, !value.isEmpty, value.count <= 2000, !busy, !recording, localRequest == nil else { return }
         let localWords=PhoneVoiceControl.wakeBody(value) ?? PhoneVoiceControl.words(value)
+        if answerColor63(localWords) {return}
         if Self.isRealLifeCloseCommand(localWords),studioMode == "wallAR" {
             studioMode=nil;wallARRequest=nil;realLifeAction=nil;message="Vida Real fechado.";return
         }
@@ -805,6 +860,10 @@ import ActivityKit
         }
         if Self.realLifeLocalAction(localWords) == "escanear carro" {
             if openRealLife(mode:.cars) { realLifeAction="escanear carro" }
+            return
+        }
+        if let action=Self.extraLifeAction63(value), (WorkbenchAction.parse(action) != .heatCoffee || studioMode=="wallAR") {
+            if openIdentificationWorkspace() {realLifeAction=action}
             return
         }
         if let creation = LiveCreation.command(value) {
@@ -882,7 +941,13 @@ import ActivityKit
 
     /// Closed vocabulary routed to the camera already open in the AR host.
     /// No image/plate/sign is serialized here or sent through the bridge.
+    static func extraLifeAction63(_ text:String)->String? {
+        let s=PhoneVoiceControl.wakeBody(text) ?? PhoneVoiceControl.words(text)
+        if WorkbenchAction.parse(s) != nil || FieldUtilityCommand.parse(s) != nil || VisualMemoryCommand.parse(s) != nil {return s}
+        return nil
+    }
     static func realLifeLocalAction(_ text:String)->String? {
+        if let extra=extraLifeAction63(text) {return extra}
         let words=PhoneVoiceControl.wakeBody(text) ?? PhoneVoiceControl.words(text)
         if RealLifeSignProfile.command(words) != nil { return words }
         for prefix in ["ir para ","ir pra ","rota para ","rota pra ","me leve para ","me leva para ","me leva pra ","como chego em "] where words.hasPrefix(prefix) {
@@ -1096,6 +1161,7 @@ import ActivityKit
     func endConversation() { openWhenArmed = false; wake.endConversation() }
 
     private func muteUntilCalled() {
+        clearHome63()
         HandsetContext.shared.cancelPending()
         stopVision()
         localSpeechJob?.cancel(); localSpeechJob = nil

@@ -309,6 +309,20 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
 }
 
 @MainActor final class RealLifeEngine:ObservableObject {
+    let visualMemory = VisualMemoryStore()
+    let fieldUtilities = FieldUtilities63()
+    let workbench = Workbench63()
+    func interactiveHand(_ sample:SpatialHandSample?, size:CGSize)->Bool {
+        guard !paused,!stopped else {return false}
+        if visualMemory.hand(sample,size:size) || workbench.hand(sample,size:size) {return true}
+        if fieldUtilities.solarActive {
+            let pinch=(sample?.ratio ?? 1)<0.30
+            fieldUtilities.scrubSun(x:(sample?.point.x ?? 0)/max(1,size.width),pinching:pinch)
+            return pinch
+        }
+        return false
+    }
+    func suspendExtras() {visualMemory.suspend();fieldUtilities.stop();workbench.suspend()}
     let sky=SkyObservation()
     private let productLookup = ProductLookup61()
     private let fieldGuide = NearbyFieldGuide61()
@@ -462,7 +476,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     }
     func setPaused(_ value:Bool) {
         paused=value
-        if paused { clearFieldQuery(); recentGTIN = nil; productLabel = "" }
+        if paused { suspendExtras(); clearFieldQuery(); recentGTIN = nil; productLabel = "" }
         if paused { sky.suspend();player.silence();airBoard.resetGesture();airStringsVisible = !airBoard.strings.isEmpty;drawing.hand(nil,drawing:false);carAnnouncements=[] }
         status=paused ? "Análise pausada · câmera continua ao vivo." : "Análise retomada."
     }
@@ -470,17 +484,27 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         guard !stopped else { return }
         pixels=frame.capturedImage
         let face=view.window?.windowScene?.interfaceOrientation ?? .portrait
-        if !paused { sky.update(frame:frame,orientation:face,size:view.bounds.size) }
+        if !paused {
+            sky.update(frame:frame,orientation:face,size:view.bounds.size)
+            workbench.frame(frame,view:view)
+            if !spatialCapturePriority {
+                visualMemory.frame(frame,view:view)
+                fieldUtilities.frame(frame,orientation:face,size:view.bounds.size)
+            }
+        }
         displayAspect=view.bounds.width/max(1,view.bounds.height)
         orientation=face == .landscapeLeft ? .down : face == .landscapeRight ? .up : face == .portraitUpsideDown ? .left : .right
         guard !paused,!spatialCapturePriority,frame.timestamp-lastFrameTime>=max(ProcessInfo.processInfo.thermalState == .serious ? 0.8 : 0,identificationPending || yearRequested ? 0.35:(airStringGestureActive ? 1.0:mode.frameInterval)) else { return }
         lastFrameTime=frame.timestamp
         let own=generation,selected=mode
         let transform=frame.displayTransform(for:face,viewportSize:view.bounds.size)
-        processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:.vision,readText:selected == .translate,enrich:(!selected.capturesHands && !airStringGestureActive) || identificationPending || yearRequested,plantRequested:identificationPending && identificationKind=="planta",plateTarget:yearRequested ? yearTarget:nil) { [weak self] result in
+        let sampledCamera=frame.camera.transform
+        processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:.vision,readText:selected == .translate || fieldUtilities.needsOCR || workbench.needsOCR,enrich:(!selected.capturesHands && !airStringGestureActive) || identificationPending || yearRequested,plantRequested:identificationPending && identificationKind=="planta",plateTarget:yearRequested ? yearTarget:nil) { [weak self] result in
             Task { @MainActor in
                 guard let self,!self.stopped,self.generation==own,self.mode==selected,!self.paused,!self.spatialCapturePriority else { return }
                 self.receiveProduct(result.productCode)
+                self.fieldUtilities.receive(text:result.text)
+                self.workbench.receive(result.text,camera:sampledCamera)
                 self.vegetationInView=result.vegetation
                 self.sceneTags=result.sceneTags;self.receiveDetections(result.detections);self.text=result.text;self.status=result.message;self.latencyMS=result.milliseconds
                 self.lastDetectionArrival=ProcessInfo.processInfo.systemUptime
@@ -494,6 +518,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         let live=Set(rows.map(\.id));yearResults=yearResults.filter{live.contains($0.key)}
         for i in rows.indices { if let record=yearResults[rows[i].id] { rows[i].registration=record } }
         detections=rows
+        visualMemory.observe(rows,time:time)
         resolveYearRequest()
         if let selected=selectedCar { selectedCar=rows.first{$0.id==selected.id} }
         guard mode.identifiesObjects else { return }
@@ -564,6 +589,18 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     }
     func handleAction(_ command:String)->String? {
         let value=PhoneVoiceControl.words(command)
+        if let action=WorkbenchAction.parse(command) {
+            guard !paused else {return "Retome a análise para usar a bancada."}
+            return workbench.perform(action)
+        }
+        if let action=FieldUtilityCommand.parse(command) {
+            guard !paused else {return "Retome a análise para usar o guia."}
+            return fieldUtilities.perform(action)
+        }
+        if let action=VisualMemoryCommand.parse(command) {
+            guard !paused || action == .erase || action == .disable else {return "Retome a análise para usar a memória visual."}
+            return visualMemory.perform(action)
+        }
         if ["limpar cordas","apagar cordas","remover cordas"].contains(value) { clearAirStrings();return "Cordas removidas." }
         if ["desfazer corda","desfazer ultima corda"].contains(value) { undoAirString();return "Última corda removida." }
         if value.hasPrefix("rota para ") { sky.route.begin(String(value.dropFirst("rota para ".count)));return nil }
@@ -717,7 +754,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     private func exportFailed(_ own:UUID) { exporting=false;guard generation==own else { return };status="Não consegui preparar a captura. Libere espaço e tente novamente." }
     func stop() {
         identificationTimeout?.cancel();identificationPending=false;identification="";identificationReply=nil
-        cancelYearRequest();Task { await plateLookup.cancelPending() }
+        suspendExtras();cancelYearRequest();Task { await plateLookup.cancelPending() }
         clearFieldQuery(); recentGTIN = nil; productLabel = ""
         sky.suspend();sky.route.end();stopped=true;generation=UUID();airBoard.clear();airStringsVisible=false;player.stop();pixels=nil;detections=[];sceneTags=[];text=[];translated=[:];sign=nil;selectedCar=nil;carAnnouncements=[]
         signs.reset();processor.reset()

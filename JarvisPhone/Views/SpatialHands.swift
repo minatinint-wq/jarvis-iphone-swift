@@ -21,6 +21,7 @@ struct SpatialHandSample {
     var thumbRaised=false
     var palmUp=false
     var fingersCurled=false
+    var cameraSwatch: CameraSwatch? = nil
 }
 
 enum SpatialHandMath {
@@ -189,9 +190,12 @@ enum SpatialHandMath {
         mirrorBones?.frame=mirror.bounds;mirrorBones?.path=bones.path;mirrorBones?.opacity=bones.opacity
         mirrorBones?.isHidden = !skeletonVisible
         mirrorCursor?.center=cursor.center;mirrorCursor?.isHidden=cursor.isHidden
+        mirrorCursor?.backgroundColor=cursor.backgroundColor
         mirrorCursor?.layer.borderColor=cursor.layer.borderColor;mirrorRing?.strokeEnd=dwellRing.strokeEnd
         CATransaction.commit()
     }
+    var samplingColor = false
+    var carriedColor: UIColor?
     var onSample:((SpatialHandSample?)->Void)?
     /// Assigned only in hybrid mode; never guess a side from screen position.
     var preferredHand:VNChirality?
@@ -248,6 +252,7 @@ enum SpatialHandMath {
         let transform=frame.displayTransform(for:orientation,viewportSize:size)
         let imageOrientation:CGImagePropertyOrientation=orientation == .landscapeLeft ? .down : orientation == .landscapeRight ? .up : orientation == .portraitUpsideDown ? .left : .right
         let pixels=frame.capturedImage,resolution=frame.camera.imageResolution
+        let shouldSampleColor = samplingColor && carriedColor == nil
         queue.async {
             autoreleasepool {
             let luminance=Self.luminance(pixels)
@@ -310,6 +315,18 @@ enum SpatialHandMath {
                 }
             } catch { detectorError=true }
             let result=positions,amount=partialPointer ? nil : ratio,tip=rawTip,palm=rawPalm,failed=detectorError,both=partialPointer ? nil : dualPinch,landmarkResult=landmarks,partial=partialPointer
+            // Perform the cropped colour read on the Vision queue, with the exact
+            // camera buffer used for these joints. Never hold up the AR render loop.
+            let colorProbe: CGPoint? = {
+                guard shouldSampleColor, !partial, result.count == 21,
+                      let tip = result[8], let palm, let a = result[5], let b = result[17] else { return nil }
+                let q = palm.applying(transform)
+                let palmScreen = CGPoint(x:q.x*size.width,y:q.y*size.height)
+                let span = Double(hypot(a.x-b.x,a.y-b.y)/sqrt(max(1,size.width*size.height)))
+                return ColorSampler.pointBeyondTip(tip,palm:palmScreen,span:span,size:size)
+            }()
+            let cameraColor = colorProbe.flatMap { ColorSampler.imagePoint($0,size:size,display:transform) }
+                .flatMap { ColorSampler.read(pixels,at:$0) }
             Task { @MainActor [weak self] in
                 guard let self else { return };self.busy=false
                 defer { self.syncMirror() }
@@ -360,7 +377,13 @@ enum SpatialHandMath {
                         return hypot(tip.x-wrist.x,tip.y-wrist.y)<hypot(pip.x-wrist.x,pip.y-wrist.y)*1.12
                     }
                 } else { curled=false }
-                self.onSample?(SpatialHandSample(point:p,ratio:amount ?? .nan,menuPose:SpatialHandMath.pointing(result,twoFingers:true),pointing:pointing,time:stamp,worldPoint:self.smoothedWorld,palmWorld:self.smoothedPalm,openPalm:SpatialHandMath.openPalm(result),palmPoint:palmPoint,palmSpan:span,dualPinch:both,keyboardPose:SpatialHandMath.keyboardPose(result),closedFist:closed,portalGun:gun.gun,thumbRaised:gun.thumb,palmUp:palmUp,fingersCurled:curled))
+                let sampled = self.samplingColor && !closed ? cameraColor : nil
+                if self.samplingColor, !partial, !closed {
+                    self.cursor.center = self.carriedColor == nil ? colorProbe ?? p : p
+                    self.cursor.backgroundColor = self.carriedColor ?? sampled?.uiColor ?? .clear
+                    self.cursor.layer.borderColor = UIColor.white.cgColor
+                } else { self.cursor.backgroundColor = UIColor.cyan.withAlphaComponent(0.18) }
+                self.onSample?(SpatialHandSample(point:p,ratio:amount ?? .nan,menuPose:SpatialHandMath.pointing(result,twoFingers:true),pointing:pointing,time:stamp,worldPoint:self.smoothedWorld,palmWorld:self.smoothedPalm,openPalm:SpatialHandMath.openPalm(result),palmPoint:palmPoint,palmSpan:span,dualPinch:both,keyboardPose:SpatialHandMath.keyboardPose(result),closedFist:closed,portalGun:gun.gun,thumbRaised:gun.thumb,palmUp:palmUp,fingersCurled:curled,cameraSwatch:sampled))
             }
             }
         }

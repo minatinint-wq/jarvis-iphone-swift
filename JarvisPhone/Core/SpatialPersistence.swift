@@ -186,7 +186,7 @@ struct SpatialArchive: Codable {
         if let location,!location.valid { throw CocoaError(.fileReadCorruptFile) }
         if let scannedRoom {
             guard Self.matrix(scannedRoom.transform) != nil,scannedRoom.sourceSHA256.count==64,
-                  scannedRoom.sourceSHA256.allSatisfy({$0.isHexDigit}),["white","brick"].contains(scannedRoom.style),
+                  scannedRoom.sourceSHA256.allSatisfy({$0.isHexDigit}),(["white","brick"].contains(scannedRoom.style) || CameraSwatch(style:scannedRoom.style) != nil),
                   scannedRoom.plane.map({$0>=0 && $0<64}) ?? true else { throw CocoaError(.fileReadCorruptFile) }
         }
     }

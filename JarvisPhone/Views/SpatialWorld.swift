@@ -743,9 +743,12 @@ enum SpatialTheme: String, CaseIterable {
         let query=ARRaycastQuery(origin:origin,direction:forward,allowing:.existingPlaneGeometry,alignment:.any)
         guard let hit=view.session.raycast(query).first,let plane=hit.anchor as? ARPlaneAnchor,plane.alignment == .horizontal else { return nil }
         let point=hit.worldTransform.columns.3,drop=origin.y-point.y
-        guard simd_distance(origin,SIMD3(point.x,point.y,point.z))<5,
-              Self.liveGroundEligible(floor:plane.classification == .floor,unclassified:plane.classification == .none,
-                                      drop:drop,lowest:planes.values.filter{$0.alignment == .horizontal}.map{$0.transform.columns.3.y}.min(),y:point.y),
+        let unclassified:Bool
+        if case .none = plane.classification {unclassified=true} else {unclassified=false}
+        let eligible = recipe.onTable ? (plane.classification == .table && drop > 0.08) :
+            Self.liveGroundEligible(floor:plane.classification == .floor,unclassified:unclassified,
+                                    drop:drop,lowest:planes.values.filter{$0.alignment == .horizontal}.map{$0.transform.columns.3.y}.min(),y:point.y)
+        guard simd_distance(origin,SIMD3(point.x,point.y,point.z))<5, eligible,
               fits(point,radius:recipe.meters*recipe.shape.radiusRatio,on:plane,ignoring:nil) else { return nil }
         var transform=matrix_identity_float4x4
         let yaw=atan2(origin.x-point.x,origin.z-point.z)
@@ -760,11 +763,50 @@ enum SpatialTheme: String, CaseIterable {
         return unclassified && (0.85...2.40).contains(drop) && lowest.map { abs($0-y)<0.12 } == true
     }
 
+    private var scoutID: UUID?
+    private var scoutPointing = false
+    private var lastScoutAim = -Double.infinity
+
+    /// A missing detection drops the arm. With no measured depth the robot
+    /// points parallel to the camera ray, which only conveys a direction.
+    func aimScout(at rect: CGRect?, frame: ARFrame, measure: () -> SIMD3<Float>?) {
+        guard let scoutID, let body = objects[scoutID]?.childNodes.first,
+              let arm = body.childNode(withName: "liveRobotRightShoulder", recursively: false) else { return }
+        guard let rect, visibility, !recovering, case .normal = frame.camera.trackingState else {
+            if scoutPointing { arm.simdOrientation = simd_quatf(angle: 0, axis: SIMD3(0,1,0)); scoutPointing = false }
+            return
+        }
+        guard frame.timestamp - lastScoutAim >= 0.15, let parent = body.parent else { return }
+        lastScoutAim = frame.timestamp
+        let point = CGPoint(x: rect.midX * view.bounds.width, y: rect.midY * view.bounds.height)
+        let near = view.unprojectPoint(SCNVector3(Float(point.x), Float(point.y), 0))
+        let far = view.unprojectPoint(SCNVector3(Float(point.x), Float(point.y), 1))
+        let ray = SIMD3(far.x-near.x, far.y-near.y, far.z-near.z)
+        let measured = measure()
+        let direction = measured.map { $0 - body.simdWorldPosition } ?? ray
+        guard simd_length_squared(direction).isFinite, simd_length_squared(direction) > 0.0001 else { return }
+        let inParent = parent.simdConvertVector(direction, from: nil)
+        if hypot(inParent.x,inParent.z) > 0.001 {
+            body.eulerAngles.y = atan2(inParent.x,inParent.z)
+        }
+        let pointing = measured.map { $0 - arm.simdWorldPosition } ?? ray
+        let local = body.simdConvertVector(pointing, from: nil)
+        guard simd_length_squared(local).isFinite, simd_length_squared(local) > 0.0001 else { return }
+        arm.simdOrientation = simd_quatf(from: SIMD3(0,-1,0), to: simd_normalize(local))
+        scoutPointing = true
+    }
+
     func placeLive(_ recipe:LiveCreation, at placement:(simd_float4x4,UUID)) throws {
         let variant=Int.random(in:0..<16)
         try insert(recipe.node(variant:variant),model:recipe.identifier(variant:variant),scale:1,
                    radius:recipe.meters*recipe.shape.radiusRatio,placement:placement)
         selectedModel=recipe.identifier(variant:variant)
+        if recipe.searchSubject != nil {
+            if let old = scoutID, let arm = objects[old]?.childNode(withName: "liveRobotRightShoulder", recursively: true) {
+                arm.simdOrientation = simd_quatf(angle: 0, axis: SIMD3(0,1,0))
+            }
+            scoutID = selected; scoutPointing = false; lastScoutAim = -.infinity
+        }
     }
     private func hit(_ point: CGPoint) -> UUID? {
         for result in view.hitTest(point,options:[.categoryBitMask:1,.searchMode:SCNHitTestSearchMode.closest.rawValue]) {
