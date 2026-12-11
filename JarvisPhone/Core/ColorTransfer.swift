@@ -100,9 +100,15 @@ enum ColorSampler {
         bytes.withUnsafeMutableBytes { raw in
             context.render(image, toBitmap: raw.baseAddress!, rowBytes: 36, bounds: roi, format: .RGBA8, colorSpace: sRGB)
         }
-        return CameraSwatch.representative(stride(from: 0, to: bytes.count, by: 4).map {
-            CameraSwatch(Int(bytes[$0]), Int(bytes[$0+1]), Int(bytes[$0+2]))
-        })
+        var sampled: [CameraSwatch] = []
+        sampled.reserveCapacity(81)
+        for index in stride(from: 0, to: bytes.count, by: 4) {
+            let red = Int(bytes[index])
+            let green = Int(bytes[index+1])
+            let blue = Int(bytes[index+2])
+            sampled.append(CameraSwatch(red, green, blue))
+        }
+        return CameraSwatch.representative(sampled)
     }
 }
 
