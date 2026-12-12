@@ -112,25 +112,8 @@ import UIKit
         for i in 0..<4 {for j in 0..<4 {values.append(transform[i][j])}}
         saving=true;let own=epoch,pixels=frame.capturedImage
         defer {saving=false}
-        let stored:Record?=await Task.detached(priority:.utility) {
-            let context=CIContext(options:[.cacheIntermediates:false])
-            let image=CIImage(cvPixelBuffer:pixels),e=image.extent
-            let rect=CGRect(x:region.minX*e.width,y:(1-region.maxY)*e.height,width:region.width*e.width,height:region.height*e.height)
-            let cropped=image.cropped(to:rect).transformed(by:CGAffineTransform(translationX:-rect.minX,y:-rect.minY))
-            let scale=min(1,512/max(rect.width,rect.height)),small=cropped.transformed(by:CGAffineTransform(scaleX:scale,y:scale))
-            guard let cg=context.createCGImage(small,from:small.extent),let data=UIImage(cgImage:cg).jpegData(compressionQuality:0.9),data.count<400_000 else{return nil}
-            var bytes=[UInt8](repeating:0,count:64*4)
-            let thumb=small.transformed(by:CGAffineTransform(scaleX:8/small.extent.width,y:8/small.extent.height))
-            bytes.withUnsafeMutableBytes{context.render(thumb,toBitmap:$0.baseAddress!,rowBytes:32,bounds:CGRect(x:0,y:0,width:8,height:8),format:.RGBA8,colorSpace:CGColorSpaceCreateDeviceRGB())}
-            let gray=stride(from:0,to:bytes.count,by:4).map{Double(bytes[$0])+Double(bytes[$0+1])+Double(bytes[$0+2])}.map{$0/3}
-            let mean=gray.reduce(0,+)/64,variance=gray.reduce(0){$0+pow($1-mean,2)}/64
-            guard variance>500 else{return nil}
-            let row=Record(world:world,width:width,pose:values,image:data)
-            do {
-                try FileManager.default.createDirectory(at:Self.file.deletingLastPathComponent(),withIntermediateDirectories:true)
-                try JSONEncoder().encode(row).write(to:Self.file,options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
-                return row
-            } catch {return nil}
+        let stored=await Task.detached(priority:.utility) {
+            Self.buildRecord(pixels:pixels,region:region,width:width,values:values,world:world)
         }.value
         guard epoch==own,let stored,let cg=UIImage(data:stored.image)?.cgImage else {
             onStatus?("Não salvei a referência. Escolha um desenho, pôster ou textura com mais contraste na parede.");return nil
@@ -139,5 +122,33 @@ import UIKit
         let reference=ARReferenceImage(cg,orientation:.up,physicalWidth:CGFloat(stored.width));reference.name=Self.name;image=reference
         onStatus?("Referência privada salva no iPhone. Ao voltar, mostre esse mesmo detalhe fixo para recuperar o quarto.")
         return ARAnchor(name:Self.name,transform:transform)
+    }
+    nonisolated private static func buildRecord(pixels:CVPixelBuffer,region:CGRect,width:Float,values:[Float],world:UUID)->Record? {
+
+    let context=CIContext(options:[.cacheIntermediates:false])
+    let image=CIImage(cvPixelBuffer:pixels),e=image.extent
+    let rect=CGRect(x:region.minX*e.width,y:(1-region.maxY)*e.height,width:region.width*e.width,height:region.height*e.height)
+    let cropped=image.cropped(to:rect).transformed(by:CGAffineTransform(translationX:-rect.minX,y:-rect.minY))
+    let scale=min(1,512/max(rect.width,rect.height)),small=cropped.transformed(by:CGAffineTransform(scaleX:scale,y:scale))
+    guard let cg=context.createCGImage(small,from:small.extent),let data=UIImage(cgImage:cg).jpegData(compressionQuality:0.9),data.count<400_000 else{return nil}
+    var bytes=[UInt8](repeating:0,count:64*4)
+    let thumb=small.transformed(by:CGAffineTransform(scaleX:8/small.extent.width,y:8/small.extent.height))
+    bytes.withUnsafeMutableBytes{context.render(thumb,toBitmap:$0.baseAddress!,rowBytes:32,bounds:CGRect(x:0,y:0,width:8,height:8),format:.RGBA8,colorSpace:CGColorSpaceCreateDeviceRGB())}
+    var gray=[Double]()
+    for i in stride(from:0,to:bytes.count,by:4) {
+        let r=Double(bytes[i]),g=Double(bytes[i+1]),b=Double(bytes[i+2])
+        gray.append((r+g+b)/3)
+    }
+    let mean=gray.reduce(0.0,+)/64.0
+    var variance=0.0
+    for value in gray {let d=value-mean;variance += d*d}
+    variance /= 64.0
+    guard variance>500 else{return nil}
+    let row=Record(world:world,width:width,pose:values,image:data)
+    do {
+        try FileManager.default.createDirectory(at:Self.file.deletingLastPathComponent(),withIntermediateDirectories:true)
+        try JSONEncoder().encode(row).write(to:Self.file,options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
+        return row
+    } catch {return nil}
     }
 }

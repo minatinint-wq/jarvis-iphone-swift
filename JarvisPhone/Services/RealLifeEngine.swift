@@ -97,7 +97,12 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
             .transformed(by:CGAffineTransform(scaleX:8/rect.width,y:8/rect.height))
         var rgba=[UInt8](repeating:0,count:256)
         rgba.withUnsafeMutableBytes{context.render(crop,toBitmap:$0.baseAddress!,rowBytes:32,bounds:CGRect(x:0,y:0,width:8,height:8),format:.RGBA8,colorSpace:CGColorSpaceCreateDeviceRGB())}
-        return stride(from:0,to:256,by:4).map{UInt8((Int(rgba[$0])+Int(rgba[$0+1])+Int(rgba[$0+2]))/3)}
+        var gray=[UInt8]()
+        for i in stride(from:0,to:256,by:4) {
+            let r=Int(rgba[i]),g=Int(rgba[i+1]),b=Int(rgba[i+2])
+            gray.append(UInt8((r+g+b)/3))
+        }
+        return gray
     }
     private var votes:[UUID:RealLifePlateVote]=[:]
     private var carClassifier:CarVisualClassifier?
