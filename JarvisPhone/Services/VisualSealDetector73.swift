@@ -48,9 +48,9 @@ final class JutsuImageProcessor73:@unchecked Sendable {
                                        space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else{throw JutsuModelError73.pixels}
             bitmap.setFillColor(red:114/255,green:114/255,blue:114/255,alpha:1);bitmap.fill(CGRect(x:0,y:0,width:size,height:size))
             bitmap.interpolationQuality = .low
-            // CGImage -> raw CGBitmap rows already agree. A UIKit-style Y flip
-            // mirrors the pose inside the letterbox and destroys model parity.
-            bitmap.draw(image,in:CGRect(x:0,y:0,width:w,height:h))
+            // Raw bitmap rows start at the image top. Move the aspect-fit image
+            // to the top of the CGContext without mirroring its pose.
+            bitmap.draw(image,in:CGRect(x:0,y:size-h,width:w,height:h))
         }
         let array=try MLMultiArray(shape:[1,3,416,416],dataType:.float32)
         let values=array.dataPointer.assumingMemoryBound(to:Float.self)
