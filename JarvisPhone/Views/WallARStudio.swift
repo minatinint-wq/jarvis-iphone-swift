@@ -1382,7 +1382,8 @@ enum WallMeasureMode { case none, outline, opening }
                 // Load records only after matching the private map identity.
                 self.spatial.stopMoving();self.panel.close(recordChange:false);self.desktop.close(recordChange:false);self.portal.clear(recordChange:false);self.roomWall.clear()
                 self.spatial.resetLiveScene(newWorld:false)
-                guard let map=try await self.spatial.loadMap(mappingOnly:!self.environmentRequested,resumeRememberedScene:self.environmentRequested),self.spatial.referenceWorldID68==record.world else {self.run();return}
+                let resume=self.environmentRequested || archive?.rememberScene == true
+                guard let map=try await self.spatial.loadMap(mappingOnly:!resume,resumeRememberedScene:resume),self.spatial.referenceWorldID68==record.world else {self.run();return}
                 guard !Task.isCancelled,!self.stopped,self.foreground,self.referenceEpoch68==own else{return}
                 self.view.session.setWorldOrigin(relativeTransform:delta)
                 self.initialMap=nil;self.savedMapSuspended=false;self.mapStarted=true
