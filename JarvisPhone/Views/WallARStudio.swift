@@ -866,15 +866,19 @@ enum WallMeasureMode { case none, outline, opening }
         powers70=PowerScene70(view:view)
         let kit=realLife.mega70
         powers70.feedback={ [weak self] text in self?.realLife.mega70.present(text) }
+        powers70.hitGame70={ [weak self] point in self?.forestGame.powerShot70(at:point) }
         kit.speak={ [weak self] text in self?.realLife.identificationReply=text }
         kit.power={ [weak self] power in
             guard let self else{return}
-            if power != nil {self.realLife.setMode(.vision);self.panel.close(recordChange:false)}
+            if power==nil {self.cancelColorTransfer(refresh:false)}
+            if power != nil {self.cancelColorTransfer(refresh:false);self.cancelCreation();self.realLife.setMode(.vision);if self.panel.module == .megakit {self.panel.close(recordChange:false)}}
             self.powers70.select(power)
         }
         kit.cast={ [weak self] in self?.powers70.castVoice() }
+        kit.closeMenu={ [weak self] in if self?.panel.module == .megakit {self?.panel.close(recordChange:false)} }
         kit.clearScene={ [weak self] in self?.powers70.clear();self?.bodyNode70?.removeFromParentNode();self?.bodyNode70=nil }
         kit.localGame={ [weak self] in self?.powers70.game() }
+        kit.route={ [weak self] name,coordinate in self?.realLife.sky.route.begin(name,coordinate:coordinate) }
         kit.onMenu={ [weak self,weak kit] in
             guard let self,let kit else{return};let normal:Bool
             if case .normal?=self.view.session.currentFrame?.camera.trackingState {normal=true} else{normal=false}
@@ -891,17 +895,18 @@ enum WallMeasureMode { case none, outline, opening }
             var pose=matrix_identity_float4x4
             let center=CGPoint(x:self.view.bounds.midX,y:self.view.bounds.height*0.62)
             if node.name=="Panorama70" {pose=frame.camera.transform}
+            else if node.name=="MegaPhoto70",let upright=SpatialPanelGeometry.upright(camera:frame.camera.transform,distance:0.85) {pose=upright}
             else if let q=self.view.raycastQuery(from:center,allowing:.existingPlaneGeometry,alignment:.horizontal),let hit=self.view.session.raycast(q).first {pose=hit.worldTransform}
             else if let upright=SpatialPanelGeometry.upright(camera:frame.camera.transform,distance:0.85) {pose=upright}
             self.powers70.showGeometry(node,at:pose,movable:movable)
             if movable {kit.currentPower = .telekinesis;self.powers70.select(.telekinesis)}
-            self.panel.close(recordChange:false)
+            if self.panel.module == .megakit {self.panel.close(recordChange:false)}
         }
         kit.bodyPose={ [weak self] points in
-            guard let self,let frame=self.view.session.currentFrame,let pose=SpatialPanelGeometry.upright(camera:frame.camera.transform,distance:1.2) else{return}
+            guard let self,let frame=self.view.session.currentFrame,let pose=self.bodyNode70?.parent != nil ? self.bodyNode70?.simdTransform:SpatialPanelGeometry.upright(camera:frame.camera.transform,distance:1.2) else{return}
             self.bodyNode70?.removeFromParentNode()
             let node=MegaGeometry70.body(points);self.bodyNode70=node
-            self.powers70.showGeometry(node,at:pose,seconds:2.2,movable:false)
+            self.powers70.showGeometry(node,at:pose,seconds:4.5,movable:false)
         }
         panel.megaActions70={ [weak kit] in
             guard let kit else{return []}
@@ -1990,7 +1995,7 @@ struct WallCameraView: UIViewRepresentable {
             .onChange(of:scenePhase) { _,phase in controller.setForeground(phase == .active) }
             .onDisappear { controller.stop() }
     }
-    private var overlayVisible: Bool { webModule != nil || menuSheet != nil || confirmAction != nil }
+    private var overlayVisible: Bool { webModule != nil || menuSheet != nil || confirmAction != nil || controller.realLife.mega70.configuration }
     private func syncOverlay() {
         controller.webWindowVisible=overlayVisible
         controller.spatial.panelBlocking=overlayVisible || (panelVisible && !immersive)

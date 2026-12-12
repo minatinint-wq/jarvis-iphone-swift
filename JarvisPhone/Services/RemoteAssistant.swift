@@ -856,6 +856,7 @@ import ActivityKit
             return
         }
         if MegaCommand70.parse(value) != nil {
+            add(true,value)
             if studioMode == "wallAR" || openIdentificationWorkspace() {realLifeAction=value}
             return
         }

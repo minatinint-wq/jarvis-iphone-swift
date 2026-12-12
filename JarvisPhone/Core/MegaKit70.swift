@@ -72,7 +72,7 @@ enum Integration70: String, CaseIterable, Codable {
     case .music,.audioCues:return "ShazamKit"
     case .museum:return "Smithsonian Open Access · CC0"
     case .panoramas:return "Poly Haven · CC0"
-    case .games:return "Kenney · CC0 + simulação local"
+    case .games:return "Simulação local original"
     case .molecules:return "PubChem"
     case .terrain:return "Open Topo Data"
     case .streets:return "Panoramax · licença por imagem"
@@ -131,6 +131,7 @@ enum MegaCommand70: Equatable {
         if s=="confirmar acao do kit" {return .confirm}
         if s=="cancelar acao do kit" {return .cancel}
         if ["parar radio","desligar radio","pausar radio"].contains(s) {return .stopRadio}
+        if ["minha biblioteca","meus livros","biblioteca de livros"].contains(s) {return .item(15+Integration70.allCases.firstIndex(of:.books)!,"biblioteca local")}
         if ["parar poderes","desativar poderes","desarmar poder","mao livre","cancelar poder"].contains(s) {return .stop}
         if ["limpar poderes","limpar efeitos do kit","limpar mega kit"].contains(s) {return .clear}
         if ["lancar poder","disparar poder","dispara o poder"].contains(s) {return .cast}
@@ -144,8 +145,14 @@ enum MegaCommand70: Equatable {
             if let power=Power70.allCases.first(where:{$0.aliases.contains(name)}) {return .power(power)}
         }
         let aliases:[(String,Integration70)]=[("identificar musica",.music),("que musica e essa",.music),("cadastrar som",.audioCues),("ouvir som cadastrado",.audioCues),("abrir museu",.museum),("abrir panorama",.panoramas),("abrir minijogos",.games),("mostrar molecula",.molecules),("mostrar relevo",.terrain),("janela de rua",.streets),("natureza por perto",.nature),("ativar avatar corporal",.body),("localizar outro iphone",.nearby),("ativar gestos da cabeca",.headphones),("buscar livro",.books),("buscar carregadores",.chargers),("mostrar mar",.marine),("radar de chuva",.radar),("tocar radio",.radio),("controlar wled",.wled),("abrir casa conectada",.home),("buscar serie",.series),("atividade solar",.solar)]
-        for (phrase,item) in aliases where s==phrase || s.hasPrefix(phrase+" ") {
-            return .item(15+Integration70.allCases.firstIndex(of:item)!,String(s.dropFirst(phrase.count)).trimmingCharacters(in:.whitespaces))
+        let extended=aliases+[("abrir museu holografico",Integration70.museum),("abrir mini jogos",.games),("abrir janela de rua",.streets),("ativar avatar",.body),("reconhecer trechos",.audioCues)]
+        for (phrase,item) in extended.sorted(by:{$0.0.count>$1.0.count}) where s==phrase || s.hasPrefix(phrase+" ") {
+            var argument=String(s.dropFirst(phrase.count)).trimmingCharacters(in:.whitespaces)
+            if item == .audioCues {
+                if phrase=="cadastrar som" {argument="gravar "+argument}
+                else if phrase=="ouvir som cadastrado" || phrase=="reconhecer trechos" {argument="ouvir "+argument}
+            }
+            return .item(15+Integration70.allCases.firstIndex(of:item)!,argument)
         }
         return nil
     }

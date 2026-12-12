@@ -1,9 +1,21 @@
 import Foundation
+import CoreLocation
 import SceneKit
 import UIKit
 
 @MainActor extension MegaKitService70 {
     func museum(_ query:String) async throws {
+        if query.isEmpty {
+            if let bundled=Bundle.main.url(forResource:"Mega70_triceratops",withExtension:"usdz") {
+                choose("Triceratops real · offline"){[weak self] in self?.work{[weak self] in
+                    let model=try await MegaGeometry70.model(bundled)
+                    self?.scene(model);self?.present("Triceratops digitalizado · Smithsonian CC0. Modelo local; use telecinese para mover.")
+                }}
+            }
+            for (title,key) in [("Mamute · baixar","Mammuthus"),("Apollo · baixar","Apollo"),("Discovery · baixar","Discovery")] {choose(title){[weak self] in self?.open(.museum,argument:key)}}
+            present("Coleção Smithsonian CC0. O Triceratops já está no app; as outras peças são baixadas sob demanda.")
+            return
+        }
         // These specimens are explicitly listed in Smithsonian's CC0 highlights.
         let q=query.isEmpty ? "Triceratops":query
         let allowed=["triceratops","mammuthus","apollo","discovery"]
@@ -27,7 +39,7 @@ import UIKit
     }
     func panoramas(_ query:String) async throws {
         // A small curated index avoids downloading the full multi-megabyte catalogue.
-        let items=[("Praia ao entardecer","sunset_at_the_beach"),("Montanha","kiara_1_dawn"),("Pátio histórico","courtyard"),("Bosque","forest_slope")]
+        let items=[("Veneza ao entardecer","venice_sunset"),("Montanha","kiara_1_dawn"),("Pátio histórico","courtyard"),("Bosque","forest_slope")]
         for (title,id) in items {
             choose(title){[weak self] in self?.work{[weak self] in
                 guard let self else{return}
@@ -42,6 +54,7 @@ import UIKit
     }
     func molecule(_ query:String) async throws {
         let translations=["agua":"water","cafeina":"caffeine","glicose":"glucose","alcool":"ethanol","aspirina":"aspirin"]
+        let query=query.replacingOccurrences(of:#"^(de|da|do|uma|um|a|o) "#,with:"",options:.regularExpression)
         let name=translations[query] ?? query
         let u=MegaNetwork70.url("https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/"+name.addingPercentEncoding(withAllowedCharacters:.urlPathAllowed)!+"/record/JSON",["record_type":"3d"])
         let bytes=try await MegaNetwork70.shared.data(u)
@@ -77,23 +90,69 @@ import UIKit
         let p=try await coordinate()
         let j=try await json("https://api.inaturalist.org/v1/observations/species_counts",["lat":"\(p.latitude)","lng":"\(p.longitude)","radius":"5","quality_grade":"research","per_page":"6"],ttl:86400) as? [String:Any]
         let rows=j?["results"] as? [[String:Any]] ?? []
+        for row in rows.prefix(6) {
+            guard let taxon=row["taxon"] as? [String:Any] else{continue}
+            let name=taxon["preferred_common_name"] as? String ?? taxon["name"] as? String ?? "Espécie"
+            let scientific=taxon["name"] as? String ?? name,count=row["count"] as? Int ?? 0
+            let photo=taxon["default_photo"] as? [String:Any],href=photo?["medium_url"] as? String,credit=photo?["attribution"] as? String ?? "iNaturalist",license=photo?["license_code"] as? String ?? ""
+            choose(name){[weak self] in
+                guard let self else{return};self.choices=[]
+                self.present(name+"\n"+scientific+"\n\(count) registros históricos em 5 km. Não confirma a espécie observada agora.\n"+credit)
+                if license.hasPrefix("cc"),let href,let url=URL(string:href),url.scheme=="https" {
+                    self.choose("Foto de referência"){[weak self] in self?.work{[weak self] in
+                        let file=try await MegaNetwork70.shared.asset(url,ext:"jpg",maxBytes:3_000_000)
+                        guard let self else{return};self.scene(try MegaGeometry70.photograph(file));self.present(name+" · "+credit+" · "+license+". Foto de referência; não é identificação da sua câmera.")
+                    }}
+                }
+            }
+        }
         let lines=rows.compactMap{r->String? in guard let taxon=r["taxon"] as? [String:Any] else{return nil};return (taxon["preferred_common_name"] as? String ?? taxon["name"] as? String ?? "Espécie")+" · \(r["count"] as? Int ?? 0) registros"}
         present(lines.isEmpty ? "Sem registros suficientes nessa região.":"Registros históricos em 5 km:\n"+lines.joined(separator:"\n")+"\nNão confirma a presença atual nem identifica pela câmera.")
     }
     func books(_ query:String) async throws {
-        let isISBN=query.replacingOccurrences(of:"-",with:"").allSatisfy{$0.isNumber || $0=="X"} && query.count>=10
-        let j=try await json("https://openlibrary.org/search.json",[isISBN ? "isbn":"q":query,"limit":"5","fields":"key,title,author_name,first_publish_year,isbn"],ttl:86400) as? [String:Any]
+        let query=query.uppercased().replacingOccurrences(of:"-",with:"")
+        let isISBN=query.allSatisfy{$0.isNumber || $0=="X"} && query.count>=10
+        let j=try await json("https://openlibrary.org/search.json",[isISBN ? "isbn":"q":query,"limit":"5","fields":"key,title,author_name,first_publish_year,isbn,cover_i"],ttl:86400) as? [String:Any]
         for row in j?["docs"] as? [[String:Any]] ?? [] {
             let title=row["title"] as? String ?? "Livro",author=(row["author_name"] as? [String])?.first ?? "Autor não informado",year=row["first_publish_year"] as? Int
-            choose(title){[weak self] in self?.present(title+"\n"+author+"\nPrimeira publicação: "+(year.map(String.init) ?? "não informada")+"\nOpen Library")}
+            let book=MegaBook70(id:row["key"] as? String ?? title,title:String(title.prefix(160)),author:String(author.prefix(160)),year:year,cover:row["cover_i"] as? Int)
+            choose(title){[weak self] in self?.showBook(book)}
         }
         present(choices.isEmpty ? "Nenhum livro encontrado.":"Open Library · escolha um livro. Diga buscar livro seguido do título ou ISBN.")
+    }
+    func showBook(_ book:MegaBook70) {
+        choices=[];present(book.title+"\n"+book.author+"\nPrimeira publicação: "+(book.year.map(String.init) ?? "não informada")+"\nOpen Library")
+        choose("Guardar neste iPhone"){[weak self] in do{try MegaBook70.save(book);self?.present("Livro guardado na biblioteca local.")}catch{self?.present(error.localizedDescription)}}
+        if let cover=book.cover,cover>0 {
+            choose("Exibir capa"){[weak self] in self?.work{[weak self] in
+                let url=URL(string:"https://covers.openlibrary.org/b/id/\(cover)-M.jpg")!
+                let file=try await MegaNetwork70.shared.asset(url,ext:"jpg",maxBytes:2_000_000)
+                guard let self else{return};self.scene(try MegaGeometry70.photograph(file));self.present(book.title+" · "+book.author+". Capa via Open Library; direitos da imagem pertencem aos titulares.")
+            }}
+        }
+    }
+    func savedBooks() {
+        choices=[]
+        for book in MegaBook70.read().reversed() {choose(book.title){[weak self] in self?.showBook(book)}}
+        present(choices.isEmpty ? "Sua biblioteca local está vazia. Aponte para um ISBN ou pesquise um título.":"Livros guardados somente neste iPhone.")
     }
     func chargers() async throws {
         let key=MegaSecrets70.read("ocm")
         guard !key.isEmpty else{present("Cadastre sua chave gratuita Open Charge Map na configuração do Mega Kit.");return}
         let p=try await coordinate()
-        let rows=try await json("https://api.openchargemap.io/v3/poi/",["output":"json","latitude":"\(p.latitude)","longitude":"\(p.longitude)","distance":"15","distanceunit":"KM","maxresults":"6","compact":"true","verbose":"false"],ttl:3600,headers:["X-API-Key":key]) as? [[String:Any]] ?? []
+        let rows=try await json("https://api.openchargemap.io/v3/poi/",["output":"json","latitude":"\(p.latitude)","longitude":"\(p.longitude)","distance":"15","distanceunit":"KM","maxresults":"6","compact":"false","verbose":"true"],ttl:3600,headers:["X-API-Key":key]) as? [[String:Any]] ?? []
+        for row in rows {
+            guard let a=row["AddressInfo"] as? [String:Any],let lat=a["Latitude"] as? Double,let lon=a["Longitude"] as? Double,(-90...90).contains(lat),(-180...180).contains(lon) else{continue}
+            let name=a["Title"] as? String ?? "Carregador",address=a["AddressLine1"] as? String ?? "Endereço não informado"
+            let powers=(row["Connections"] as? [[String:Any]] ?? []).compactMap{$0["PowerKW"] as? Double}.map{String(format:"%.0f kW",$0)}
+            let connectors=(row["Connections"] as? [[String:Any]] ?? []).compactMap{($0["ConnectionType"] as? [String:Any])?["Title"] as? String}
+            let cost=row["UsageCost"] as? String ?? "Tarifa não informada"
+            choose(name){[weak self] in
+                guard let self else{return};self.choices=[]
+                self.present(name+"\n"+address+"\nConectores: "+connectors.joined(separator:", ")+"\nPotências cadastradas: "+powers.joined(separator:", ")+"\nTarifa do cadastro: "+cost+"\nOpen Charge Map. Sem garantia de disponibilidade agora.")
+                self.choose("Rota a pé no HUD"){[weak self] in self?.route?(name,CLLocationCoordinate2D(latitude:lat,longitude:lon));self?.present("Rota pedestre solicitada no HUD existente.")}
+            }
+        }
         let lines=rows.compactMap{r->String? in guard let a=r["AddressInfo"] as? [String:Any] else{return nil};let title=a["Title"] as? String ?? "Carregador",distance=a["Distance"] as? Double ?? 0;return title+String(format:" · %.1f km",distance)}
         present(lines.isEmpty ? "Nenhum carregador encontrado em 15 km.":lines.joined(separator:"\n")+"\nOpen Charge Map. Ocupação e funcionamento não são garantidos em tempo real.")
     }
@@ -145,16 +204,26 @@ import UIKit
         present(name+" conectado. Escolha uma ação explícita; não há sincronização automática com o PC.")
         for (label,body) in [("Ligar",["on":true] as [String:Any]),("Desligar",["on":false]),("Ciano 30%",["on":true,"bri":77,"seg":[["col":[[0,180,255]],"fx":0]]]),("Âmbar 30%",["on":true,"bri":77,"seg":[["col":[[255,80,5]],"fx":0]]])] {
             choose(label){[weak self] in self?.confirm(label){[weak self] in self?.work{[weak self] in
-                _=try await self?.json(base.appendingPathComponent("json/state").absoluteString,ttl:0,body:body);self?.present("WLED confirmou: "+label)
+                guard let self else{return}
+                _=try await self.json(base.appendingPathComponent("json/state").absoluteString,ttl:0,body:body)
+                let observed=try await self.json(base.appendingPathComponent("json/state").absoluteString,ttl:0) as? [String:Any] ?? [:]
+                let onOK=(body["on"] as? Bool).map{(observed["on"] as? Bool)==$0} ?? true
+                let brightnessOK=(body["bri"] as? Int).map{(observed["bri"] as? Int)==$0} ?? true
+                let requestedColor=((body["seg"] as? [[String:Any]])?.first?["col"] as? [[Int]])?.first
+                let observedColor=((observed["seg"] as? [[String:Any]])?.first?["col"] as? [[Int]])?.first
+                var colorOK=true
+                if let requestedColor {colorOK=observedColor.map{Array($0.prefix(3))==Array(requestedColor.prefix(3))} ?? false}
+                guard onOK,brightnessOK,colorOK else{throw MegaError70.message("O WLED recebeu o pedido, mas a leitura de volta não confirmou esse estado.")}
+                self.present("Estado lido de volta no WLED: "+label)
             }}}
         }
     }
     func home() async throws {
         guard let base=MegaNetwork70.localBase(MegaSecrets70.read("home")),!MegaSecrets70.read("homeToken").isEmpty else{present("Configure o endereço local e o token pessoal do Home Assistant.");return}
         let headers=["Authorization":"Bearer "+MegaSecrets70.read("homeToken")]
-        let rows=try await json(base.appendingPathComponent("api/states").absoluteString,ttl:5,headers:headers) as? [[String:Any]] ?? []
+        let rows=try await json(base.appendingPathComponent("api/states").absoluteString,ttl:0,headers:headers) as? [[String:Any]] ?? []
         for row in rows.prefix(300) {
-            guard let id=row["entity_id"] as? String,["light.","switch.","fan."].contains(where:{id.hasPrefix($0)}) else{continue}
+            guard let id=row["entity_id"] as? String,id.range(of:#"^(light|switch|fan)\.[a-z0-9_]+$"#,options:.regularExpression) != nil else{continue}
             let a=row["attributes"] as? [String:Any],name=a?["friendly_name"] as? String ?? id,state=row["state"] as? String ?? "desconhecido"
             guard choices.count<8 else{break}
             choose(name+" · "+state){[weak self] in self?.confirm("Alternar "+name){[weak self] in self?.work{[weak self] in
@@ -166,21 +235,51 @@ import UIKit
         present(choices.isEmpty ? "Sem luzes, tomadas ou ventiladores compatíveis.":"Estado recebido do Home Assistant. Ações físicas pedem confirmação. Painel projetado na sua frente.")
     }
     func confirm(_ label:String,_ action:@escaping @MainActor ()->Void) {
-        choices=[];confirming=true;present("Confirmar: "+label+"? Diga confirmar ação do kit ou escolha Confirmar.")
-        choose("Confirmar"){[weak self] in self?.confirming=false;action()};choose("Cancelar"){[weak self] in self?.confirming=false;self?.choices=[];self?.present("Ação cancelada.")}
+        choices=[];confirming=true;confirmationDeadline=Date().addingTimeInterval(15)
+        present("Confirmar: "+label+"? Confirme em quinze segundos dizendo confirmar ação do kit ou escolhendo Confirmar.",announce:true)
+        choose("Confirmar"){[weak self] in
+            guard let self,Date()<self.confirmationDeadline else{self?.present("Confirmação vencida. Escolha a ação novamente.");return}
+            self.confirming=false;action()
+        }
+        choose("Cancelar"){[weak self] in self?.confirming=false;self?.choices=[];self?.present("Ação cancelada.")}
     }
     func series(_ query:String) async throws {
         let rows=try await json("https://api.tvmaze.com/search/shows",["q":query],ttl:86400) as? [[String:Any]] ?? []
         for row in rows.prefix(6) {
             guard let show=row["show"] as? [String:Any],let id=show["id"] as? Int,let name=show["name"] as? String else{continue}
             choose(name){[weak self] in self?.work{[weak self] in
-                guard let self else{return}
-                let j=try await self.json("https://api.tvmaze.com/shows/\(id)",["embed":"nextepisode"],ttl:3600) as? [String:Any]
-                let embedded=j?["_embedded"] as? [String:Any],next=embedded?["nextepisode"] as? [String:Any]
-                self.present(name+"\n"+(next.map{"Próximo: "+($0["name"] as? String ?? "Episódio")+" · "+($0["airdate"] as? String ?? "data não informada")} ?? "Próximo episódio sem data cadastrada.")+"\nTVmaze · CC BY-SA. Informações; não inclui reprodução dos episódios.")
+                try await self?.showSeries(id,name:name)
             }}
         }
         present(choices.isEmpty ? "Nenhuma série encontrada.":"TVmaze · escolha uma série. Diga buscar série seguido do nome.")
+    }
+    func showSeries(_ id:Int,name:String) async throws {
+        let j=try await json("https://api.tvmaze.com/shows/\(id)",ttl:3600) as? [String:Any] ?? [:]
+        let links=j["_links"] as? [String:[String:Any]]
+        var next:[String:Any]?
+        if let raw=links?["nextepisode"]?["href"] as? String,let u=URL(string:raw),u.scheme=="https",u.host=="api.tvmaze.com",u.path.hasPrefix("/episodes/") {next=try? await json(u.absoluteString,ttl:3600) as? [String:Any]}
+        choices=[]
+        present(name+"\n"+(next.map{"Próximo: "+($0["name"] as? String ?? "Episódio")+" · "+($0["airdate"] as? String ?? "data não informada")} ?? "Próximo episódio sem data cadastrada.")+"\nTVmaze · CC BY-SA. Informações; não inclui reprodução dos episódios.")
+        choose("Temporadas e episódios"){[weak self] in self?.work{[weak self] in
+            guard let self else{return}
+            let seasons=try await self.json("https://api.tvmaze.com/shows/\(id)/seasons",ttl:86400) as? [[String:Any]] ?? []
+            self.choices=[]
+            for row in seasons.reversed().prefix(12) {
+                guard let sid=row["id"] as? Int else{continue};let number=row["number"] as? Int ?? 0
+                self.choose("Temporada \(number)"){[weak self] in self?.work{[weak self] in try await self?.seasonEpisodes(sid,start:0)}}
+            }
+            self.present(name+" · até doze temporadas mais recentes. TVmaze.")
+        }}
+    }
+    func seasonEpisodes(_ id:Int,start:Int) async throws {
+        let rows=try await json("https://api.tvmaze.com/seasons/\(id)/episodes",ttl:86400) as? [[String:Any]] ?? []
+        choices=[]
+        for row in rows.dropFirst(start).prefix(12) {
+            let name=row["name"] as? String ?? "Episódio",number=row["number"] as? Int ?? 0,date=row["airdate"] as? String ?? "Data não cadastrada"
+            choose("\(number). "+name){[weak self] in self?.present(name+"\nExibição cadastrada: "+date+"\nTVmaze · CC BY-SA")}
+        }
+        if start+12<rows.count {choose("Mais episódios"){[weak self] in self?.work{[weak self] in try await self?.seasonEpisodes(id,start:start+12)}}}
+        present("\(rows.count) episódios nesta temporada. TVmaze.")
     }
     func solar() async throws {
         let key=MegaSecrets70.read("nasa"),end=Date(),start=end.addingTimeInterval(-7*86400),formatter=DateFormatter();formatter.dateFormat="yyyy-MM-dd";formatter.timeZone=TimeZone(secondsFromGMT:0)
@@ -194,5 +293,24 @@ import UIKit
         let rows=response as? [[String:Any]] ?? []
         let lines=rows.suffix(5).map{($0["classType"] as? String ?? "Evento")+" · "+($0["peakTime"] as? String ?? "horário não informado")}
         present("Erupções solares cadastradas nos últimos sete dias:\n"+(lines.isEmpty ? "Nenhum evento retornado.":lines.joined(separator:"\n"))+"\nNASA DONKI / CCMC · serviço público. Horários em UTC.")
+    }
+}
+
+struct MegaBook70:Codable,Equatable {
+    let id:String
+    let title:String
+    let author:String
+    let year:Int?
+    let cover:Int?
+    private static var file:URL {FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("Mega70/books.json")}
+    static func read()->[Self] {
+        guard let data=try? Data(contentsOf:file),data.count<128_000,let books=try? JSONDecoder().decode([Self].self,from:data),books.count<=64 else{return []}
+        return books.filter{!$0.id.isEmpty && $0.id.count<=256 && !$0.title.isEmpty && $0.title.count<=160 && $0.author.count<=160}
+    }
+    static func save(_ value:Self) throws {
+        guard !value.id.isEmpty,value.id.count<=256,value.title.count<=160,value.author.count<=160 else{throw MegaError70.message("Os dados desse livro são inválidos.")}
+        var books=read().filter{$0.id != value.id};books.append(value);books=Array(books.suffix(64))
+        try FileManager.default.createDirectory(at:file.deletingLastPathComponent(),withIntermediateDirectories:true)
+        try JSONEncoder().encode(books).write(to:file,options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
     }
 }

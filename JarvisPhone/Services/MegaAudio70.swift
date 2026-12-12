@@ -37,6 +37,9 @@ final class MegaAudioProcessor70:NSObject,SHSessionDelegate,@unchecked Sendable 
     private var generator=SHSignatureGenerator(),seconds:Double=0
     private var session:SHSession?
     private var completed=false
+    private let completionLock=NSLock()
+    private var converter:AVAudioConverter?
+    private var inputFormat:AVAudioFormat?
     init(recording:Bool,custom:Bool,file:URL) throws {
         self.recording=recording;self.custom=custom;self.file=file;super.init()
         if !recording {
@@ -45,10 +48,27 @@ final class MegaAudioProcessor70:NSObject,SHSessionDelegate,@unchecked Sendable 
             session?.delegate=self
         }
     }
-    func append(_ input:AVAudioPCMBuffer) {
-        guard !completed,input.frameLength>0 else{return}
-        seconds+=Double(input.frameLength)/input.format.sampleRate
+    func normalized48(_ input:AVAudioPCMBuffer) throws->AVAudioPCMBuffer {
+        if input.format.sampleRate==48000,input.format.channelCount==1,input.format.commonFormat == .pcmFormatFloat32 {return input}
+        guard let target=AVAudioFormat(standardFormatWithSampleRate:48000,channels:1) else{throw MegaError70.message("Formato de áudio indisponível.")}
+        if inputFormat != input.format {
+            converter=AVAudioConverter(from:input.format,to:target);converter?.primeMethod = .none;inputFormat=input.format
+        }
+        guard let converter,let buffer=AVAudioPCMBuffer(pcmFormat:target,frameCapacity:AVAudioFrameCount(Double(input.frameLength)*48000/input.format.sampleRate)+64) else{throw MegaError70.message("Não consegui converter o áudio deste microfone.")}
+        var error:NSError?,supplied=false
+        converter.convert(to:buffer,error:&error){_,state in
+            if supplied {state.pointee = .noDataNow;return nil}
+            supplied=true;state.pointee = .haveData;return input
+        }
+        if let error {throw error};return buffer
+    }
+    func append(_ raw:AVAudioPCMBuffer) {
+        completionLock.lock();let done=completed;completionLock.unlock()
+        guard !done,raw.frameLength>0 else{return}
         do {
+            let input=try normalized48(raw)
+            guard input.frameLength>0 else{return}
+            seconds+=Double(input.frameLength)/input.format.sampleRate
             if recording {
                 try generator.append(input,at:nil)
                 if seconds>=10 {
@@ -69,7 +89,7 @@ final class MegaAudioProcessor70:NSObject,SHSessionDelegate,@unchecked Sendable 
         } catch {finish("Não consegui analisar este formato de áudio: "+error.localizedDescription)}
     }
     private func finish(_ text:String,cue:Bool=false) {
-        guard !completed else{return};completed=true;result?(text,cue)
+        completionLock.lock();guard !completed else{completionLock.unlock();return};completed=true;completionLock.unlock();result?(text,cue)
     }
     func session(_ session:SHSession,didFind match:SHMatch) {
         guard let item=match.mediaItems.first else{return}

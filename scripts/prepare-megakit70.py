@@ -42,6 +42,8 @@ credits={'portal':{'title':'Kiara 1 Dawn','source':'https://polyhaven.com/a/kiar
     'power_audio':{'source':'Original deterministic JARVIS synthesis','license':'project original','files':names},
     'museum':{'source':'https://www.si.edu/spotlight/openaccesshighlights','license':'CC0 for the curated Triceratops/Mammuthus/Apollo/Discovery specimens'},
     'kenney':{'source':'https://kenney.nl/assets/minigolf-kit','license':'CC0-1.0','status':'Optional source pack; current target simulation uses original local primitives'}}
-credits['bundled']=[{'file':p.name,'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in [image]+sorted(dest.glob('power70-*.wav'))]
-(dest/'Mega70_assets.json').write_text(json.dumps(credits,indent=2),'utf-8')
+specimen=dest/'Mega70_triceratops.usdz'
+if specimen.exists():credits['museum']['bundled_model']='Triceratops horridus Marsh, 1889 · Triceratops-150k.usdz'
+credits['bundled']=[{'file':p.name,'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in [image]+sorted(dest.glob('power70-*.wav'))+([specimen] if specimen.exists() else [])]
+(dest/'Mega70_assets.json').write_text(json.dumps(credits,indent=2),'utf-8',newline='\n')
 print(json.dumps({'sounds':len(names),'portal_bytes':image.stat().st_size,'audio_bytes':sum(p.stat().st_size for p in dest.glob('power70-*.wav'))}))

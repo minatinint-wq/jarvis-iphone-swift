@@ -27,7 +27,8 @@
   },
   "museum": {
     "source": "https://www.si.edu/spotlight/openaccesshighlights",
-    "license": "CC0 for the curated Triceratops/Mammuthus/Apollo/Discovery specimens"
+    "license": "CC0 for the curated Triceratops/Mammuthus/Apollo/Discovery specimens",
+    "bundled_model": "Triceratops horridus Marsh, 1889 \u00b7 Triceratops-150k.usdz"
   },
   "kenney": {
     "source": "https://kenney.nl/assets/minigolf-kit",
@@ -109,6 +110,11 @@
       "file": "power70-whip.wav",
       "bytes": 24364,
       "sha256": "d37fff2be7ecb87c30b466c96c7fd533691422c0d0e5f7b30759c64ba840f66e"
+    },
+    {
+      "file": "Mega70_triceratops.usdz",
+      "bytes": 7219616,
+      "sha256": "cbc461e099ec3a5b4179abca12df7efc4e913c17fcff3a9b155380a936bc348d"
     }
   ]
 }

@@ -9,14 +9,14 @@ sources=['Core/MegaKit70.swift','Services/MegaNetwork70.swift','Services/MegaKit
     'Views/PowerScene70.swift','Views/MegaGeometry70.swift','Views/MegaHUD70.swift']
 files=['JarvisPhone/'+s for s in sources]+['JarvisPhoneTests/MegaKit70Tests.swift']
 resources=sorted(str(p.relative_to(root)).replace('\\','/') for p in (root/'JarvisPhone/Resources').glob('power70-*.wav'))
-resources += ['JarvisPhone/Resources/Mega70_portal.jpg','JarvisPhone/Resources/Mega70_assets.json']
+resources += ['JarvisPhone/Resources/Mega70_portal.jpg','JarvisPhone/Resources/Mega70_assets.json','JarvisPhone/Resources/Mega70_triceratops.usdz']
 files+=resources
 p=root/'JarvisPhone.xcodeproj/project.pbxproj';text=p.read_text('utf-8');refs=[]
 for file in files:
     ref=hashlib.sha256(('ref70:'+file).encode()).hexdigest()[:24].upper()
     build=hashlib.sha256(('build70:'+file).encode()).hexdigest()[:24].upper()
     if ref in text:continue
-    kind='sourcecode.swift' if file.endswith('.swift') else 'audio.wav' if file.endswith('.wav') else 'image.jpeg' if file.endswith('.jpg') else 'text.json'
+    kind='sourcecode.swift' if file.endswith('.swift') else 'audio.wav' if file.endswith('.wav') else 'image.jpeg' if file.endswith('.jpg') else 'file.usdz' if file.endswith('.usdz') else 'text.json'
     refs += [f'{ref} = {{isa = PBXFileReference; lastKnownFileType = {kind}; path = "{file}"; sourceTree = SOURCE_ROOT;}};',f'{build} = {{isa = PBXBuildFile; fileRef = {ref};}};']
     phase='DEE94446A282611C16F7781C' if file.startswith('JarvisPhoneTests/') else 'F9187E824FE171A6F0EFAE28' if file in resources else 'AFF87A50730392B6633ACECE'
     text,count=re.subn('('+phase+r' = \{isa = PBX\w+BuildPhase;.*?files = \()',r'\g<1>'+build+', ',text,count=1)

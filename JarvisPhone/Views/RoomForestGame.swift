@@ -111,7 +111,7 @@ import AVFoundation
                 let nearest=targets.first(where:{$0.key.hasPrefix("crystal") && simd_distance($0.value.simdWorldPosition,hand)<0.30}) { hit(nearest.key,points:15) }
         return true
     }
-    private func fire(_ sample:SpatialHandSample) {
+    private func fire(_ sample:SpatialHandSample,drawBeam:Bool=true) {
         guard let frame=view.session.currentFrame else { return }
         let eye=SIMD3(frame.camera.transform.columns.3.x,frame.camera.transform.columns.3.y,frame.camera.transform.columns.3.z)
         let solid=view.hitTest(sample.point,options:[.categoryBitMask:16,.backFaceCulling:false]).first
@@ -120,8 +120,12 @@ import AVFoundation
         let visible=RoomForestShot.visible(target:target.map(distance),obstacle:solid.map(distance))
         let far=view.unprojectPoint(SCNVector3(Float(sample.point.x),Float(sample.point.y),1)),direction=simd_normalize(SIMD3(far)-eye)
         let end=visible ? SIMD3(target!.worldCoordinates) : solid.map{SIMD3($0.worldCoordinates)} ?? eye+direction*3
-        beam(from:sample.worldPoint ?? eye+direction*0.15,to:end)
+        if drawBeam {beam(from:sample.worldPoint ?? eye+direction*0.15,to:end)}
         if visible,let id=target?.node.name { hit(id,points:10) }
+    }
+    func powerShot70(at point:CGPoint) {
+        guard enabled,!paused,!finished else{return}
+        fire(SpatialHandSample(point:point,ratio:0.7,menuPose:false,pointing:false,time:ProcessInfo.processInfo.systemUptime),drawBeam:false)
     }
     private func hit(_ id:String,points:Int) {
         guard let node=targets[id] else { return };sound?.currentTime=0;sound?.play()

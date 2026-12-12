@@ -28,9 +28,9 @@ import ImageIO
     }
     static func photograph(_ file:URL) throws->SCNNode {
         guard let source=CGImageSourceCreateWithURL(file as CFURL,nil),let cg=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:1024,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary) else{throw MegaError70.message("A imagem não pôde ser aberta.")}
-        let width:CGFloat=0.55,height=width*CGFloat(cg.height)/CGFloat(max(1,cg.width))
-        let shape=SCNPlane(width:width,height:min(0.6,height)),m=SCNMaterial();m.diffuse.contents=UIImage(cgImage:cg);m.lightingModel = .constant;m.isDoubleSided=true;shape.firstMaterial=m
-        let holder=SCNNode(),n=SCNNode(geometry:shape);n.position.y=Float(min(0.6,height))/2;holder.addChildNode(n);return holder
+        let factor=min(0.55/CGFloat(cg.width),0.6/CGFloat(cg.height)),width=CGFloat(cg.width)*factor,height=CGFloat(cg.height)*factor
+        let shape=SCNPlane(width:width,height:height),m=SCNMaterial();m.diffuse.contents=UIImage(cgImage:cg);m.lightingModel = .constant;m.isDoubleSided=true;shape.firstMaterial=m
+        let holder=SCNNode(),n=SCNNode(geometry:shape);holder.name="MegaPhoto70";n.position.y=Float(height)/2;holder.addChildNode(n);return holder
     }
     static func molecule(_ record:[String:Any]) throws->SCNNode {
         guard let atoms=record["atoms"] as? [String:Any],let ids=atoms["aid"] as? [Int],let elements=atoms["element"] as? [Int],let coords=(record["coords"] as? [[String:Any]])?.first,let c=(coords["conformers"] as? [[String:Any]])?.first,let xs=c["x"] as? [Double],let ys=c["y"] as? [Double],let zs=c["z"] as? [Double],!ids.isEmpty,ids.count<=120,ids.count==elements.count,ids.count==xs.count,ids.count==ys.count,ids.count==zs.count else {throw MegaError70.message("Estrutura sem coordenadas 3D compatíveis ou molécula grande demais.")}

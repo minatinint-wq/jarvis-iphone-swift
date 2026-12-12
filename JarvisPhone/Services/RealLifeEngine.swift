@@ -382,6 +382,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     }
 
     private func receiveProduct(_ code: String?) {
+        mega70.observeCode(code)
         if let code {
             if let target = fieldProductTarget, target != code { clearFieldQuery() }
             if recentGTIN != code || productLabel.isEmpty { productLabel = productLookup.label(for: code) }
@@ -547,7 +548,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         displayAspect=view.bounds.width/max(1,view.bounds.height)
         orientation=face == .landscapeLeft ? .down : face == .landscapeRight ? .up : face == .portraitUpsideDown ? .left : .right
         let handPriority68=ProcessInfo.processInfo.systemUptime<handPriorityUntil68 || mode.capturesHands || airStringGestureActive
-        mega70.frame(frame,allowed:!paused && !handPriority68 && ProcessInfo.processInfo.thermalState.rawValue<2,orientation:orientation)
+        mega70.frame(frame,allowed:!paused && !mode.capturesHands && !airStringGestureActive && !spatialCapturePriority && ProcessInfo.processInfo.thermalState.rawValue<2,orientation:orientation)
         let interval68=max(translationActive67 ? 0.8:0,budget68.interval(hands:handPriority68,requested:identificationPending || yearRequested,thermal:ProcessInfo.processInfo.thermalState.rawValue))
         if ProcessInfo.processInfo.systemUptime-lastDetectionArrival>2,!detections.isEmpty {detections=[]}
         guard !paused,!spatialCapturePriority,frame.timestamp-lastFrameTime>=interval68 else { return }

@@ -22,7 +22,9 @@ struct MegaChoice70:Identifiable {
     var currentPower:Power70?
     var group:String?
     var confirming=false
+    var confirmationDeadline=Date.distantPast
     var onMenu:(()->Void)?
+    var closeMenu:(()->Void)?
     var onChange:(()->Void)?
     var speak:((String)->Void)?
     var geometry:((SCNNode,Bool)->Void)?
@@ -31,44 +33,52 @@ struct MegaChoice70:Identifiable {
     var cast:(()->Void)?
     var localGame:(()->Void)?
     var bodyEnabled=false
+    var bookArmed=false
+    private var seenISBN:String?
+    private var seenISBNAt=Date.distantPast
     var bodyPose:(([CGPoint?])->Void)?
+    var route:((String,CLLocationCoordinate2D)->Void)?
     let location=LocationService()
     let peers=MegaPeers70()
     let audio=MegaAudio70.shared
     private(set) var generation=UUID()
     private var task:Task<Void,Never>?
     private var player:AVPlayer?
+    private var radioObservation:NSKeyValueObservation?
     private var head=MegaHead70()
     private var headIndex=0
     private var watchedAudio=false
     private var lastBody:Double=0
     private var bodyBusy=false
     func present(_ text:String,announce:Bool=false) {
+        guard !Task.isCancelled else{return}
         status=String(text.prefix(900));changed=Date();onChange?()
         if announce {speak?(String(text.prefix(350)))}
     }
     func stop() {
         generation=UUID();task?.cancel();task=nil;busy=false
-        audio.stop();peers.stop();head.stop();player?.pause();player=nil;bodyEnabled=false
-        currentPower=nil;power?(nil);choices=[];currentIntegration=nil
+        audio.stop();peers.stop();head.stop();player?.pause();player=nil;radioObservation=nil;bodyEnabled=false
+        currentPower=nil;power?(nil);choices=[];currentIntegration=nil;bookArmed=false;confirming=false
         present("Mão livre. Os gestos do computador continuam disponíveis.")
     }
     func suspend() {
         generation=UUID();task?.cancel();task=nil;busy=false
-        audio.stop();peers.stop();head.stop();player?.pause();bodyEnabled=false
+        audio.stop();peers.stop();head.stop();player?.pause();player=nil;radioObservation=nil;bodyEnabled=false;bookArmed=false
         power?(nil);currentPower=nil
     }
     @discardableResult func handle(_ text:String)->Bool {
         guard let command=MegaCommand70.parse(text) else{return false}
         switch command {
         case .choose(let id):choices.first{$0.id.lowercased()==id.lowercased()}?.run()
-        case .confirm:if confirming {confirming=false;choices.first?.run()}
+        case .confirm:
+            if confirming && Date()<confirmationDeadline {confirming=false;choices.first?.run()}
+            else if confirming {confirming=false;choices=[];present("Confirmação vencida. Escolha a ação novamente.")}
         case .cancel:if confirming {confirming=false;choices=[];present("Ação cancelada.")}
-        case .stopRadio:player?.pause();present("Rádio pausada.")
+        case .stopRadio:player?.pause();player=nil;radioObservation=nil;present("Rádio pausada.")
         case .group(let value):group=value;choices=[];confirming=false;onMenu?();onChange?()
         case .catalog:
             group=nil;confirming=false;choices=[];currentIntegration=nil;title="Mega Kit";present("14 poderes + 21 integrações. Indicador parado por dois segundos escolhe; pinça arrasta.");onMenu?()
-        case .configuration:configuration=true
+        case .configuration:confirming=false;choices=[];head.stop();audio.stop();power?(nil);currentPower=nil;configuration=true
         case .stop:stop()
         case .clear:stop();clearScene?();present("Efeitos e objetos do Mega Kit removidos.")
         case .cast:cast?()
@@ -80,18 +90,20 @@ struct MegaChoice70:Identifiable {
         return true
     }
     func select(_ value:Power70) {
-        task?.cancel();generation=UUID();busy=false;currentPower=value;title=value.title;source="Efeito local";currentIntegration=nil;choices=[]
-        power?(value);present(value.instructions);onChange?()
+        task?.cancel();generation=UUID();busy=false;currentPower=value;title=value.title;source="Efeito local";currentIntegration=nil;choices=[];bookArmed=false
+        power?(value);present(value.title+". "+value.instructions,announce:true);onChange?()
     }
     func open(_ item:Integration70,argument:String="") {
         task?.cancel();generation=UUID();let stamp=generation
-        title=item.title;source=item.source;currentIntegration=item;choices=[];confirming=false;busy=true
-        present("Preparando…")
+        title=item.title;source=item.source;currentIntegration=item;choices=[];confirming=false;busy=true;bookArmed=false
+        present("Preparando…");onMenu?()
         task=Task { [weak self] in
             guard let self else{return}
             do {
                 try await self.perform(item,argument:argument)
                 try Task.checkCancellation()
+                if self.choices.isEmpty {self.closeMenu?()}
+                if item != .music && item != .audioCues {self.speak?(String(self.status.prefix(170)))}
             } catch is CancellationError {} catch {
                 guard self.generation==stamp else{return}
                 self.present(error.localizedDescription)
@@ -116,6 +128,8 @@ struct MegaChoice70:Identifiable {
         case .audioCues:
             audio.onResult={ [weak self] message in self?.present(message,announce:true) }
             audio.onCue={ [weak self] in self?.cast?() }
+            if argument.hasPrefix("gravar") {audio.record();return}
+            if argument.hasPrefix("ouvir") {audio.recognize(custom:true);return}
             present("Cadastre dez segundos de um trecho identificável ou ouça os trechos já salvos. A comparação usa um catálogo local.")
             choose("Cadastrar trecho de dez segundos"){[weak self] in self?.audio.record()}
             choose("Reconhecer trechos salvos"){[weak self] in self?.audio.recognize(custom:true)}
@@ -128,14 +142,21 @@ struct MegaChoice70:Identifiable {
         case .streets:try await streets()
         case .nature:try await nature()
         case .body:
-            bodyEnabled.toggle();present(bodyEnabled ? "Avatar corporal ativo. Enquadre outra pessoa de corpo inteiro; leitura local limitada a uma análise por segundo.":"Avatar corporal desligado.")
+            bodyEnabled.toggle();present(bodyEnabled ? "Avatar corporal ativo. Enquadre outra pessoa de corpo inteiro; pose local limitada a uma análise a cada dois segundos.":"Avatar corporal desligado.")
         case .nearby:
             peers.onUpdate={ [weak self] text in self?.present(text) }
             peers.start();present(peers.status)
         case .headphones:
             head.onMove={ [weak self] move in self?.headMove(move) }
             head.start();present(head.status)
-        case .books:try await books(argument.isEmpty ? "Machado de Assis":argument)
+        case .books:
+            if argument=="biblioteca local" {savedBooks()}
+            else if !argument.isEmpty {try await books(argument)}
+            else if let isbn=seenISBN,Date().timeIntervalSince(seenISBNAt)<6 {try await books(isbn)}
+            else {
+                bookArmed=true;present("Aponte para o ISBN/código de barras do livro. Ou diga buscar livro seguido do título.")
+                choose("Minha biblioteca local"){[weak self] in self?.savedBooks()}
+            }
         case .chargers:try await chargers()
         case .marine:try await marine()
         case .radar:try await radar()
@@ -152,7 +173,7 @@ struct MegaChoice70:Identifiable {
         else if !choices.isEmpty {choices[min(headIndex,choices.count-1)].run()}
     }
     func frame(_ frame:ARFrame,allowed:Bool,orientation:CGImagePropertyOrientation) {
-        guard bodyEnabled,allowed,!bodyBusy,frame.timestamp-lastBody>1 else{return}
+        guard bodyEnabled,allowed,!bodyBusy,frame.timestamp-lastBody>2 else{return}
         lastBody=frame.timestamp;bodyBusy=true
         let image=frame.capturedImage,epoch=generation
         Task {
@@ -162,12 +183,23 @@ struct MegaChoice70:Identifiable {
             if let points {bodyPose?(points)}
         }
     }
-    func scene(_ node:SCNNode,movable:Bool=true) {geometry?(node,movable)}
+    func scene(_ node:SCNNode,movable:Bool=true) {if !Task.isCancelled {geometry?(node,movable)}}
+    func observeCode(_ code:String?) {
+        guard let code,code.count==13,code.hasPrefix("978") || code.hasPrefix("979") else{return}
+        seenISBN=code;seenISBNAt=Date()
+        if bookArmed {bookArmed=false;open(.books,argument:code)}
+    }
     func startRadio(_ url:URL,name:String) {
         guard url.scheme=="https",url.user==nil,url.password==nil else{present("Esta rádio não oferece um stream HTTPS compatível.");return}
-        player?.pause();player=AVPlayer(url:url);player?.volume=0.4;player?.play()
-        present("Rádio: "+name+". Transmissão online; usa dados móveis.")
-        choices=[];choose("Parar rádio"){[weak self] in self?.player?.pause();self?.present("Rádio pausada.")}
+        player?.pause();radioObservation=nil
+        let item=AVPlayerItem(url:url);player=AVPlayer(playerItem:item);player?.volume=0.4
+        present("Conectando à rádio "+name+". Transmissão online; usa dados móveis.")
+        radioObservation=item.observe(\.status,options:[.initial,.new]){[weak self] item,_ in Task{@MainActor in
+            guard let self,self.player?.currentItem===item else{return}
+            if item.status == .readyToPlay {self.player?.play();self.present("Rádio pronta: "+name+". Streaming online.")}
+            else if item.status == .failed {self.present("A estação não conseguiu iniciar a reprodução. Escolha outra rádio.")}
+        }}
+        choices=[];choose("Parar rádio"){[weak self] in _=self?.handle("parar rádio")}
     }
     func coordinate() async throws->CLLocationCoordinate2D {
         let p=try await location.currentCoordinate()
@@ -175,6 +207,7 @@ struct MegaChoice70:Identifiable {
         return CLLocationCoordinate2D(latitude:(p.latitude*1000).rounded()/1000,longitude:(p.longitude*1000).rounded()/1000)
     }
     func json(_ base:String,_ query:[String:String]=[:],ttl:TimeInterval=3600,headers:[String:String]=[:],body:[String:Any]?=nil) async throws->Any {
-        try await MegaNetwork70.shared.json(base,query,ttl:ttl,headers:headers,body:body)
+        let value=try await MegaNetwork70.shared.json(base,query,ttl:ttl,headers:headers,body:body)
+        try Task.checkCancellation();return value
     }
 }

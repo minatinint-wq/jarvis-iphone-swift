@@ -22,6 +22,7 @@ struct SpatialHandSample {
     var palmUp=false
     var fingersCurled=false
     var cameraSwatch: CameraSwatch? = nil
+    var observedPinchRatios70:[Double]=[]
 }
 
 enum SpatialHandMath {
@@ -259,6 +260,7 @@ enum SpatialHandMath {
             var positions:[CGPoint?]=[];var ratio:Double?;var rawTip:CGPoint?;var rawPalm:CGPoint?;var detectorError=false
             var partialPointer=false
             var dualPinch:[CGPoint]?
+            var ratios70:[Double]=[]
             var landmarks:[[CGPoint?]]=[]
             do {
                 let image=HandPoseInput.prepare(CIImage(cvPixelBuffer:pixels),luminance:luminance)
@@ -275,6 +277,14 @@ enum SpatialHandMath {
                     guard let point=joints[key],point.confidence>=HandPoseInput.jointConfidence else { return nil }
                     return CGPoint(x:point.location.x*orientedSize.width,y:(1-point.location.y)*orientedSize.height)
                 } }
+                ratios70=candidates.compactMap { joints -> Double? in
+                    guard let a=joints[.thumbTip],let b=joints[.indexTip],min(a.confidence,b.confidence)>=HandPoseInput.pinchConfidence else{return nil}
+                    let raw=keys.map { key -> CGPoint? in
+                        guard let p=joints[key],p.confidence>=HandPoseInput.jointConfidence else{return nil}
+                        return SpatialHandMath.rawPoint(p.location,orientation:imageOrientation)
+                    }
+                    return SpatialHandMath.pinchRatio(raw,size:resolution)
+                }
                 let pinches=candidates.compactMap { joints -> CGPoint? in
                     guard HandPoseInput.recognizable(keys.map{joints[$0]?.confidence ?? 0}) else { return nil }
                     guard let a=joints[.thumbTip],let b=joints[.indexTip],min(a.confidence,b.confidence)>=HandPoseInput.pinchConfidence else { return nil }
@@ -314,7 +324,7 @@ enum SpatialHandMath {
                     }
                 }
             } catch { detectorError=true }
-            let result=positions,amount=partialPointer ? nil : ratio,tip=rawTip,palm=rawPalm,failed=detectorError,both=partialPointer ? nil : dualPinch,landmarkResult=landmarks,partial=partialPointer
+            let result=positions,amount=partialPointer ? nil : ratio,tip=rawTip,palm=rawPalm,failed=detectorError,both=partialPointer ? nil : dualPinch,landmarkResult=landmarks,partial=partialPointer,observedRatios70=ratios70
             // Perform the cropped colour read on the Vision queue, with the exact
             // camera buffer used for these joints. Never hold up the AR render loop.
             let colorProbe: CGPoint? = {
@@ -383,7 +393,7 @@ enum SpatialHandMath {
                     self.cursor.backgroundColor = self.carriedColor ?? sampled?.uiColor ?? .clear
                     self.cursor.layer.borderColor = UIColor.white.cgColor
                 } else { self.cursor.backgroundColor = UIColor.cyan.withAlphaComponent(0.18) }
-                self.onSample?(SpatialHandSample(point:p,ratio:amount ?? .nan,menuPose:SpatialHandMath.pointing(result,twoFingers:true),pointing:pointing,time:stamp,worldPoint:self.smoothedWorld,palmWorld:self.smoothedPalm,openPalm:SpatialHandMath.openPalm(result),palmPoint:palmPoint,palmSpan:span,dualPinch:both,keyboardPose:SpatialHandMath.keyboardPose(result),closedFist:closed,portalGun:gun.gun,thumbRaised:gun.thumb,palmUp:palmUp,fingersCurled:curled,cameraSwatch:sampled))
+                self.onSample?(SpatialHandSample(point:p,ratio:amount ?? .nan,menuPose:SpatialHandMath.pointing(result,twoFingers:true),pointing:pointing,time:stamp,worldPoint:self.smoothedWorld,palmWorld:self.smoothedPalm,openPalm:SpatialHandMath.openPalm(result),palmPoint:palmPoint,palmSpan:span,dualPinch:both,keyboardPose:SpatialHandMath.keyboardPose(result),closedFist:closed,portalGun:gun.gun,thumbRaised:gun.thumb,palmUp:palmUp,fingersCurled:curled,cameraSwatch:sampled,observedPinchRatios70:observedRatios70))
             }
             }
         }
