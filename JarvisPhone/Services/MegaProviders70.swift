@@ -184,8 +184,15 @@ import UIKit
     }
     func solar() async throws {
         let key=MegaSecrets70.read("nasa"),end=Date(),start=end.addingTimeInterval(-7*86400),formatter=DateFormatter();formatter.dateFormat="yyyy-MM-dd";formatter.timeZone=TimeZone(secondsFromGMT:0)
-        let rows=try await json("https://api.nasa.gov/DONKI/FLR",["api_key":key.isEmpty ? "DEMO_KEY":key,"startDate":formatter.string(from:start),"endDate":formatter.string(from:end)],ttl:3600) as? [[String:Any]] ?? []
+        let period=["startDate":formatter.string(from:start),"endDate":formatter.string(from:end)]
+        let response:Any
+        do {response=try await json("https://ccmc.gsfc.nasa.gov/DONKI/WS/get/FLR",period,ttl:3600)}
+        catch {
+            guard !key.isEmpty else{throw error}
+            response=try await json("https://api.nasa.gov/DONKI/FLR",period.merging(["api_key":key]){$1},ttl:3600)
+        }
+        let rows=response as? [[String:Any]] ?? []
         let lines=rows.suffix(5).map{($0["classType"] as? String ?? "Evento")+" · "+($0["peakTime"] as? String ?? "horário não informado")}
-        present("Erupções solares cadastradas nos últimos sete dias:\n"+(lines.isEmpty ? "Nenhum evento retornado.":lines.joined(separator:"\n"))+"\nNASA DONKI. "+(key.isEmpty ? "DEMO_KEY tem cota reduzida.":"Chave pessoal configurada."))
+        present("Erupções solares cadastradas nos últimos sete dias:\n"+(lines.isEmpty ? "Nenhum evento retornado.":lines.joined(separator:"\n"))+"\nNASA DONKI / CCMC · serviço público. Horários em UTC.")
     }
 }

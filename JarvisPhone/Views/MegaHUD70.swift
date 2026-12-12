@@ -31,14 +31,19 @@ import SwiftUI
 
 @MainActor struct MegaSettings70:View {
     @Environment(\.dismiss) private var dismiss
-    @State private var nasa="",ocm="",wled="",home="",token="",message=""
+    @State private var nasa=""
+    @State private var ocm=""
+    @State private var wled=""
+    @State private var home=""
+    @State private var token=""
+    @State private var message=""
     var body:some View {
         NavigationStack {
             Form {
                 Section("APIs opcionais") {
                     SecureField("Chave gratuita NASA",text:$nasa)
                     SecureField("Chave gratuita Open Charge Map",text:$ocm)
-                    Text("NASA funciona para testes com DEMO_KEY; a cota é menor. As outras ferramentas públicas não usam essas chaves.").font(.caption)
+                    Text("Atividade solar usa o DONKI/CCMC público, sem chave. A chave NASA é opcional para a rota de compatibilidade. Carregadores exigem sua chave gratuita Open Charge Map.").font(.caption)
                 }
                 Section("Sua rede local") {
                     TextField("WLED: http://192.168.15.20",text:$wled).textInputAutocapitalization(.never).autocorrectionDisabled()

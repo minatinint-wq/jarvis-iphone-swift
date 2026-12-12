@@ -40,7 +40,7 @@ final class MegaAudioProcessor70:NSObject,SHSessionDelegate,@unchecked Sendable 
     init(recording:Bool,custom:Bool,file:URL) throws {
         self.recording=recording;self.custom=custom;self.file=file;super.init()
         if !recording {
-            if custom {let catalog=try SHCustomCatalog(dataRepresentation:Data(contentsOf:file));session=SHSession(catalog:catalog)}
+            if custom {let catalog=SHCustomCatalog();try catalog.add(from:file);session=SHSession(catalog:catalog)}
             else {session=SHSession()}
             session?.delegate=self
         }
@@ -52,7 +52,11 @@ final class MegaAudioProcessor70:NSObject,SHSessionDelegate,@unchecked Sendable 
             if recording {
                 try generator.append(input,at:nil)
                 if seconds>=10 {
-                    let catalog=(try? SHCustomCatalog(dataRepresentation:Data(contentsOf:file))) ?? SHCustomCatalog()
+                    let catalog=SHCustomCatalog()
+                    if FileManager.default.fileExists(atPath:file.path) {
+                        guard ((try? file.resourceValues(forKeys:[.fileSizeKey]).fileSize) ?? 0)<1_000_000 else{finish("O catálogo está cheio. Apague os trechos antigos antes de cadastrar mais.");return}
+                        try catalog.add(from:file)
+                    }
                     let title="Trecho "+Date().formatted(date:.omitted,time:.shortened)
                     try catalog.addReferenceSignature(generator.signature(),representing:[SHMediaItem(properties:[.title:title,.artist:"Catálogo local JARVIS"])])
                     try FileManager.default.createDirectory(at:file.deletingLastPathComponent(),withIntermediateDirectories:true)

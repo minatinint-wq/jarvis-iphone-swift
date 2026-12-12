@@ -13,6 +13,7 @@ import UIKit
     private var effects:[(SCNNode,Double)]=[]
     private var anchors:[ARAnchor]=[]
     private var lastFrame:Double=0
+    private let movable70=NSHashTable<SCNNode>.weakObjects()
     private(set) var selected:Power70?
     var feedback:((String)->Void)?
     init(view:ARSCNView) {self.view=view;root.name="MegaKit70";view.scene.rootNode.addChildNode(root)}
@@ -143,7 +144,7 @@ import UIKit
         let column=hit?.worldTransform.columns.3
         var target=column.map{SIMD3($0.x,$0.y,$0.z)} ?? origin+direction*1.8
         // A virtual object's surface wins over a wall behind it.
-        if let h=view.scene.rootNode.hitTestWithSegment(from:SCNVector3(origin.x,origin.y,origin.z),to:SCNVector3(target.x,target.y,target.z),options:[SCNHitTestOption.categoryBitMask:1<<14,SCNHitTestOption.searchMode:SCNHitTestSearchMode.closest.rawValue]).first {
+        if let h=view.scene.rootNode.hitTestWithSegment(from:SCNVector3(origin.x,origin.y,origin.z),to:SCNVector3(target.x,target.y,target.z),options:[SCNHitTestOption.categoryBitMask.rawValue:1<<14,SCNHitTestOption.searchMode.rawValue:SCNHitTestSearchMode.closest.rawValue]).first {
             target=SIMD3(h.worldCoordinates.x,h.worldCoordinates.y,h.worldCoordinates.z)
             h.node.physicsBody?.applyForce(SCNVector3(direction.x*0.5,direction.y*0.5,direction.z*0.5),asImpulse:true)
         }
@@ -188,7 +189,7 @@ import UIKit
         case .shockwave:
             let n=ring(0.08,.cyan);n.simdPosition=origin;n.eulerAngles.x = .pi/2
             retain(n,seconds:1);n.runAction(.group([.scale(to:12,duration:0.9),.move(to:SCNVector3(target.x,target.y,target.z),duration:0.9)]))
-            for node in root.childNodes where node.userData?["movable70"] as? Bool == true {
+            for node in movable70.allObjects {
                 let d=node.simdWorldPosition-origin;if simd_length(d)<2 {node.physicsBody?.applyForce(SCNVector3(d.x*0.4,0.2,d.z*0.4),asImpulse:true)}
             }
         case .swarm:
@@ -208,7 +209,7 @@ import UIKit
                 if let hit=view.hitTest(sample.point,options:[SCNHitTestOption.categoryBitMask:1<<14]).first {
                     var node:SCNNode?=hit.node
                     while let candidate=node,candidate !== root {
-                        if candidate.userData?["movable70"] as? Bool == true {held=candidate;heldDepth=min(2,max(0.3,simd_distance(eye,candidate.simdWorldPosition)));candidate.physicsBody?.type = .kinematic;break}
+                        if movable70.contains(candidate) {held=candidate;heldDepth=min(2,max(0.3,simd_distance(eye,candidate.simdWorldPosition)));candidate.physicsBody?.type = .kinematic;break}
                         node=candidate.parent
                     }
                 }
@@ -228,7 +229,7 @@ import UIKit
     }
     func showGeometry(_ node:SCNNode,at pose:simd_float4x4,seconds:Double=120,movable:Bool=true) {
         node.simdTransform=pose
-        if movable {node.userData=["movable70":true];node.enumerateChildNodes{n,_ in n.categoryBitMask=1<<14};node.categoryBitMask=1<<14}
+        if movable {movable70.add(node);node.enumerateChildNodes{n,_ in n.categoryBitMask=1<<14};node.categoryBitMask=1<<14}
         retain(node,seconds:seconds,anchored:!movable)
     }
     func game() {
@@ -237,7 +238,7 @@ import UIKit
         let base=SCNNode(geometry:SCNBox(width:0.8,height:0.03,length:0.8,chamferRadius:0.01));base.geometry?.firstMaterial=material(.darkGray,glow:false);base.position.y = -0.02;base.physicsBody=SCNPhysicsBody(type:.static,shape:nil);game.addChildNode(base)
         for i in 0..<6 {
             let mesh=SCNCapsule(capRadius:0.025,height:0.12);mesh.radialSegmentCount=8;mesh.firstMaterial=material(i%2==0 ? .cyan:.systemOrange)
-            let pin=SCNNode(geometry:mesh);pin.position=SCNVector3(Float(i%3)*0.14-0.14,0.09,Float(i/3)*0.14-0.08);pin.physicsBody=SCNPhysicsBody(type:.dynamic,shape:nil);pin.physicsBody?.mass=0.12;pin.categoryBitMask=1<<14;pin.userData=["movable70":true];game.addChildNode(pin)
+            let pin=SCNNode(geometry:mesh);pin.position=SCNVector3(Float(i%3)*0.14-0.14,0.09,Float(i/3)*0.14-0.08);pin.physicsBody=SCNPhysicsBody(type:.dynamic,shape:nil);pin.physicsBody?.mass=0.12;pin.categoryBitMask=1<<14;movable70.add(pin);game.addChildNode(pin)
         }
         retain(game,seconds:120,anchored:true);feedback?("Alvos prontos. Use repulsor para derrubar ou telecinese para pegar.")
     }

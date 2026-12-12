@@ -98,7 +98,7 @@ enum Integration70: String, CaseIterable, Codable {
     case .chargers:return "Chave gratuita Open Charge Map."
     case .wled:return "Controlador WLED configurado na rede local."
     case .home:return "Home Assistant configurado e token pessoal."
-    case .solar:return "Chave gratuita NASA; DEMO_KEY apenas para experimentar."
+    case .solar:return "DONKI/CCMC público; chave NASA opcional para a rota de compatibilidade."
     default:return nil
     } }
 }
