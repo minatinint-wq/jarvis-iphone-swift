@@ -15,6 +15,19 @@ class VideoTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.old=v.BASE;v.BASE=Path(self.temp.name)
     def tearDown(self):v.BASE=self.old;self.temp.cleanup()
+    def test_reconnect_worker_cannot_read_or_take_active_lock(self):
+        import subprocess,sys
+        path=v.BASE/'worker.lock'
+        code=("import importlib.util,pathlib,sys;"
+              "s=importlib.util.spec_from_file_location('worker',sys.argv[1]);"
+              "m=importlib.util.module_from_spec(s);s.loader.exec_module(m);"
+              "\nwith m.lock(pathlib.Path(sys.argv[2])) as acquired: print(acquired)")
+        with v.lock(path) as acquired:
+            self.assertTrue(acquired)
+            child=subprocess.run([sys.executable,'-c',code,str(Path(v.__file__)),str(path)],
+                capture_output=True,text=True,timeout=10,check=True)
+            self.assertEqual(child.stdout.strip(),'False')
+        with v.lock(path) as acquired:self.assertTrue(acquired)
     def test_submit_is_idempotent_and_uses_quality_defaults(self):
         with patch.object(v,'launch') as launch:
             a=v.submit(OWNER,'A realistic small robot walking',JOB)

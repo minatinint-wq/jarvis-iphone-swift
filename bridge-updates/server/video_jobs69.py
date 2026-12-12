@@ -110,8 +110,9 @@ def launch(job_id):
 def lock(path, blocking=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     f = path.open("a+b")
-    f.seek(0)
-    if not f.read(1):
+    # Windows denies even reads of a byte held by another worker. Check size
+    # without reading that byte so reconnects can lose the lock cleanly.
+    if os.fstat(f.fileno()).st_size == 0:
         f.write(b"0"); f.flush()
     acquired = False
     try:
