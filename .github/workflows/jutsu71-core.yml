@@ -1,6 +1,13 @@
 name: Jutsu 71 portable core
 on:
   workflow_dispatch:
+  push:
+    branches: ['feat/conjurations-71']
+    paths:
+      - 'JarvisPhone/Core/Jutsu71.swift'
+      - 'JarvisPhoneTests/Jutsu71Tests.swift'
+      - 'scripts/probe-jutsu71.py'
+      - '.github/workflows/jutsu71-core.yml'
 permissions:
   contents: read
 jobs:
