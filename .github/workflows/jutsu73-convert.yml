@@ -1,6 +1,9 @@
 name: Convert and verify visual jutsu model
 on:
   workflow_dispatch:
+  push:
+    branches: ['feat/visual-jutsu-73']
+    paths: ['scripts/convert-jutsu73.py', '.github/workflows/jutsu73-convert.yml']
 permissions:
   contents: read
 jobs:
