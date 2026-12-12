@@ -14,7 +14,7 @@ struct LocalCommands68 {
     mutating func canonical(_ input: String, at time: Double) -> String? {
         let s = Self.clean(input)
         guard s.count <= 160, !s.hasPrefix("nao "),
-              !s.contains(" depois "), !s.contains(" e ") || Self.number(s.components(separatedBy: " ").suffix(3).joined(separator: " ")) != nil else { return nil }
+              !s.contains(" depois ") else { return nil }
         let aliases: [String: String] = [
             "acende o flash":"ligue a lanterna", "acende a lanterna":"ligue a lanterna",
             "liga o flash":"ligue a lanterna", "liga a lanterna":"ligue a lanterna",
@@ -50,6 +50,10 @@ struct LocalCommands68 {
             return (s.hasPrefix("aumenta") ? "aumente o " : "diminua o ") + (axis == .brightness ? "brilho" : "volume")
         }
         return nil
+    }
+    func recognizes(_ input:String,at time:Double)->Bool {
+        var copy=self
+        return copy.canonical(input,at:time) != nil || LocalWorkspace68.parse(input) != nil
     }
     static func number(_ value: String) -> Int? {
         let s = value.trimmingCharacters(in: .whitespaces)

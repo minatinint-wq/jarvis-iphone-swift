@@ -438,6 +438,7 @@ import ActivityKit
             (self?.pendingColor63 != nil && ["sim","ok","pode","pode seguir","confirmar","confirmo","pode aplicar","aplica na luz","nao","cancela","cancelar"].contains(PhoneVoiceControl.words(phrase))) ||
             RealLifeMode.command(phrase) != nil || WallARCommand.parse(phrase,inStudio:true) != nil ||
             PhoneLocalKit.studio(for:phrase) != nil ||
+            (self?.localCommands68.recognizes(phrase,at:ProcessInfo.processInfo.systemUptime) ?? false) ||
             Self.realLifeLocalAction(phrase) != nil || Self.isRealLifeCloseCommand(phrase) ||
             SpatialCreatureVoice.named(phrase) != nil
         }

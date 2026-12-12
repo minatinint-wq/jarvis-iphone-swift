@@ -1426,6 +1426,7 @@ enum WallMeasureMode { case none, outline, opening }
     private func receive(_ frame: ARFrame) {
         guard foreground, !stopped,!fatal,frameInput.accept(frame.timestamp) else { return }
         updateRecognitionPriority()
+        hands.update(frame,view:view,enabled:!webWindowVisible && !fatal && !roomWall.matching && !roomSetupPresented)
         // A street scene can never match the saved bedroom. Its live 2D pixels remain valid.
         realLife.frame(frame,view:view)
         spatial.aimScout(at: realLife.visualMemory.target, frame: frame) {
@@ -1484,7 +1485,6 @@ enum WallMeasureMode { case none, outline, opening }
         // Spatial actions remain gated in onSample above, separately from drawing.
         if headset { onHeadsetFrame?(frame) }
         remote.render(in:view,enabled:interactionReady && !webWindowVisible && !fatal && !roomWall.matching && !roomSetupPresented)
-        hands.update(frame,view:view,enabled:!webWindowVisible && !fatal && !roomWall.matching && !roomSetupPresented)
         if tracking != worldReady {
             if !good && !projectionContinuity.localizedOnce { spatial.requireSurfaceConfirmation() }
             tracking = worldReady;painted?.isHidden = !projected || comparing

@@ -79,7 +79,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
         return brazilPlants.refine(match, image: pixels)
     }
 
-    private let queue=DispatchQueue(label:"jarvis.real-life.inference",qos:.userInitiated)
+    private let queue=DispatchQueue(label:"jarvis.real-life.inference",qos:.utility)
     private let lock=NSLock()
     private var busy=false
     private var suspended=false
@@ -154,7 +154,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                         let image=CIImage(cvPixelBuffer:pixels).oriented(orientation)
                         var observations=try objects(VNImageRequestHandler(cvPixelBuffer:pixels,orientation:orientation),model:detector)
                         // Reinspect the middle at a larger scale when the overview misses a subject.
-                        if enrich,!isSuspended(),!observations.contains(where:{$0.label=="car" && $0.confidence>=0.5}),time>=nextDetailProbe || useDetailView {
+                        if enrich,!isSuspended(),!observations.contains(where:{["car","laptop","tv"].contains($0.label) && $0.confidence>=0.5}),time>=nextDetailProbe || useDetailView {
                             let region=CGRect(x:0.18,y:0.18,width:0.64,height:0.64)
                             let rect=VNImageRectForNormalizedRect(region,Int(image.extent.width),Int(image.extent.height))
                             let detail=(try? objects(VNImageRequestHandler(ciImage:image.cropped(to:rect)),model:detector,region:region)) ?? []
@@ -294,7 +294,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                         }
                     }
                     memory68.commit(result.detections,at:time)
-                    let names=Set(memory68.entries.values.filter{$0.hits>=2}.map{$0.row.visualName}).sorted().prefix(12)
+                    let names=Set(memory68.seenKinds.values).sorted().prefix(12)
                     result.memorySummary68=names.isEmpty ? "Ainda não confirmei objetos nesta sessão." : "Já vi nesta sessão: "+names.joined(separator:", ")+". Isso não confirma que continuam na câmera agora."
                     if result.message.isEmpty { result.message=modelError ?? (mode == .translate ? (result.text.isEmpty ? "Não consegui ler. Aproxime o texto e melhore a luz." : "Texto lido no iPhone.") : "Reconhecimento local · \(result.detections.count) objetos") }
                 } catch { result.message="Não consegui analisar este quadro. A câmera continua ativa; melhore a luz e tente novamente." }
@@ -552,6 +552,12 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
             Task { @MainActor in
                 guard let self,!self.stopped,self.generation==own,self.mode==selected,!self.paused,!self.spatialCapturePriority else { return }
                 self.budget68.observe(milliseconds:result.milliseconds)
+                if let current=self.spatialView67?.session.currentFrame?.camera.transform {
+                    let a=current.columns.3,b=sampledCamera.columns.3
+                    guard simd_distance(SIMD3(a.x,a.y,a.z),SIMD3(b.x,b.y,b.z))<0.15,
+                          simd_dot(current.columns.2,sampledCamera.columns.2)>0.985 else {return}
+                }
+
                 self.memorySummary68=result.memorySummary68
                 self.receiveProduct(result.productCode)
                 self.fieldUtilities.receive(text:result.text)

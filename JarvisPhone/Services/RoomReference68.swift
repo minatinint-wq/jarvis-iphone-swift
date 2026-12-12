@@ -94,7 +94,8 @@ import UIKit
         let uv=[CGPoint(x:region.minX,y:region.midY),CGPoint(x:region.maxX,y:region.midY),CGPoint(x:region.midX,y:region.minY),CGPoint(x:region.midX,y:region.maxY),CGPoint(x:region.midX,y:region.midY)]
         let hits=uv.compactMap { p -> ARRaycastResult? in
             let v=p.applying(display),screen=CGPoint(x:v.x*size.width,y:v.y*size.height)
-            return view.raycast(from:screen,allowing:.existingPlaneGeometry,alignment:.vertical).first
+            guard let query=view.raycastQuery(from:screen,allowing:.existingPlaneGeometry,alignment:.vertical) else{return nil}
+            return view.session.raycast(query).first
         }
         guard hits.count==5,let plane=hits[0].anchor as? ARPlaneAnchor,
               hits.allSatisfy({$0.anchor?.identifier==plane.identifier}) else {
@@ -107,7 +108,8 @@ import UIKit
             onStatus?("Mantenha a câmera de frente e parada. A referência precisa ser plana, fixa e ter detalhes visíveis.");return nil
         }
         let transform=simd_float4x4(columns:(SIMD4(x,0),SIMD4(simd_normalize(simd_cross(z,x)),0),SIMD4(z,0),SIMD4(p[4],1)))
-        let values=(0..<4).flatMap{i in (0..<4).map{transform[i][$0]}}
+        var values=[Float]()
+        for i in 0..<4 {for j in 0..<4 {values.append(transform[i][j])}}
         saving=true;let own=epoch,pixels=frame.capturedImage
         defer {saving=false}
         let stored:Record?=await Task.detached(priority:.utility) {

@@ -12,6 +12,7 @@ struct DetectionMemory68 {
     }
     private(set) var entries: [UUID:Entry] = [:]
     private(set) var reuseCount = 0
+    private(set) var seenKinds: [String:String] = [:]
     static func distance(_ a:[UInt8],_ b:[UInt8])->Double {
         guard a.count == 64, b.count == 64 else { return 1 }
         return Double(zip(a,b).reduce(0) { $0 + abs(Int($1.0)-Int($1.1)) }) / (64*255)
@@ -41,11 +42,14 @@ struct DetectionMemory68 {
         }
     }
     mutating func commit(_ rows:[RealLifeDetection],at time:Double) {
-        for row in rows where entries[row.id] != nil { entries[row.id]?.row=row }
+        for row in rows where entries[row.id] != nil {
+            entries[row.id]?.row=row
+            if (entries[row.id]?.hits ?? 0)>=2,seenKinds.count<64 || seenKinds[row.label] != nil {seenKinds[row.label]=row.visualName}
+        }
         if entries.count > 64 {
             let keep=Set(entries.sorted{$0.value.seen > $1.value.seen}.prefix(64).map(\.key))
             entries=entries.filter{keep.contains($0.key)}
         }
     }
-    mutating func clear() { entries.removeAll();reuseCount=0 }
+    mutating func clear() { entries.removeAll();seenKinds.removeAll();reuseCount=0 }
 }
