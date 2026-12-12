@@ -14,7 +14,12 @@ final class MegaKit70Tests:XCTestCase {
             guard let ctx=CGContext(data:raw.baseAddress,width:48,height:48,bitsPerComponent:8,bytesPerRow:48*4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else{return}
             ctx.draw(source,in:CGRect(x:0,y:0,width:48,height:48))
         }
-        return stride(from:0,to:bytes.count,by:4).filter{max(bytes[$0],max(bytes[$0+1],bytes[$0+2]))>40}.count
+        var count=0
+        for index in stride(from:0,to:bytes.count,by:4) {
+            let red=Int(bytes[index]),green=Int(bytes[index+1]),blue=Int(bytes[index+2])
+            if red>40 || green>40 || blue>40 {count+=1}
+        }
+        return count
     }
     func testBluetoothPCMIsConvertedForFingerprintingWithoutAnotherMicrophone() throws {
         let file=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString+".shazamcatalog")
