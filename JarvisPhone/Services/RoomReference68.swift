@@ -38,6 +38,11 @@ import UIKit
         guard delta.columns.3.x.isFinite,simd_length(SIMD3(delta.columns.3.x,delta.columns.3.y,delta.columns.3.z))<30 else {return nil}
         return delta
     }
+    private static func usable(_ image:ARReferenceImage) async -> Bool {
+        await withCheckedContinuation { continuation in
+            image.validate { error in continuation.resume(returning:error == nil) }
+        }
+    }
     func load() async {
         guard record==nil,!saving else{return}
         let own=epoch
@@ -49,6 +54,7 @@ import UIKit
         }.value
         guard epoch==own,let loaded,let cg=UIImage(data:loaded.image)?.cgImage else{return}
         let reference=ARReferenceImage(cg,orientation:.up,physicalWidth:CGFloat(loaded.width));reference.name=Self.name
+        guard await Self.usable(reference),epoch==own,!Task.isCancelled else{return}
         record=loaded;image=reference
     }
     func startSearch(at time:Double) -> Bool {
@@ -125,13 +131,17 @@ import UIKit
         guard epoch==own,!Task.isCancelled,let stored,let cg=UIImage(data:stored.image)?.cgImage else {
             onStatus?("Não salvei a referência. Escolha um desenho, pôster ou textura com mais contraste na parede.");return nil
         }
+        let reference=ARReferenceImage(cg,orientation:.up,physicalWidth:CGFloat(stored.width));reference.name=Self.name
+        guard await Self.usable(reference),epoch==own,!Task.isCancelled else {
+            onStatus?("Esse detalhe não tem pontos visuais suficientes para o ARKit. Escolha um desenho ou pôster fixo com detalhes diferentes.");return nil
+        }
         do {
             if FileManager.default.fileExists(atPath:Self.file.path) {
                 _=try FileManager.default.replaceItemAt(Self.file,withItemAt:pending)
             } else {try FileManager.default.moveItem(at:pending,to:Self.file)}
         } catch {onStatus?("Não consegui salvar a referência privada. A anterior foi preservada.");return nil}
         record=stored
-        let reference=ARReferenceImage(cg,orientation:.up,physicalWidth:CGFloat(stored.width));reference.name=Self.name;image=reference
+        image=reference
         onStatus?("Referência privada salva no iPhone. Ao voltar, mostre esse mesmo detalhe fixo para recuperar o quarto.")
         return ARAnchor(name:Self.name,transform:transform)
     }
