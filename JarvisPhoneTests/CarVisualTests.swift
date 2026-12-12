@@ -135,10 +135,18 @@ final class CarVisualTests:XCTestCase {
             let buffer=try XCTUnwrap(pixels);CIContext().render(image,to:buffer)
             let processor=RealLifeFrameProcessor()
             var frame=RealLifeFrameResult()
-            for t in [1.0,2.1,3.2,4.3] {
+            for (frameIndex,t) in [1.0,2.1,3.2,4.3].enumerated() {
                 let done=expectation(description:file)
+                let began=ProcessInfo.processInfo.systemUptime
                 processor.submit(buffer,orientation:.up,transform:.identity,time:t,mode:.vision) { frame=$0;done.fulfill() }
-                wait(for:[done],timeout:25)
+                // A fresh simulator may compile Vision/Core ML networks here.
+                // Keep all four observed frames and taxon assertions unchanged.
+                wait(for:[done],timeout:frameIndex==0 ? 120:25)
+                if frameIndex==0 {
+                    let elapsed=ProcessInfo.processInfo.systemUptime-began
+                    let attachment=XCTAttachment(string:"\(file): first frame including simulator model startup = \(elapsed) seconds. Subsequent frame budget remains 25 seconds. Not an iPhone latency measurement.")
+                    attachment.name="BOTANY-SIMULATOR-COLD-START-"+file;attachment.lifetime = .keepAlways;add(attachment)
+                }
             }
             let observed=frame.detections.compactMap(\.plant)+frame.sceneTags.compactMap(\.plant)
             if !observed.contains(where:{$0.taxon.hasPrefix(expected)}) {
