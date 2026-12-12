@@ -6,6 +6,12 @@ power=(repo/'JarvisPhone/Core/MegaKit70.swift').read_text().split('enum Integrat
 core=(repo/'JarvisPhone/Core/VisualJutsu73.swift').read_text()
 processor=(repo/'JarvisPhone/Services/VisualSealDetector73.swift').read_text().split('enum JutsuModelError73',1)[1].split('struct JutsuDetectorResult73',1)[0]
 code='import Foundation\nimport CoreML\nimport CoreImage\nimport CoreGraphics\nimport ImageIO\n'+power+'\n'+core+'\nenum JutsuModelError73'+processor+r'''
+extension JutsuImageProcessor73 {
+    func rawProbe(_ input:MLMultiArray)throws->MLMultiArray {
+        try load()
+        return try model!.prediction(from:MLDictionaryFeatureProvider(dictionary:["images":MLFeatureValue(multiArray:input)])).featureValue(for:"detections")!.multiArrayValue!
+    }
+}
 let resources=URL(fileURLWithPath:CommandLine.arguments[1]),processor=JutsuImageProcessor73()
 var failures=[String]()
 for seal in JutsuSeal73.allCases {
@@ -19,7 +25,13 @@ for seal in JutsuSeal73.allCases {
     }
     let result=try processor.predict(image)
     print(seal.rawValue,result.map{$0.seal.rawValue+" "+String($0.score)} ?? "NONE")
-    if result?.seal != seal {failures.append(seal.rawValue)}
+    if result?.seal != seal {
+        failures.append(seal.rawValue)
+        let out=try processor.rawProbe(input)
+        var values=[Float]()
+        for p in 0..<3549 {for c in 0..<21 {values.append(out[[0,NSNumber(value:p),NSNumber(value:c)]].floatValue)}}
+        try values.withUnsafeBytes{try Data($0).write(to:rootProbeURL(seal.rawValue))}
+    }
     if seal == .tiger {
         var value:CVPixelBuffer?
         precondition(CVPixelBufferCreate(nil,image.width,image.height,kCVPixelFormatType_32BGRA,[kCVPixelBufferIOSurfacePropertiesKey:[:]] as CFDictionary,&value)==kCVReturnSuccess)
@@ -33,6 +45,7 @@ for seal in JutsuSeal73.allCases {
     }
 }
 if !failures.isEmpty {print("FAILED",failures);exit(1)}
+func rootProbeURL(_ name:String)->URL {URL(fileURLWithPath:CommandLine.arguments[2]).appendingPathComponent("swift-"+name+"-output.f32")}
 '''
 (root/'main.swift').write_text(code)
 subprocess.run(['swiftc',str(root/'main.swift'),'-o',str(root/'probe')],check=True)
