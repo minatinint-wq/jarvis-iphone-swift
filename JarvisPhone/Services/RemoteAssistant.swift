@@ -445,6 +445,7 @@ import ActivityKit
             return self.studioMode == "wallAR" && !self.quietUntilCalled && self.active
         }
         wake.isSpatialCommand = { [weak self] phrase in
+            VideoIntent69.matches(phrase) ||
             (self?.pendingColor63 != nil && ["sim","ok","pode","pode seguir","confirmar","confirmo","pode aplicar","aplica na luz","nao","cancela","cancelar"].contains(PhoneVoiceControl.words(phrase))) ||
             RealLifeMode.command(phrase) != nil || WallARCommand.parse(phrase,inStudio:true) != nil ||
             PhoneLocalKit.studio(for:phrase) != nil ||

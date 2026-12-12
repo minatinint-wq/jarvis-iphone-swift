@@ -11,6 +11,12 @@ final class Video69Tests:XCTestCase {
             XCTAssertFalse(VideoIntent69.matches(text),text)
         }
     }
+    func testARCanAcceptVideoWithoutTouchingOrChangingScene() {
+        XCTAssertTrue(WakeSpeechGate.accepts(spatial:true,muted:false,addressed:false,
+            knownCommand:VideoIntent69.matches("cria um vídeo de um robô"),echo:false))
+        XCTAssertFalse(WakeSpeechGate.accepts(spatial:true,muted:true,addressed:false,
+            knownCommand:VideoIntent69.matches("cria um vídeo de um robô"),echo:false))
+    }
     func testNoFictionalETABeforeRealSteps() {
         let job=VideoJob69(["id":id,"stage":"loading_video","label":"Carregando"])
         XCTAssertNotNil(job);XCTAssertNil(job?.progress)
