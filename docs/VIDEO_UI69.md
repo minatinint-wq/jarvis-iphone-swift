@@ -29,6 +29,18 @@ Teste de bancada usa uma cena fictícia de robô; resultados de geração,
 estimativa e compilação devem ser registrados separadamente. A autorização do
 Fotos, conforto no VR e volume subjetivo precisam de conferência no iPhone.
 
+Validação concluída: vídeo real de 5,04 segundos, 121 quadros distintos,
+H.264 e 11,8 MB. Todos os quadros decodificaram e a ponte autenticada entregou
+um arquivo com o mesmo SHA-256. A geração de referência levou cerca de 2h04
+do pedido até o arquivo local verificado, incluindo preparação e decodificação;
+só a inferência levou 90min51s numa Tesla T4. Esse perfil prioriza qualidade.
+A estimativa durante a renderização usa os passos medidos, sem prometer esse
+mesmo prazo para outros pedidos. Não há fallback pago.
+
+A compilação final passou em 338 testes nativos sem falhas. O pacote pessoal
+está preparado para instalar; salvamento no Fotos, volume dos sons e conforto
+no VR ainda precisam de validação no aparelho.
+
 Fontes de implementação: [Wan2.2](https://github.com/Wan-Video/Wan2.2),
 [Diffusers Wan](https://huggingface.co/docs/diffusers/en/api/pipelines/wan),
 [Kaggle API](https://github.com/Kaggle/kaggle-api).
