@@ -1,0 +1,26 @@
+from pathlib import Path
+import subprocess,json
+repo=Path(__file__).resolve().parents[1];root=repo/'jutsu73-model'
+subprocess.run(['xcrun','coremlcompiler','compile',str(root/'JutsuSeals73.mlpackage'),str(root)],check=True)
+power=(repo/'JarvisPhone/Core/MegaKit70.swift').read_text().split('enum Integration70:')[0]
+core=(repo/'JarvisPhone/Core/VisualJutsu73.swift').read_text()
+processor=(repo/'JarvisPhone/Services/VisualSealDetector73.swift').read_text().split('enum JutsuModelError73',1)[1].split('struct JutsuDetectorResult73',1)[0]
+code='import Foundation\nimport CoreML\nimport CoreImage\nimport CoreGraphics\nimport ImageIO\n'+power+'\n'+core+'\nenum JutsuModelError73'+processor+r'''
+let resources=URL(fileURLWithPath:CommandLine.arguments[1]),processor=JutsuImageProcessor73()
+for seal in JutsuSeal73.allCases {
+    let url=resources.appendingPathComponent("Jutsu73Reference-"+seal.rawValue+".jpg")
+    let source=CGImageSourceCreateWithURL(url as CFURL,nil)!
+    let image=CGImageSourceCreateImageAtIndex(source,0,nil)!
+    let input=try JutsuImageProcessor73.input(image)
+    if seal == .rat {
+        let data=Data(bytes:input.dataPointer,count:input.count*4)
+        try data.write(to:URL(fileURLWithPath:CommandLine.arguments[2]).appendingPathComponent("swift-rat-input.f32"))
+    }
+    let result=try processor.predict(image)
+    print(seal.rawValue,result.map{$0.seal.rawValue+" "+String($0.score)} ?? "NONE")
+}
+'''
+(root/'main.swift').write_text(code)
+subprocess.run(['swiftc',str(root/'main.swift'),'-o',str(root/'probe')],check=True)
+result=subprocess.run([str(root/'probe'),str(repo/'JarvisPhone/Resources'),str(root)],check=True,capture_output=True,text=True)
+(root/'swift-probe.txt').write_text(result.stdout+result.stderr);print(result.stdout)
