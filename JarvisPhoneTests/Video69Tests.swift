@@ -3,6 +3,14 @@ import XCTest
 
 final class Video69Tests:XCTestCase {
     private let id="7dcc1569-1111-4333-8999-abcdef012345"
+    func testVideoPromptPrecedesARSceneAndRobotCommands() {
+        for text in ["cria um vídeo do quarto cyberpunk","Jarvis, cria um vídeo de um robô","gere um vídeo da floresta","quanto falta do vídeo","status do vídeo"] {
+            XCTAssertTrue(VideoIntent69.matches(text),text)
+        }
+        for text in ["cria um robô aqui","ativar quarto cyberpunk","abre o YouTube","não crie um vídeo"] {
+            XCTAssertFalse(VideoIntent69.matches(text),text)
+        }
+    }
     func testNoFictionalETABeforeRealSteps() {
         let job=VideoJob69(["id":id,"stage":"loading_video","label":"Carregando"])
         XCTAssertNotNil(job);XCTAssertNil(job?.progress)

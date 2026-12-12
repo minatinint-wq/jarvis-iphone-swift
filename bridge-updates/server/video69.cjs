@@ -18,6 +18,7 @@ function rpc(payload){
 }
 function intent(text){
   const s=String(text||'').trim().replace(/^(?:(?:oi|ei)[, ]+)?jarvis[, ]+/iu,'');
+  if(/^status do v[ií]deo[.!?]*$/iu.test(s))return {action:'latest'};
   if(/^(?:como (?:esta|está|ta|tá)|qual (?:o )?(?:status|progresso)|quanto (?:tempo )?falta|ver|mostrar|mostre) (?:o |do |para o )?(?:meu )?v[ií]deo[.!?]*$/iu.test(s))return {action:'latest'};
   const match=/^(?:gera|gere|gerar|cria|crie|criar|faz|faça|faca|fazer)\s+(?:um\s+)?v[ií]deo(?:\s+(?:de|sobre|com|mostrando))?\s*[:,-]?\s*(.*)$/iu.exec(s);
   if(match)return {action:'submit',prompt:match[1].trim()};

@@ -826,6 +826,7 @@ import ActivityKit
     func runSpatialCommand(_ text: String) async {
         quietUntilCalled=false
         let value=PhoneIntentPhrases.normalized(localCommands68.canonical(text,at:ProcessInfo.processInfo.systemUptime) ?? text)
+        if VideoIntent69.matches(value) {await say(text,fromSpatialPanel:true);return}
         if LocalWorkspace68.parse(value) != nil { await say(value,fromSpatialPanel:true);return }
         if let mode=RealLifeMode.command(value) {
             if mode == .cars,studioMode == "wallAR" { realLifeAction="identificar veiculo";_=openIdentificationWorkspace();return }
@@ -846,6 +847,12 @@ import ActivityKit
         guard !quietUntilCalled else { message = "Em silêncio. Diga “Oi, Jarvis”."; return }
         guard active, !value.isEmpty, value.count <= 2000, !busy, !recording, localRequest == nil else { return }
         if let canonical=localCommands68.canonical(value,at:ProcessInfo.processInfo.systemUptime) { value=canonical }
+        if VideoIntent69.matches(value) {
+            guard ready,let socket=ws else {message="Conecte o Jarvis ao PC para enviar o vídeo ao Kaggle.";return}
+            beginWait();add(true,value)
+            do {try await send(["type":"text","text":value],socket)} catch {lost(socket)}
+            return
+        }
         if let action=LocalWorkspace68.parse(value) {
             if action == .voice || action == .ambient {
                 wake.setNoiseProfile68(ambient:action == .ambient)

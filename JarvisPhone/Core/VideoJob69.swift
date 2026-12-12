@@ -1,5 +1,13 @@
 import Foundation
 
+enum VideoIntent69 {
+    static func matches(_ text:String)->Bool {
+        let words=PhoneVoiceControl.wakeBody(text) ?? PhoneVoiceControl.words(text)
+        if words.range(of:#"^(?:gera|gere|gerar|cria|crie|criar|faz|faca|fazer) (?:um )?video(?: |$)"#,options:.regularExpression) != nil {return true}
+        return words.range(of:#"^(?:(?:como esta|como ta|qual (?:o )?(?:status|progresso)|quanto (?:tempo )?falta|ver|mostrar|mostre) (?:o |do |para o )?(?:meu )?video|status do video)$"#,options:.regularExpression) != nil
+    }
+}
+
 struct VideoJob69: Identifiable, Equatable, Sendable {
     let id: String
     let stage: String
