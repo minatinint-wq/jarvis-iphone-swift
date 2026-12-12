@@ -21,6 +21,7 @@ struct MegaChoice70:Identifiable {
     var currentIntegration:Integration70?
     var currentPower:Power70?
     var conjuring71=false
+    private(set) var jutsuHUD71=JutsuHUD71()
     var conjuration71:((Bool)->Void)?
     var jutsuGuide71:((Power70)->Void)?
     var group:String?
@@ -59,12 +60,14 @@ struct MegaChoice70:Identifiable {
         if announce {speak?(String(text.prefix(350)))}
     }
     func stop() {
+        jutsuHUD71=JutsuHUD71()
         generation=UUID();task?.cancel();task=nil;busy=false
         audio.stop();peers.stop();head.stop();player?.pause();player=nil;radioObservation=nil;bodyEnabled=false
         conjuring71=false;conjuration71?(false);currentPower=nil;power?(nil);choices=[];currentIntegration=nil;bookArmed=false;confirming=false
         present("Mão livre. Os gestos do computador continuam disponíveis.")
     }
     func suspend() {
+        jutsuHUD71=JutsuHUD71()
         generation=UUID();task?.cancel();task=nil;busy=false
         audio.stop();peers.stop();head.stop();player?.pause();player=nil;radioObservation=nil;bodyEnabled=false;bookArmed=false
         conjuring71=false;conjuration71?(false);power?(nil);currentPower=nil
@@ -84,7 +87,7 @@ struct MegaChoice70:Identifiable {
         case .group(let value):task?.cancel();generation=UUID();busy=false;group=value;choices=[];confirming=false;onMenu?();onChange?()
         case .catalog:
             task?.cancel();generation=UUID();busy=false;group=nil;confirming=false;choices=[];currentIntegration=nil;title="Mega Kit";present("14 poderes + 21 integrações. Indicador parado por dois segundos escolhe; pinça arrasta.");onMenu?()
-        case .configuration:task?.cancel();generation=UUID();busy=false;confirming=false;choices=[];head.stop();audio.stop();conjuring71=false;conjuration71?(false);power?(nil);currentPower=nil;configuration=true
+        case .configuration:task?.cancel();generation=UUID();busy=false;confirming=false;choices=[];head.stop();audio.stop();jutsuHUD71=JutsuHUD71();conjuring71=false;conjuration71?(false);power?(nil);currentPower=nil;configuration=true
         case .stop:stop()
         case .clear:stop();clearScene?();present("Efeitos e objetos do Mega Kit removidos.")
         case .cast:cast?()
@@ -96,17 +99,24 @@ struct MegaChoice70:Identifiable {
         return true
     }
     func select(_ value:Power70) {
+        jutsuHUD71=JutsuHUD71()
         conjuring71=false;conjuration71?(false)
         task?.cancel();generation=UUID();busy=false;currentPower=value;title=value.title;source="Efeito local";currentIntegration=nil;choices=[];bookArmed=false
         power?(value);present(value.title+". "+value.instructions,announce:true);onChange?()
     }
     func beginConjurations71() {
+        jutsuHUD71=JutsuHUD71()
         task?.cancel();generation=UUID();busy=false;choices=[];confirming=false;currentPower=nil;currentIntegration=nil;conjuring71=true
         title="Modo Jutsu";source="Selos locais · duas mãos";power?(nil);conjuration71?(true);closeMenu?()
         present("Faça três selos com as duas mãos e abra as duas palmas para conjurar. Para sair, mantenha os dois punhos afastados por 1,4 segundo.")
     }
     func ritualState71(_ power:Power70?,message:String,enabled:Bool) {
+        if !enabled {jutsuHUD71=JutsuHUD71()}
         currentPower=power;conjuring71=enabled;title=power.map{JutsuRecipe71.recipe($0).title} ?? "Modo Jutsu";source="Selos locais · duas mãos";present(message)
+    }
+    func ritualHUD71(_ state:JutsuHUD71) {
+        guard conjuring71,state != jutsuHUD71 else{return}
+        jutsuHUD71=state
     }
     func open(_ item:Integration70,argument:String="") {
         task?.cancel();generation=UUID();let stamp=generation

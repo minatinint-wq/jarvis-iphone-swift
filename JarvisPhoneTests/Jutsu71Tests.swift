@@ -2,6 +2,7 @@ import XCTest
 import ARKit
 import Metal
 import UIKit
+import SwiftUI
 @testable import JarvisPhone
 
 enum JutsuFixture71 {
@@ -41,6 +42,59 @@ enum JutsuFixture71 {
 }
 
 final class Jutsu71Tests:XCTestCase {
+    func testCompactHUDOnlyShowsConfirmedSealsThenRecognizedPowerForEveryRecipe() {
+        for recipe in JutsuRecipe71.all {
+            var state=JutsuState71(),hud=JutsuHUD71(),time=1.0
+            for (index,seal) in recipe.seals.enumerated() {
+                for sample in 0..<4 {
+                    time+=0.1
+                    hud.update(state.update(JutsuFixture71.observation(seal),time:time,blocked:false))
+                    if sample<3 {XCTAssertEqual(hud.seals.count,index)}
+                }
+                XCTAssertEqual(hud.sealText,"Selo: "+seal.title)
+                XCTAssertEqual(hud.progressText,"\(index+1)/3")
+                if index<2 {XCTAssertNil(hud.powerText)}
+            }
+            XCTAssertEqual(hud.phase,.prepared)
+            XCTAssertEqual(hud.powerText,"Poder reconhecido: "+recipe.title)
+            XCTAssertEqual(hud.guidance,"Abra as duas palmas para conjurar.")
+            for _ in 0..<6 {time+=0.1;hud.update(state.update(JutsuFixture71.observation(.bird),time:time,blocked:false))}
+            XCTAssertEqual(hud.phase,.cast)
+            XCTAssertEqual(hud.powerText,"Conjurado: "+recipe.title)
+        }
+    }
+    func testCompactHUDNeverKeepsARecognizedPowerAfterInterruptionMismatchOrExit() {
+        for event in [JutsuState71.Event.reset,.mismatch,.exit] {
+            var hud=JutsuHUD71();hud.update(.prepared(.fire));hud.update(event)
+            XCTAssertNil(hud.powerText);XCTAssertNil(hud.sealText);XCTAssertEqual(hud.progressText,"0/3")
+        }
+        var hud=JutsuHUD71();hud.update(.prepared(.fire));let original=hud
+        hud.update(.none);XCTAssertEqual(hud,original)
+        hud.update(.progress([.snake]));XCTAssertNil(hud.powerText);XCTAssertEqual(hud.sealText,"Selo: Serpente")
+    }
+    @MainActor func testCompactHUDServiceClearsOnExitAndRejectsLateEvents() {
+        let kit=MegaKitService70();var badge=JutsuHUD71();badge.update(.prepared(.fire))
+        kit.ritualHUD71(badge);XCTAssertNil(kit.jutsuHUD71.powerText)
+        kit.beginConjurations71();kit.ritualHUD71(badge)
+        XCTAssertEqual(kit.jutsuHUD71.powerText,"Poder reconhecido: Fogo na mão")
+        kit.select(.repulsor);XCTAssertEqual(kit.jutsuHUD71,JutsuHUD71())
+        kit.ritualHUD71(badge);XCTAssertEqual(kit.jutsuHUD71,JutsuHUD71())
+        kit.beginConjurations71();kit.ritualHUD71(badge);kit.suspend()
+        XCTAssertEqual(kit.jutsuHUD71,JutsuHUD71())
+    }
+    @MainActor func testCompactHUDRendersReadableSmallBadgeForProgressAndReadyPower() throws {
+        for (name,event) in [("SELO",JutsuState71.Event.progress([.horse,.snake])),("PODER",.prepared(.transform)),("CONJURADO",.cast(.fire))] {
+            var state=JutsuHUD71();state.update(event)
+            let renderer=ImageRenderer(content:JutsuFeedbackHUD71(state:state))
+            renderer.proposedSize=ProposedViewSize(width:230,height:nil)
+            renderer.scale=3
+            let image=try XCTUnwrap(renderer.uiImage)
+            XCTAssertLessThanOrEqual(image.size.width,230)
+            XCTAssertLessThanOrEqual(image.size.height,150)
+            XCTAssertGreaterThan(image.size.height,35)
+            let attachment=XCTAttachment(image:image);attachment.name="JUTSU71-HUD-"+name;attachment.lifetime = .keepAlways;add(attachment)
+        }
+    }
     func testFourteenOriginalPowersHaveUniqueThreeSealRecipes() {
         XCTAssertEqual(JutsuRecipe71.all.count,14)
         XCTAssertEqual(Set(JutsuRecipe71.all.map{$0.power.rawValue}),Set(Power70.allCases.map(\.rawValue)))

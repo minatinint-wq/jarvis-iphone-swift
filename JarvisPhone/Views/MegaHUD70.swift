@@ -10,7 +10,11 @@ import SwiftUI
     var body:some View {
         TimelineView(.periodic(from:.now,by:1)) {timeline in content(at:timeline.date)}
     }
+    @ViewBuilder
     private func content(at now:Date)->some View {
+        if kit.conjuring71 {
+            JutsuFeedbackHUD71(state:kit.jutsuHUD71)
+        } else {
         VStack(alignment:.leading,spacing:5) {
             if let power=kit.currentPower {
                 Label(power.title,systemImage:"sparkles").font(.system(size:11,weight:.semibold))
@@ -30,6 +34,29 @@ import SwiftUI
         .background(.black.opacity(0.65),in:RoundedRectangle(cornerRadius:12))
         .opacity(kit.conjuring71 || kit.currentPower != nil || kit.busy || now.timeIntervalSince(kit.changed)<12 ? 1:0)
         .allowsHitTesting(false)
+        }
+    }
+}
+
+/// The same small non-interactive badge is composed in each existing VR eye.
+@MainActor struct JutsuFeedbackHUD71:View {
+    let state:JutsuHUD71
+    var body:some View {
+        VStack(alignment:.leading,spacing:4) {
+            HStack(spacing:6) {
+                Image(systemName:state.phase == .prepared ? "checkmark.circle":"hands.sparkles").foregroundStyle(.cyan)
+                Text(state.sealText ?? "Modo Jutsu").font(.system(size:11,weight:.semibold)).lineLimit(1)
+                Spacer(minLength:4)
+                Text(state.progressText).font(.system(size:9,weight:.medium,design:.monospaced)).foregroundStyle(.cyan)
+            }
+            if !state.sequenceText.isEmpty {Text(state.sequenceText).font(.system(size:9)).foregroundStyle(.white.opacity(0.75)).lineLimit(2)}
+            if let power=state.powerText {Text(power).font(.system(size:11,weight:.semibold)).foregroundStyle(.cyan).lineLimit(2)}
+            Text(state.guidance).font(.system(size:9)).foregroundStyle(.white.opacity(0.8)).lineLimit(2)
+        }
+        .foregroundStyle(.white).padding(9).frame(maxWidth:230,alignment:.leading)
+        .background(.black.opacity(0.65),in:RoundedRectangle(cornerRadius:10))
+        .allowsHitTesting(false)
+        .accessibilityElement(children:.combine)
     }
 }
 

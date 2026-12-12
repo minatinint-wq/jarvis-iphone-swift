@@ -899,6 +899,7 @@ enum WallMeasureMode { case none, outline, opening }
             if enabled {self.cancelColorTransfer(refresh:false);self.cancelCreation();self.realLife.setMode(.vision)}
         }
         kit.jutsuGuide71={ [weak self] power in self?.powers70.guideJutsu71(power) }
+        powers70.onJutsuHUD71={ [weak self] state in self?.realLife.mega70.ritualHUD71(state) }
         powers70.onJutsu71={ [weak self] power,message,enabled in
             guard let self else{return};self.hands.jutsuEnabled71=enabled;self.realLife.mega70.ritualState71(power,message:message,enabled:enabled)
         }

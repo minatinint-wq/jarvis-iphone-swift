@@ -17,13 +17,21 @@ for seal in JutsuSeal71.allCases {
     }}
 }
 for recipe in JutsuRecipe71.all {
-    var state=JutsuState71(),time=1.0
+    var state=JutsuState71(),hud=JutsuHUD71(),time=1.0
     let events=JutsuFixture71.prepare(recipe,state:&state,time:&time)
+    for event in events {hud.update(event)}
+    check(hud.seals==recipe.seals && hud.phase == .prepared,"Confirmed HUD seals")
+    check(hud.powerText=="Poder reconhecido: "+recipe.title,"Recognized power HUD")
+    check(hud.progressText=="3/3","HUD progression")
     check(events.contains(.prepared(recipe.power)),"Recipe "+recipe.title)
     check(!events.contains(.cast(recipe.power)),"Premature cast")
     var casts=0
     for _ in 0..<15 {time+=0.1;if state.update(JutsuFixture71.observation(.bird),time:time,blocked:false) == .cast(recipe.power) {casts+=1}}
     check(casts==1,"Exactly one cast "+recipe.title)
+    for event in [JutsuState71.Event.reset,.mismatch,.exit] {
+        var interrupted=hud;interrupted.update(event)
+        check(interrupted.powerText==nil && interrupted.seals.isEmpty,"HUD interrupted")
+    }
 }
 check(!JutsuPose71.observe([JutsuFixture71.hand(.open)]).paired,"Single hand")
 var held=JutsuState71(),time=1.0

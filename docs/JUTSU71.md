@@ -8,6 +8,10 @@ No menu projetado existente, selecione **Mega Kit → Modo Jutsu · duas mãos**
 
 Mantenha cada selo brevemente (cerca de 0,3 segundo). O HUD confirma a ordem e mostra 1/3, 2/3 e o poder preparado. Depois dos três selos, mostre **as duas palmas abertas por cerca de 0,4 segundo** para executar. Manter uma postura só não repete os passos nem dispara várias vezes.
 
+O aviso no HUD é compacto e aparece nas duas vistas do VR: **Selo: Tigre**, por exemplo, acompanhado de **1/3** e da sequência já confirmada. Ao completar a combinação, mostra **Poder reconhecido: Fogo na mão** e pede para abrir as duas palmas. Após executar, muda para **Conjurado: Fogo na mão**. Somente selos confirmados atualizam o aviso; palpites de um quadro não aparecem. Interrupção, saída, troca de poder e sequência incompatível limpam o poder reconhecido. Não há novo menu, fala automática, câmera extra ou atualização do HUD a cada quadro.
+
+As imagens do guia visual com os dedos entrelaçados são uma proposta posterior: este código continua reconhecendo as seis adaptações descritas abaixo. O aviso de reconhecimento não acrescenta suporte aos selos entrelaçados.
+
 ## Os seis selos adaptados
 
 | Selo | Postura nas DUAS mãos |

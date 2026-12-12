@@ -25,9 +25,11 @@ import UIKit
     private(set) var selected:Power70?
     private(set) var jutsuEnabled71=false
     private var jutsu71=JutsuState71()
+    private var jutsuHUD71=JutsuHUD71()
     private var chakra71:SCNNode?
     private var jutsuOrigin71:SIMD3<Float>?
     var onJutsu71:((Power70?,String,Bool)->Void)?
+    var onJutsuHUD71:((JutsuHUD71)->Void)?
     var feedback:((String)->Void)?
     var hitGame70:((CGPoint)->Void)?
     init(view:ARSCNView) {self.view=view;root.name="MegaKit70";view.scene.rootNode.addChildNode(root)}
@@ -35,11 +37,13 @@ import UIKit
     func palmPreview70(_ power:Power70)->SCNNode {let n=SCNNode();decorate(n,power:power);return n}
     #endif
     func select(_ power:Power70?) {
+        publishJutsuHUD71(.exit)
         jutsuEnabled71=false;jutsu71.reset();chakra71?.removeFromParentNode();chakra71=nil;jutsuOrigin71=nil
         suspend();selected=power
         if let power {feedback?(power.title+". "+power.instructions)}
     }
     func suspend() {
+        publishJutsuHUD71(.reset)
         if jutsuEnabled71 {
             let engaged=selected != nil || !jutsu71.prefix.isEmpty || jutsu71.prepared != nil || chakra71 != nil
             jutsu71.reset();selected=nil;chakra71?.removeFromParentNode();chakra71=nil;jutsuOrigin71=nil
@@ -212,8 +216,14 @@ import UIKit
     func setJutsu71(_ enabled:Bool) {
         jutsuEnabled71=false;suspend();selected=nil;jutsu71=JutsuState71();chakra71?.removeFromParentNode();chakra71=nil;jutsuOrigin71=nil
         jutsuEnabled71=enabled
+        publishJutsuHUD71(.exit)
     }
-    func guideJutsu71(_ power:Power70) {jutsu71.reset();jutsu71.expected=power}
+    func guideJutsu71(_ power:Power70) {jutsu71.reset();jutsu71.expected=power;publishJutsuHUD71(.exit)}
+    private func publishJutsuHUD71(_ event:JutsuState71.Event) {
+        var next=jutsuHUD71;next.update(event)
+        guard next != jutsuHUD71 else{return}
+        jutsuHUD71=next;onJutsuHUD71?(next)
+    }
     func pairedJutsu71(_ hands:[[CGPoint?]],time:Double,blocked:Bool) {
         guard jutsuEnabled71,let view else{return}
         let stable:Bool
@@ -222,6 +232,7 @@ import UIKit
         let observation=JutsuPose71.observe(raw)
         let engaged=selected != nil || !jutsu71.prefix.isEmpty || jutsu71.prepared != nil || chakra71 != nil
         let event=jutsu71.update(observation,time:time,blocked:blocked || !stable)
+        publishJutsuHUD71(event)
         if observation.paired,!blocked,stable {
             let centers=hands.flatMap{joints->[CGPoint] in [0,5,9,13,17].compactMap{joints.indices.contains($0) ? joints[$0]:nil}}
             if !centers.isEmpty {

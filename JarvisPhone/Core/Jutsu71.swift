@@ -51,6 +51,42 @@ struct JutsuRecipe71 {
     static func recipe(_ power:Power70)->Self{all.first{$0.power==power}!}
 }
 
+/// Compact UI state driven only by confirmed recognizer events, never raw frames.
+struct JutsuHUD71:Equatable {
+    enum Phase:Equatable {case idle,collecting,prepared,cast,interrupted,mismatch}
+    private(set) var seals:[JutsuSeal71]=[]
+    private(set) var power:Power70?
+    private(set) var phase:Phase = .idle
+    var sealText:String? {seals.last.map{"Selo: "+$0.title}}
+    var progressText:String {"\(seals.count)/3"}
+    var sequenceText:String {seals.map(\.title).joined(separator:" → ")}
+    var powerText:String? {
+        guard let power else{return nil}
+        return (phase == .cast ? "Conjurado: ":"Poder reconhecido: ")+power.title
+    }
+    var guidance:String {switch phase {
+    case .idle:return "Mostre as duas mãos."
+    case .collecting:return "Continue a sequência."
+    case .prepared:return "Abra as duas palmas para conjurar."
+    case .cast:return "Faça outra sequência para trocar."
+    case .interrupted:return "Sequência interrompida. Recomece."
+    case .mismatch:return "Selo fora da sequência. Recomece."
+    }}
+    mutating func update(_ event:JutsuState71.Event) {
+        switch event {
+        case .none:break
+        case .progress(let confirmed):seals=confirmed;power=nil;phase = .collecting
+        case .prepared(let recognized):seals=JutsuRecipe71.recipe(recognized).seals;power=recognized;phase = .prepared
+        case .cast(let recognized):seals=JutsuRecipe71.recipe(recognized).seals;power=recognized;phase = .cast
+        case .reset:
+            let engaged=phase != .idle
+            self=Self();if engaged {phase = .interrupted}
+        case .mismatch:self=Self();phase = .mismatch
+        case .exit:self=Self()
+        }
+    }
+}
+
 enum JutsuPose71 {
     enum Finger:Equatable {case extended,folded,uncertain}
     enum Shape:Equatable {case open,two,one,pinch,fist,unknown}
