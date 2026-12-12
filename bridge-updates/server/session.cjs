@@ -38,12 +38,15 @@ class RemoteSession{
     if(this.desktopSeen.has(job.requestId))return;
     this.desktopSeen.add(job.requestId);
     if(this.desktopSeen.size>128)this.desktopSeen.delete(this.desktopSeen.values().next().value);
-    if(job.action==='stop'){this.desktop?.stop();this.desktop=null;return;}
+    if(job.action==='stop'){this.desktopLAN72?.revoke(this);this.desktop?.stop();this.desktop=null;return;}
     if(!['frame','click','scroll','key','text'].includes(job.action))return;
     this.desktop??=new (require('./desktop.cjs').Desktop)();
     const desktop=this.desktop,installation=this.installationId;
     try{
-      const result=await desktop.request({action:job.action,sequence:job.sequence,x:job.x,y:job.y,delta:job.delta,key:job.key,text:job.text});
+      const result=await desktop.request({action:job.action,sequence:job.sequence,x:job.x,y:job.y,delta:job.delta,key:job.key,text:job.text,focusToken:job.focusToken,profile72:job.protocol72===true,recentFrame72:job.protocol72===true});
+      if(job.action==='frame'&&job.protocol72===true&&!this.closed){
+        try{this.desktopLAN72??=require('./desktop72.cjs').getDesktopLAN72();result.transport72=await this.desktopLAN72.offer(this);}catch{}
+      }
       if(!this.closed&&this.desktop===desktop&&this.installationId===installation)this.send({type:'input-status',phase:'desktop',requestId:job.requestId,...result});
     }catch(error){if(!this.closed)this.send({type:'input-status',phase:'desktop',requestId:job.requestId,ok:false,message:error.message});}
   }
@@ -279,7 +282,7 @@ class RemoteSession{
     if(this.closed)return;
     this.video69?.close();
     this.closed=true;this.generation++;this.fish.cancel();this.bindingProbe?.stop();this.spatialProbe?.stop();
-    this.desktop?.stop();this.desktop=null;
+    this.desktopLAN72?.revoke(this);this.desktop?.stop();this.desktop=null;
     if(this.completingPlayback)this.playbackGrace=setTimeout(()=>this.handset?.stop(),18000).unref();
     else this.handset?.stop();
   }
