@@ -73,6 +73,7 @@ enum WallMeasureMode { case none, outline, opening }
     private(set) var videoRunning=false
     var onHeadsetFrame:((ARFrame)->Void)?
     var onHeadsetCamera72:((ARFrame)->Void)?
+    private let visualSeals73=VisualSealDetector73()
     private var interactionReady=false
     private var poseStability=SpatialPoseStability()
     private var activeVideoFormat: ARConfiguration.VideoFormat?
@@ -406,6 +407,13 @@ enum WallMeasureMode { case none, outline, opening }
                 }
             }
             self.powers70.pairedJutsu71(observed,time:time,blocked:blocked)
+        }
+        visualSeals73.onResult = { [weak self] result in
+            guard let self,self.powers70?.jutsuEnabled71==true,self.foreground,!self.stopped else{return}
+            let stable:Bool
+            if case .normal?=self.view.session.currentFrame?.camera.trackingState {stable=true} else{stable=false}
+            let blocked = !stable || self.realLife.mode.capturesHands || self.realLife.paused || self.fatal || self.webWindowVisible || self.roomSetupPresented || self.realLife.mega70.configuration
+            self.powers70.visualJutsu73(result,blocked:blocked)
         }
         hands.onSample = { [weak self] sample in
             guard let self else { return }
@@ -899,13 +907,15 @@ enum WallMeasureMode { case none, outline, opening }
         kit.conjuration71={ [weak self] enabled in
             guard let self else{return}
             self.powers70.setJutsu71(enabled);self.hands.jutsuEnabled71=enabled
+            self.visualSeals73.setEnabled(enabled)
             self.realLife.setExclusiveJutsu72(enabled);self.desktop.suspendForMode72(enabled)
             if enabled {self.cancelRoomRecovery();self.liveWall.cancel();self.roomWall.cancelMatching();self.roomSetupPresented=false;self.cancelColorTransfer(refresh:false);self.cancelCreation();self.realLife.setMode(.vision);self.panel.close(recordChange:false)}
         }
         kit.jutsuGuide71={ [weak self] power in self?.powers70.guideJutsu71(power) }
         powers70.onJutsuHUD71={ [weak self] state in self?.realLife.mega70.ritualHUD71(state) }
+        powers70.onJutsuHUD73={ [weak self] state in self?.realLife.mega70.ritualHUD73(state) }
         powers70.onJutsu71={ [weak self] power,message,enabled in
-            guard let self else{return};self.hands.jutsuEnabled71=enabled;self.realLife.mega70.ritualState71(power,message:message,enabled:enabled)
+            guard let self else{return};self.hands.jutsuEnabled71=enabled;self.visualSeals73.setEnabled(enabled);self.realLife.mega70.ritualState71(power,message:message,enabled:enabled)
         }
         kit.closeMenu={ [weak self] in if self?.panel.module == .megakit {self?.panel.close(recordChange:false)} }
         kit.clearScene={ [weak self] in self?.powers70.clear();self?.bodyNode70?.removeFromParentNode();self?.bodyNode70=nil }
@@ -945,15 +955,15 @@ enum WallMeasureMode { case none, outline, opening }
             var rows:[(String,String,SpatialPanelAction)]=[]
             if !kit.choices.isEmpty {rows=kit.choices.map{($0.title,"arrow.up.right",.command("megakit escolher "+$0.id))}}
             else if kit.group=="jutsus" {
-                rows=JutsuRecipe71.all.map{($0.title+" · "+$0.sequence,"hands.sparkles",.command("jutsu guia "+$0.power.rawValue))}
+                rows=JutsuRecipe73.all.map{($0.power.title+" · "+$0.sequence,"hands.sparkles",.command("jutsu guia "+$0.power.rawValue))}
             } else if kit.group=="seals" {
-                rows=JutsuSeal71.allCases.map{($0.title,"hand.raised.fingers.spread",.command("jutsu selo "+$0.rawValue))}
+                rows=JutsuSeal73.allCases.map{($0.title,"hand.raised.fingers.spread",.command("jutsu selo "+$0.rawValue))}
             } else if let group=kit.group {
                 rows=MegaCommand70.entries.filter{group=="powers" ? $0.power != nil:$0.integration != nil}.map{entry in
                     ("\(entry.power != nil ? entry.number:entry.number-14). "+entry.title,entry.symbol,.command("megakit item \(entry.number)"))
                 }
             } else {
-                rows=[("Modo Jutsu · duas mãos","hands.sparkles",.command("abrir modo jutsu")),("Combinações dos 14 jutsus","list.bullet",.command("catalogo de jutsus")),("Como fazer os seis selos","hand.raised.fingers.spread",.command("selos do jutsu")),("Poderes · 14","sparkles",.command("megakit poderes")),("Integrações · 21","globe",.command("megakit integracoes")),("Configuração","gearshape",.command("configurar megakit"))]
+                rows=[("Jutsu · selos encaixados","hands.sparkles",.command("abrir modo jutsu")),("Combinações dos 14 jutsus","list.bullet",.command("catalogo de jutsus")),("Como fazer os 14 selos","hand.raised.fingers.spread",.command("selos do jutsu")),("Poderes · 14","sparkles",.command("megakit poderes")),("Integrações · 21","globe",.command("megakit integracoes")),("Configuração","gearshape",.command("configurar megakit"))]
             }
             return rows+[("Catálogo","square.grid.2x2",.command("abrir megakit")),("Mão livre","hand.raised",.command("parar poderes")),("Limpar efeitos do kit","eraser",.command("limpar mega kit"))]
         }
@@ -1552,6 +1562,10 @@ enum WallMeasureMode { case none, outline, opening }
         let megaStable:Bool
         if case .normal=frame.camera.trackingState {megaStable=true} else{megaStable=false}
         powers70?.frame(time:frame.timestamp,stable:megaStable)
+        let jutsuActive=powers70?.jutsuEnabled71==true
+        let jutsuReady=jutsuActive && megaStable && !realLife.paused && !realLife.mode.capturesHands && !webWindowVisible && !fatal && !roomSetupPresented && !realLife.mega70.configuration
+        if jutsuActive && !jutsuReady {powers70?.suspend()}
+        visualSeals73.update(frame,view:view,enabled:jutsuReady)
         spatial.aimScout(at: realLife.visualMemory.target, frame: frame) {
             realLife.visualMemory.measuredSearchPoint(frame: frame, view: view)
         }

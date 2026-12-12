@@ -22,6 +22,10 @@ struct MegaChoice70:Identifiable {
     var currentPower:Power70?
     var conjuring71=false
     private(set) var jutsuHUD71=JutsuHUD71()
+    private(set) var jutsuHUD73=JutsuHUD73()
+    func ritualHUD73(_ state:JutsuHUD73) {
+        guard conjuring71,state != jutsuHUD73 else{return};jutsuHUD73=state
+    }
     var conjuration71:((Bool)->Void)?
     var jutsuGuide71:((Power70)->Void)?
     var group:String?
@@ -60,6 +64,7 @@ struct MegaChoice70:Identifiable {
         if announce {speak?(String(text.prefix(350)))}
     }
     func stop() {
+        jutsuHUD73=JutsuHUD73()
         jutsuHUD71=JutsuHUD71()
         generation=UUID();task?.cancel();task=nil;busy=false
         audio.stop();peers.stop();head.stop();player?.pause();player=nil;radioObservation=nil;bodyEnabled=false
@@ -67,12 +72,15 @@ struct MegaChoice70:Identifiable {
         present("Mão livre. Os gestos do computador continuam disponíveis.")
     }
     func suspend() {
+        jutsuHUD73=JutsuHUD73()
         jutsuHUD71=JutsuHUD71()
         generation=UUID();task?.cancel();task=nil;busy=false
         audio.stop();peers.stop();head.stop();player?.pause();player=nil;radioObservation=nil;bodyEnabled=false;bookArmed=false
         conjuring71=false;conjuration71?(false);power?(nil);currentPower=nil
     }
     @discardableResult func handle(_ text:String)->Bool {
+        let normalized=PhoneIntentPhrases.normalized(text)
+        if normalized.hasPrefix("jutsu selo "),let seal=JutsuSeal73(rawValue:String(normalized.dropFirst(11))) {present(seal.title+": "+seal.instructions);return true}
         if let workspace=SpatialWorkspace72.parse(text) {
             if workspace == .jutsu {beginConjurations71()}
             else {stop();group=nil;title="Modo normal";present("Modo normal. Interfaces e módulos disponíveis.",announce:true)}
@@ -81,7 +89,7 @@ struct MegaChoice70:Identifiable {
         guard let command=MegaCommand70.parse(text) else{return false}
         switch command {
         case .conjurations:beginConjurations71()
-        case .jutsuGuide(let power):beginConjurations71();jutsuGuide71?(power);present(JutsuRecipe71.recipe(power).title+" · "+JutsuRecipe71.recipe(power).sequence+". Depois mostre as duas palmas.")
+        case .jutsuGuide(let power):beginConjurations71();jutsuGuide71?(power);present(power.title+" · "+JutsuRecipe73.recipe(power).sequence+". Depois abra uma palma.")
         case .sealGuide(let seal):present(seal.title+": "+seal.instructions)
         case .choose(let id):choices.first{$0.id.lowercased()==id.lowercased()}?.run()
         case .confirm:
@@ -110,12 +118,13 @@ struct MegaChoice70:Identifiable {
         power?(value);present(value.title+". "+value.instructions,announce:true);onChange?()
     }
     func beginConjurations71() {
+        jutsuHUD73=JutsuHUD73()
         let announce = !conjuring71
         audio.stop();peers.stop();head.stop();player?.pause();player=nil;radioObservation=nil;bodyEnabled=false;bookArmed=false
         jutsuHUD71=JutsuHUD71()
         task?.cancel();generation=UUID();busy=false;choices=[];confirming=false;currentPower=nil;currentIntegration=nil;conjuring71=true
         title="Modo Jutsu";source="Selos locais · duas mãos";power?(nil);conjuration71?(true);closeMenu?()
-        present("Modo Jutsu. Reconhecimento de duas mãos. Faça três selos e abra as duas palmas.",announce:announce)
+        present("Modo Jutsu. Faça três selos com as mãos encaixadas e abra uma palma para conjurar.",announce:announce)
     }
     func ritualState71(_ power:Power70?,message:String,enabled:Bool) {
         let changedMode=conjuring71 != enabled
