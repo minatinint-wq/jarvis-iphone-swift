@@ -19,6 +19,17 @@ for seal in JutsuSeal73.allCases {
     let result=try processor.predict(image)
     print(seal.rawValue,result.map{$0.seal.rawValue+" "+String($0.score)} ?? "NONE")
     precondition(result?.seal==seal,"Production Swift must recognize each upstream reference before packaging")
+    if seal == .tiger {
+        var value:CVPixelBuffer?
+        precondition(CVPixelBufferCreate(nil,image.width,image.height,kCVPixelFormatType_32BGRA,[kCVPixelBufferIOSurfacePropertiesKey:[:]] as CFDictionary,&value)==kCVReturnSuccess)
+        let pixels=value!;CVPixelBufferLockBaseAddress(pixels,[])
+        let info=CGBitmapInfo.byteOrder32Little.rawValue|CGImageAlphaInfo.premultipliedFirst.rawValue
+        let bitmap=CGContext(data:CVPixelBufferGetBaseAddress(pixels),width:image.width,height:image.height,bitsPerComponent:8,bytesPerRow:CVPixelBufferGetBytesPerRow(pixels),space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:info)!
+        bitmap.draw(image,in:CGRect(x:0,y:0,width:image.width,height:image.height));CVPixelBufferUnlockBaseAddress(pixels,[])
+        let camera=try processor.predict(pixels,orientation:.up)
+        print("camera-buffer",camera?.seal.rawValue ?? "NONE")
+        precondition(camera?.seal == .tiger,"Same camera buffer path must match the still-photo input")
+    }
 }
 '''
 (root/'main.swift').write_text(code)

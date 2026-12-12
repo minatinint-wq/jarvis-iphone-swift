@@ -88,12 +88,12 @@ struct JutsuDetectorResult73 {
         let transform=frame.displayTransform(for:orientation,viewportSize:size)
         queue.async { [weak self] in
             guard let self else{return}
-            let result:Result<JutsuDetection73?,Error>=Result{try self.processor.predict(pixels,orientation:imageOrientation)}
+            let result:Result<JutsuDetection73?,Error>=autoreleasepool{Result{try self.processor.predict(pixels,orientation:imageOrientation)}}
             let finished=ProcessInfo.processInfo.systemUptime
             Task { @MainActor [weak self,weak view] in
                 guard let self else{return};self.busy=false
                 guard self.enabled,self.generation==ticket,let view,let current=view.session.currentFrame else{return}
-                guard finished-now<0.30,current.timestamp-stamp<0.30,
+                guard ProcessInfo.processInfo.systemUptime-now<0.30,current.timestamp-stamp<0.30,
                       simd_distance(SIMD3(current.camera.transform.columns.3.x,current.camera.transform.columns.3.y,current.camera.transform.columns.3.z),SIMD3(pose.columns.3.x,pose.columns.3.y,pose.columns.3.z))<0.10,
                       simd_dot(SIMD3(current.camera.transform.columns.2.x,current.camera.transform.columns.2.y,current.camera.transform.columns.2.z),SIMD3(pose.columns.2.x,pose.columns.2.y,pose.columns.2.z))>0.97 else{return}
                 self.latency.observe((finished-now)*1000)
