@@ -7,6 +7,15 @@ import ShazamKit
 @testable import JarvisPhone
 
 final class MegaKit70Tests:XCTestCase {
+    private func visiblePixels(_ image:UIImage)->Int {
+        var bytes=[UInt8](repeating:0,count:48*48*4)
+        guard let source=image.cgImage else{return 0}
+        bytes.withUnsafeMutableBytes { raw in
+            guard let ctx=CGContext(data:raw.baseAddress,width:48,height:48,bitsPerComponent:8,bytesPerRow:48*4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else{return}
+            ctx.draw(source,in:CGRect(x:0,y:0,width:48,height:48))
+        }
+        return stride(from:0,to:bytes.count,by:4).filter{max(bytes[$0],max(bytes[$0+1],bytes[$0+2]))>40}.count
+    }
     func testBluetoothPCMIsConvertedForFingerprintingWithoutAnotherMicrophone() throws {
         let file=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString+".shazamcatalog")
         let processor=try MegaAudioProcessor70(recording:true,custom:true,file:file)
@@ -35,7 +44,7 @@ final class MegaKit70Tests:XCTestCase {
         let specimen=try await MegaGeometry70.model(file)
         let scene=SCNScene();scene.background.contents=UIColor(red:0.015,green:0.025,blue:0.04,alpha:1)
         scene.rootNode.addChildNode(specimen)
-        let camera=SCNNode();camera.camera=SCNCamera();camera.position=SCNVector3(0.45,0.28,0.62);camera.look(at:SCNVector3(0,0.12,0));scene.rootNode.addChildNode(camera)
+        let camera=SCNNode();camera.camera=SCNCamera();camera.camera?.zNear=0.01;camera.camera?.zFar=30;camera.position=SCNVector3(0.45,0.28,0.62);camera.look(at:SCNVector3(0,0.12,0));scene.rootNode.addChildNode(camera)
         let light=SCNNode();light.light=SCNLight();light.light?.type = .omni;light.light?.intensity=1300;light.position=SCNVector3(0.5,1,1);scene.rootNode.addChildNode(light)
         let ambient=SCNNode();ambient.light=SCNLight();ambient.light?.type = .ambient;ambient.light?.intensity=450;scene.rootNode.addChildNode(ambient)
         let renderer=SCNRenderer(device:try XCTUnwrap(MTLCreateSystemDefaultDevice()),options:nil);renderer.scene=scene;renderer.pointOfView=camera
@@ -43,6 +52,7 @@ final class MegaKit70Tests:XCTestCase {
         let image=renderer.snapshot(atTime:0,with:CGSize(width:960,height:720),antialiasingMode:.multisampling4X)
         let attachment=XCTAttachment(image:image);attachment.name="MEGAKIT70-REAL-SMITHSONIAN-TRICERATOPS";attachment.lifetime = .keepAlways;add(attachment)
         XCTAssertEqual(image.size.width,960)
+        XCTAssertGreaterThan(visiblePixels(image),20,"The actual specimen must be visible, not just an empty scene.")
         XCTAssertFalse(specimen.childNodes.isEmpty)
     }
     func testAllThirtyFiveEntriesHaveStableUniqueIDs() {
@@ -158,13 +168,15 @@ final class MegaKit70Tests:XCTestCase {
         var images:[UIImage]=[]
         for power in powers {
             let scene=SCNScene();scene.background.contents=UIColor(red:0.015,green:0.025,blue:0.04,alpha:1);scene.rootNode.addChildNode(factory.palmPreview70(power))
-            let camera=SCNNode();camera.camera=SCNCamera();camera.position=SCNVector3(0,0,0.85);scene.rootNode.addChildNode(camera)
+            let camera=SCNNode();camera.camera=SCNCamera();camera.camera?.zNear=0.01;camera.camera?.zFar=30;camera.position=SCNVector3(0,0,0.85);scene.rootNode.addChildNode(camera)
             let renderer=SCNRenderer(device:device,options:nil);renderer.scene=scene;renderer.pointOfView=camera
             var image:UIImage?
             for frame in 0..<5 {image=renderer.snapshot(atTime:Double(frame)*0.15,with:CGSize(width:320,height:320),antialiasingMode:.multisampling4X)}
             images.append(try XCTUnwrap(image))
+            XCTAssertGreaterThan(visiblePixels(try XCTUnwrap(image)),5,"Power did not render visible geometry: "+power.title)
         }
-        let atlas=UIGraphicsImageRenderer(size:CGSize(width:960,height:720)).image{ctx in
+        let format=UIGraphicsImageRendererFormat();format.scale=1
+        let atlas=UIGraphicsImageRenderer(size:CGSize(width:960,height:720),format:format).image{ctx in
             UIColor.black.setFill();ctx.fill(CGRect(x:0,y:0,width:960,height:720))
             for i in images.indices {let x=CGFloat(i%3)*320,y=CGFloat(i/3)*360;images[i].draw(in:CGRect(x:x,y:y,width:320,height:320));(powers[i].title as NSString).draw(at:CGPoint(x:x+12,y:y+326),withAttributes:[.font:UIFont.systemFont(ofSize:18),.foregroundColor:UIColor.cyan])}
         }
