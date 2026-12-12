@@ -85,6 +85,7 @@ private enum VoiceState {
                         if model.paired {
                             voicePanel
                             ImageRequestButton(model: model)
+                            VideoStatusView69(library:model.videos69)
                             composer.id("composer")
                             if let photo = preview { photoConfirmation(photo) }
                             if let art = model.artwork { generatedImage(art) }

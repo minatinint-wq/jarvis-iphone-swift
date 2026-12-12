@@ -65,6 +65,9 @@ import UniformTypeIdentifiers
         .onChange(of: ambientActive, initial: true) { _, active in
             AmbientSound61.shared.setEnabled(active)
         }
+        .onChange(of:engine.detections.filter(\.visibleEvidence).map(\.visualName).sorted()) { _,names in
+            if !engine.paused {UISound69.shared.detected(names)}
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { engine.clearFieldQuery();engine.suspendExtras();assistant.clearHome63() }
         }

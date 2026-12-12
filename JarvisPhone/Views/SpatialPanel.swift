@@ -161,6 +161,7 @@ enum SpatialPanelGeometry {
         cardPage=max(0,page)
         if root == nil { reposition() }
         guard root != nil else { return }
+        UISound69.shared.play(.reveal)
         visible=true;root?.isHidden=false;status="\(destination.title) · escolha uma ação."
         render()
         onChange?()

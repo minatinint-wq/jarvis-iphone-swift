@@ -615,3 +615,11 @@ resources:
 - JarvisPhone/Resources/BrazilFlora61.tsv
 - JarvisPhone/Resources/BirdSound61.mlpackage
 - JarvisPhone/Resources/GardenFlora61.mlpackage
+
+- JarvisPhone/Resources/jarvis-ui69-reveal.wav
+
+- JarvisPhone/Resources/jarvis-ui69-command.wav
+
+- JarvisPhone/Resources/jarvis-ui69-success.wav
+
+- JarvisPhone/Resources/jarvis-ui69-warning.wav

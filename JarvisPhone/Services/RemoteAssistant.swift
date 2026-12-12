@@ -389,6 +389,16 @@ import ActivityKit
         didSet { presentedArtwork = artwork }
     }
     @Published var display: UIImage?
+    lazy var videos69: VideoLibrary69 = {
+        let library=VideoLibrary69()
+        library.requestChunk = { [weak self] id,offset in self?.videoChunk69(id,offset:offset) }
+        return library
+    }()
+    private func videoChunk69(_ id:String,offset:Int) {
+        guard ready,active,let socket=ws else {return}
+        var packet=connectPacket();packet["video69"]=["action":"chunk","id":id,"offset":offset]
+        Task {do {try await send(packet,socket)} catch {videos69.disconnected()}}
+    }
     private var imageID: String?
     private var receivedImage = Data()
     let origin="https://jarvis-remoto.minatinint.workers.dev"
@@ -687,6 +697,8 @@ import ActivityKit
     }
 
     private func event(_ o:[String:Any]) async {
+        if o["phase"] as? String == "video69",let job=o["job"] as? [String:Any] {videos69.receive(job);return}
+        if o["kind"] as? String == "video-part69" {await videos69.chunk(o);return}
         if o["phase"] as? String == "desktop" { desktopResponse=try? JSONSerialization.data(withJSONObject:o);return }
         if o["phase"] as? String == "spatial-panel" {
             if let value=o["requestId"] as? String,let id=UUID(uuidString:value),homePending63?.id==id {
@@ -718,6 +730,7 @@ import ActivityKit
             cameraAvailable = ready && o["phoneCamera"] as? Bool == true
             if !busy && !recording { message = quietUntilCalled ? "Em silêncio. Diga “Oi, Jarvis” para voltar." : o["message"] as? String ?? "" }
             if ready {
+                videos69.becameActive()
                 resumePendingVision()
                 retryCount = 0
                 continueSpotifyBinding()
@@ -765,7 +778,9 @@ import ActivityKit
             if let s=o["image"] as? String,let cut=s.firstIndex(of:","),s.hasPrefix("data:image/"),let d=Data(base64Encoded:String(s[s.index(after:cut)...])),let image=UIImage(data:d) {
                 if o["kind"] as? String=="generated" {artwork=image} else {display=image}
             }
-        case "voice-error": captureReply = nil; capturePCM.removeAll(); message=o["text"] as? String ?? "O pedido falhou.";let speakFailure = !active && listeningInBackground && busy;finishWait();if speakFailure { playConnectionNotice() }
+        case "voice-error":
+            if !isSpeaking {UISound69.shared.play(.warning)}
+            captureReply = nil; capturePCM.removeAll(); message=o["text"] as? String ?? "O pedido falhou.";let speakFailure = !active && listeningInBackground && busy;finishWait();if speakFailure { playConnectionNotice() }
         case "interrupted":
             captureReply = nil; capturePCM.removeAll()
             sound.stopPlayback()
@@ -781,6 +796,7 @@ import ActivityKit
         }
     }
     func add(_ user:Bool,_ text:String) {
+        if user {UISound69.shared.play(.command)}
         if !user { spokenWords = PhoneVoiceControl.words(text) }
         lines.append(Line(user:user,text:text));if lines.count>60 {lines.removeFirst()}
     }
@@ -1319,6 +1335,7 @@ import ActivityKit
     func foreground(_ yes: Bool) {
         active = yes
         if yes {
+            videos69.becameActive()
             if !wakeEnabled && UserDefaults.standard.bool(forKey:"jarvis.wakeOptIn") { setWakeEnabled(true) }
             if wakeEnabled, wake.conversationOpen, studioMode == nil { showingFace = true }
             connect()

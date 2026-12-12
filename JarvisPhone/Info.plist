@@ -22,7 +22,7 @@
     <key>UIBackgroundModes</key><array><string>audio</string></array>
     <key>NSMicrophoneUsageDescription</key><string>Reconhecer “Oi Jarvis” durante a escuta opcional e transmitir sua fala ao Jarvis no PC quando você usa o botão de conversa.</string>
     <key>NSCameraUsageDescription</key><string>Usar a câmera no Vida Real para AR, gestos, Libras, desenho e leitura local de textos e veículos. Outras análises só enviam imagens quando você as solicita explicitamente.</string>
-    <key>NSPhotoLibraryAddUsageDescription</key><string>Salvar em Fotos as imagens que você capturar pelo JARVIS.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key><string>Salvar automaticamente em Fotos os vídeos que você pedir ao JARVIS e as imagens capturadas.</string>
     <key>NSLocationWhenInUseUsageDescription</key><string>O Jarvis usa sua localização para clima, mapas e céu. Para localizar aviões, envia a região aproximada à adsb.lol. Ao pedir uma rota, o Mapas da Apple recebe a partida e o destino.</string>
     <key>NSRemindersFullAccessUsageDescription</key><string>Salvar os lembretes que você criar pelo JARVIS no app Lembretes.</string>
     <key>UILaunchScreen</key><dict/>

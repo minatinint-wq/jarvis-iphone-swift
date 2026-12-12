@@ -1,0 +1,54 @@
+[
+  {
+    "cue": "reveal",
+    "file": "jarvis-ui69-reveal.wav",
+    "duration_seconds": 0.4865,
+    "sample_rate": 48000,
+    "channels": 1,
+    "peak_dbfs": -9.0,
+    "rms_dbfs": -23.7,
+    "bytes": 46748,
+    "sha256": "841bc1c1a424e8729fa05c5b693ebfb9d643198e12f6e4fafc527cac0879a339",
+    "source": "ElevenLabs Sound Effects v3 \u00b7 user account \u00b7 generated for JARVIS",
+    "processing": "130\u20136500Hz, tiny fades, peak -9dBFS; app playback gain 0.32; native device volume preserved"
+  },
+  {
+    "cue": "command",
+    "file": "jarvis-ui69-command.wav",
+    "duration_seconds": 0.4865,
+    "sample_rate": 48000,
+    "channels": 1,
+    "peak_dbfs": -9.0,
+    "rms_dbfs": -24.9,
+    "bytes": 46748,
+    "sha256": "8a80cab25611d5b1b913ed40bc1bca5f901169519f8e039229377a52828a551f",
+    "source": "ElevenLabs Sound Effects v3 \u00b7 user account \u00b7 generated for JARVIS",
+    "processing": "130\u20136500Hz, tiny fades, peak -9dBFS; app playback gain 0.32; native device volume preserved"
+  },
+  {
+    "cue": "success",
+    "file": "jarvis-ui69-success.wav",
+    "duration_seconds": 0.4865,
+    "sample_rate": 48000,
+    "channels": 1,
+    "peak_dbfs": -9.0,
+    "rms_dbfs": -28.1,
+    "bytes": 46748,
+    "sha256": "b7a5fe6a68d5e173664462f2c6c8ae91d9d7e0960fc00234e71a916dc3cd3352",
+    "source": "ElevenLabs Sound Effects v3 \u00b7 user account \u00b7 generated for JARVIS",
+    "processing": "130\u20136500Hz, tiny fades, peak -9dBFS; app playback gain 0.32; native device volume preserved"
+  },
+  {
+    "cue": "warning",
+    "file": "jarvis-ui69-warning.wav",
+    "duration_seconds": 0.4865,
+    "sample_rate": 48000,
+    "channels": 1,
+    "peak_dbfs": -9.0,
+    "rms_dbfs": -25.6,
+    "bytes": 46748,
+    "sha256": "e1a1aee8f9d01d1854b9c0204e2ebfe02aa3701920f6b2a823bc12109c68cca6",
+    "source": "ElevenLabs Sound Effects v3 \u00b7 user account \u00b7 generated for JARVIS",
+    "processing": "130\u20136500Hz, tiny fades, peak -9dBFS; app playback gain 0.32; native device volume preserved"
+  }
+]
