@@ -73,6 +73,7 @@ enum WallARCommand: Equatable {
     case createHere(LiveCreation), creationHelp
     case colorTransfer(ColorTransferCommand), handTools
     case solarVisor(SolarVisorCommand)
+    case reference68(String)
     case model(String), resizeObject(Float), moveObject(Float,Float), saveMap, room(String), desktop
     case character(String), headset(Bool), recover, keyboard(Bool),wristMenu
     case addObject, undoPoint, refreshLibrary, remoteHybrid(Bool), remoteKeyboard(Bool), signHand(SpatialSignHand)

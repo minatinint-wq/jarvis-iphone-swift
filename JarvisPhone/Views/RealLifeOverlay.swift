@@ -459,6 +459,7 @@ enum RealLifeHUDLayout {
             Text(primary(row)).font(.system(size:headset ? 13:14,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.85).foregroundStyle(.white)
             HStack(spacing:7) {
                 if let color=row.color { Text(color.capitalized) }
+                if row.recalled68 { Text("VISTO ANTES") }
                 Text(score)
             }.font(.system(size:10,weight:.medium,design:.monospaced)).foregroundStyle(.white.opacity(0.67))
             if let record=row.registration { Text(record.hudText).font(.system(size:10,weight:.medium)).foregroundStyle(tint(row)).lineLimit(1) }

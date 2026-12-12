@@ -314,6 +314,7 @@ enum SpatialTheme: String, CaseIterable {
     @Published var persistenceStatus = "Mapa ainda não salvo."
     @Published var roomName = "Ambiente 1"
     private var worldID = UUID()
+    var referenceWorldID68: UUID { worldID }
     private var rooms = [SpatialRoom(id:UUID(),name:"Ambiente 1",origin:SpatialArchive.values(matrix_identity_float4x4))]
     private var records: [UUID:SpatialObjectRecord] = [:]
     private var restored: [UUID:SpatialObjectRecord] = [:]

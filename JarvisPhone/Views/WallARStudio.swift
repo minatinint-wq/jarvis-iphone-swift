@@ -83,6 +83,11 @@ enum WallMeasureMode { case none, outline, opening }
     private var recoveryTimer:Task<Void,Never>?
     private var recoveryDelay:Duration = .seconds(20)
     private var pendingMapReset=false
+    private let reference68=RoomReference68()
+    private var referenceApplying68=false
+    private var referenceTask68:Task<Void,Never>?
+    private var referenceEpoch68=UUID()
+
     private let coaching=ARCoachingOverlayView()
     @Published var measureMode = WallMeasureMode.none
     @Published var pointsCount = 0
@@ -278,6 +283,7 @@ enum WallMeasureMode { case none, outline, opening }
                 self.spatial.markDirty();self.spatial.saveMap(force:true)
             }
         }
+        reference68.onStatus = { [weak self] text in self?.notice=text;self?.feedback(text) }
         spatial.portalSnapshot = { [weak self] in self?.portal.snapshot() }
         liveWall=LiveWallEffect(view:view)
         liveWall.onFeedback = { [weak self] in self?.feedback($0) }
@@ -375,9 +381,10 @@ enum WallMeasureMode { case none, outline, opening }
                 else if self.panel.visible { self.panel.reposition() }
             }
         }
-        hands.onLandmarks = { [weak self] hands,time in self?.realLife.landmarks(hands,time:time) }
+        hands.onLandmarks = { [weak self] hands,time in self?.realLife.prioritizeHand68(!hands.isEmpty);self?.realLife.landmarks(hands,time:time) }
         hands.onSample = { [weak self] sample in
             guard let self else { return }
+            self.realLife.prioritizeHand68(sample != nil)
             if self.handleColorHand(sample) { return }
             if self.interactionReady,!self.realLife.paused,self.realLife.mode == .vision,!self.panel.visible,!self.desktop.isDragging,!self.recoveryBusy,self.realLife.materialPlacement67.hand(sample) {return}
             if self.realLife.interactiveHand(sample, size:self.view.bounds.size) { return }
@@ -568,6 +575,11 @@ enum WallMeasureMode { case none, outline, opening }
             view.prepare(Array(materials.values)) { ready in continuation.resume(returning:ready) }
         }
         guard !stopped else { return }
+        await reference68.load()
+        guard !stopped else {return}
+        if initialMap != nil,reference68.record?.world==spatial.referenceWorldID68 {
+            _=reference68.startSearch(at:ProcessInfo.processInfo.systemUptime)
+        }
         prepared=ready;started=true
         if foreground { remote.start() }
         if foreground {
@@ -584,6 +596,10 @@ enum WallMeasureMode { case none, outline, opening }
         updateRecognitionPriority()
         let shouldReset=reset || pendingMapReset
         let config = SpatialCaptureProfile.configuration(scanning:scanning)
+        if reference68.searching,let image=reference68.image {
+            config.detectionImages=[image];config.maximumNumberOfTrackedImages=1
+        }
+
         if pendingCreation != nil { config.planeDetection.formUnion([.horizontal,.vertical]) }
         if colorArmed { config.planeDetection.insert(.vertical) }
         if (liveWall.capturing || roomRegistering || colorArmed),ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) { config.sceneReconstruction = .meshWithClassification }
@@ -728,6 +744,7 @@ enum WallMeasureMode { case none, outline, opening }
         panel.close(recordChange:false);desktop.close(recordChange:false);portal.clear(recordChange:false)
         roomWall.clear();liveWall.clear();spatial.suspendSavedMap()
         spatial.rememberScene=resumeForest || resumePortal
+        if reference68.image != nil {_=reference68.startSearch(at:ProcessInfo.processInfo.systemUptime)}
         savedMapSuspended=true;initialMap=nil;mapStarted=false;planes.removeAll();occluders.values.forEach{$0.removeFromParentNode()};occluders.removeAll()
         poseStability.reset();tracking=false;interactionReady=false;run(reset:true)
         if resumePortal { beginPortal() } else if resumeForest { beginForestRegistration() } else { calibrateCurrentRoom() }
@@ -790,6 +807,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
 
     func changeMap(restore source: URL?) {
+        referenceEpoch68=UUID();referenceTask68?.cancel();referenceTask68=nil;reference68.stop();realLife.clearDetectionMemory68()
         guard started,!recoveryBusy else { return };recoveryBusy=true;localizationTimedOut=false
         let hadDesktop=desktop.visible,savedScale=desktop.snapshot()?.scale ?? 0.7
         scanTask?.cancel();scanTask=nil;scanning=false
@@ -855,6 +873,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
 
     func stop() {
+        referenceEpoch68=UUID();referenceTask68?.cancel();referenceTask68=nil;reference68.stop()
         cancelColorTransfer(refresh:false);creationTimeout?.cancel();creationMessageTimer?.cancel();pendingCreation=nil
         remote.stop()
         realLife.stop()
@@ -1186,6 +1205,8 @@ enum WallMeasureMode { case none, outline, opening }
         }
     }
     func apply(_ command: WallARCommand) {
+        if case .reference68(let text)=command {handleReference68(text);return}
+
         if command == .handTools {
             cancelColorTransfer()
             realLife.setMode(.vision)
@@ -1218,7 +1239,7 @@ enum WallMeasureMode { case none, outline, opening }
         if command.requiresSpatialWorkspace { cancelCreation() }
         if command.requiresSpatialWorkspace { realLife.setMode(.vision);spatial.rememberScene=true;spatial.markDirty() }
         switch command {
-        case .createHere, .colorTransfer, .solarVisor, .handTools:break
+        case .createHere, .colorTransfer, .solarVisor, .handTools, .reference68:break
         case .creationHelp:
             cancelCreation()
             showCreationMessage("Posso montar um robô, uma árvore ou uma luminária de 10 a 300 centímetros. Diga, por exemplo, cria um robô azul de 80 centímetros.")
@@ -1323,6 +1344,56 @@ enum WallMeasureMode { case none, outline, opening }
         }
     }
 
+    private func handleReference68(_ text:String) {
+        guard let action=LocalWorkspace68.parse(text) else{return}
+        if action == .forgetReference {reference68.forget();run();return}
+        if action == .recover {
+            guard !referenceApplying68 else{return}
+            if reference68.startSearch(at:ProcessInfo.processInfo.systemUptime) {run()}
+            return
+        }
+        guard action == .remember,!referenceApplying68 else{return}
+        referenceTask68?.cancel()
+        let own=referenceEpoch68
+        referenceTask68=Task { [weak self] in
+            guard let self else{return}
+            let world=self.spatial.referenceWorldID68
+            let anchor=await self.reference68.capture(view:self.view,world:world,localized:self.interactionReady && self.roomWall.aligned && !self.scanning)
+            guard !Task.isCancelled,!self.stopped,self.referenceEpoch68==own,self.spatial.referenceWorldID68==world,let anchor else{return}
+            for old in self.view.session.currentFrame?.anchors ?? [] where old.name==RoomReference68.name {self.view.session.remove(anchor:old)}
+            self.view.session.add(anchor:anchor);self.spatial.markDirty();self.spatial.saveMap(force:true)
+        }
+    }
+    private func restoreReference68(_ delta:simd_float4x4) {
+        guard !referenceApplying68,let record=reference68.record else{return}
+        // If the same map already recovered normally, don't move its origin again.
+        if tracking,projectionContinuity.localizedOnce,!spatial.recovering,!savedMapSuspended {
+            notice="Referência encontrada. O quarto já está localizado; mantive o alinhamento atual.";feedback(notice);run();return
+        }
+        referenceApplying68=true;let own=referenceEpoch68
+        referenceTask68=Task { [weak self] in
+            guard let self else{return}
+            defer {self.referenceApplying68=false}
+            do {
+                let archive=try await Task.detached(priority:.utility){try SpatialArchive.load()}.value
+                guard !Task.isCancelled,!self.stopped,self.foreground,self.referenceEpoch68==own,archive?.world==record.world else {
+                    self.notice="A referência pertence a outro mapa. Cadastre novamente depois de alinhar o quarto.";self.run();return
+                }
+                // Load records only after matching the private map identity.
+                self.spatial.stopMoving();self.panel.close(recordChange:false);self.desktop.close(recordChange:false);self.portal.clear(recordChange:false);self.roomWall.clear()
+                self.spatial.resetLiveScene(newWorld:false)
+                guard let map=try await self.spatial.loadMap(mappingOnly:!self.environmentRequested,resumeRememberedScene:self.environmentRequested),self.spatial.referenceWorldID68==record.world else {self.run();return}
+                guard !Task.isCancelled,!self.stopped,self.foreground,self.referenceEpoch68==own else{return}
+                self.view.session.setWorldOrigin(relativeTransform:delta)
+                self.initialMap=nil;self.savedMapSuspended=false;self.mapStarted=true
+                self.poseStability.reset();self.tracking=false;self.interactionReady=false;self.projectionContinuity.reset();self.realLife.clearDetectionMemory68()
+                for anchor in map.anchors where !(anchor is ARImageAnchor) {self.view.session.add(anchor:anchor)}
+                self.recoveryTimer?.cancel();self.recoveryTimer=nil;self.localizationTimedOut=false
+                self.run();self.notice="Referência reconhecida. Conferindo as âncoras do quarto antes de liberar os objetos.";self.feedback(self.notice)
+            } catch {self.notice="Não consegui recuperar a referência. O mapa salvo foi preservado.";self.run();self.feedback(self.notice)}
+        }
+    }
+
     func feedback(_ text: String) {
         let now = ProcessInfo.processInfo.systemUptime
         guard now-lastFeedback > 0.8 else { return }
@@ -1364,6 +1435,13 @@ enum WallMeasureMode { case none, outline, opening }
         // Reading existing anchor poses is distinct from scanning surfaces or
         // rebuilding meshes. This also recovers callbacks hidden by a renderer.
         receiveTrackedAnchors(frame.anchors)
+        if reference68.tick(at:frame.timestamp) {run()}
+        if reference68.searching,!referenceApplying68,case .normal=frame.camera.trackingState {
+            for image in frame.anchors.compactMap({$0 as? ARImageAnchor}) {
+                if let delta=reference68.observe(image,at:frame.timestamp) {restoreReference68(delta);break}
+            }
+        }
+
         let normal: Bool,transient: Bool
         switch frame.camera.trackingState {
         case .normal: normal=true;transient=false

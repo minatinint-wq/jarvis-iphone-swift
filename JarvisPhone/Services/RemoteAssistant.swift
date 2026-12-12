@@ -18,6 +18,7 @@ import ActivityKit
     @Published private(set) var liveVision = false
     private var localSpeechJob: Task<Void, Never>?
     private var replyCache = JarvisReplyCache()
+    private var localCommands68 = LocalCommands68()
     private var captureReply: String?
     private var capturePCM = Data()
     private static let quickReplies: [String: Data] = {
@@ -807,7 +808,8 @@ import ActivityKit
     }
     func runSpatialCommand(_ text: String) async {
         quietUntilCalled=false
-        let value=PhoneIntentPhrases.normalized(text)
+        let value=PhoneIntentPhrases.normalized(localCommands68.canonical(text,at:ProcessInfo.processInfo.systemUptime) ?? text)
+        if LocalWorkspace68.parse(value) != nil { await say(value,fromSpatialPanel:true);return }
         if let mode=RealLifeMode.command(value) {
             if mode == .cars,studioMode == "wallAR" { realLifeAction="identificar veiculo";_=openIdentificationWorkspace();return }
             if openRealLife(mode:mode),let action=Self.realLifeLocalAction(value) { realLifeAction=action }
@@ -822,10 +824,24 @@ import ActivityKit
         await say(text,fromSpatialPanel:true)
     }
     func say(_ text:String, fromSpatialPanel: Bool = false) async {
-        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if PhoneVoiceControl.isMute(value) { muteUntilCalled(); return }
         guard !quietUntilCalled else { message = "Em silêncio. Diga “Oi, Jarvis”."; return }
         guard active, !value.isEmpty, value.count <= 2000, !busy, !recording, localRequest == nil else { return }
+        if let canonical=localCommands68.canonical(value,at:ProcessInfo.processInfo.systemUptime) { value=canonical }
+        if let action=LocalWorkspace68.parse(value) {
+            if action == .voice || action == .ambient {
+                wake.setNoiseProfile68(ambient:action == .ambient)
+                let reply=action == .voice ? "Filtro de voz ativado. Vou priorizar a conversa." : "Sons ambiente priorizados por doze segundos. Depois o filtro de voz volta automaticamente."
+                add(true,text);speakJarvis(reply);return
+            }
+            if action == .remember || action == .recover || action == .forgetReference {
+                if studioMode == "wallAR" || openStudio("wallAR") { wallARRequest=WallARRequest(command:.reference68(value)) }
+                return
+            }
+            if studioMode == "wallAR" || openIdentificationWorkspace() { realLifeAction=value }
+            return
+        }
         let localWords=PhoneVoiceControl.wakeBody(value) ?? PhoneVoiceControl.words(value)
         if let solar=SolarVisorCommand.parse(localWords) {
             if studioMode=="wallAR" || openStudio("wallAR") {
@@ -951,6 +967,7 @@ import ActivityKit
     static func extraLifeAction63(_ text:String)->String? {
         let s=PhoneVoiceControl.wakeBody(text) ?? PhoneVoiceControl.words(text)
         if case .language(let code)?=ARTranslationCommand67.parse(s),let language=["pt":"portugues","en":"ingles","es":"espanhol","fr":"frances","de":"alemao","it":"italiano","ja":"japones"][code] {return "traduzir para "+language}
+        if LocalWorkspace68.parse(s) != nil { return s }
         if AdvancedLife67.recognizes(s) || ARTranslationCommand67.parse(s) != nil || WorkbenchAction.parse(s) != nil || FieldUtilityCommand.parse(s) != nil || VisualMemoryCommand.parse(s) != nil {return s}
         return nil
     }

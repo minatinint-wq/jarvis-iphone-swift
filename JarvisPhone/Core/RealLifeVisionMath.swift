@@ -53,6 +53,7 @@ struct RealLifeDetection:Identifiable {
     var type:String?
     var plant:PlantVisualMatch?
     var repeatedDetection=false
+    var recalled68=false
     var visibleEvidence:Bool { confidence>=0.5 || (repeatedDetection && confidence>=0.32) }
     var isPlant:Bool { Self.canonical(label) == "potted plant" }
     var visualName:String { plant?.qualifiedName ?? carMatch?.name ?? device?.name ?? title }
@@ -90,7 +91,7 @@ struct RealLifeTracks {
             var result=value
             if let match=previous.filter({$0.label==value.label && !used.contains($0.id)})
                 .max(by:{Self.iou($0.box,value.box)<Self.iou($1.box,value.box)}),Self.iou(match.box,value.box)>0.25 {
-                result.id=match.id;result.repeatedDetection=true;result.plate=match.plate;result.color=match.color;result.model=match.model;result.type=match.type;result.carMatch=match.carMatch;result.device=match.device;result.registration=match.registration
+                result.id=match.id;result.repeatedDetection=true;result.plate=match.plate;result.color=match.color;result.model=match.model;result.type=match.type;result.carMatch=match.carMatch;result.device=match.device;result.registration=match.registration;result.plant=match.plant;result.recalled68=match.recalled68
             }
             used.insert(result.id);seen[result.id]=time;return result
         }
@@ -104,7 +105,11 @@ struct RealLifeTracks {
     }
     mutating func commit(_ values:[RealLifeDetection]) {
         let updated=Dictionary(uniqueKeysWithValues:values.map{($0.id,$0)})
-        last=last.map{updated[$0.id] ?? $0}
+        last=last.map { old in
+            let next=updated[old.id] ?? values.first{$0.label==old.label && $0.box==old.box} ?? old
+            if next.id != old.id {seen[next.id]=seen[old.id]}
+            return next
+        }
     }
 }
 

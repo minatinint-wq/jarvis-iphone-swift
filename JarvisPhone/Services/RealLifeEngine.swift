@@ -20,6 +20,7 @@ struct RealLifeFrameResult {
     var text:[RealLifeText]=[]
     var message:String=""
     var milliseconds:Double=0
+    var memorySummary68=""
 }
 
 /// Single-flight inference. Never opens a camera and never transmits a frame.
@@ -87,6 +88,17 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
     private var detector:VNCoreMLModel?
     private var modelError:String?
     private var tracks=RealLifeTracks()
+    private var memory68=DetectionMemory68()
+    func clearMemory68() { queue.async { [self] in memory68.clear();tracks=RealLifeTracks() } }
+    private func signature68(_ image:CIImage,region:CGRect)->[UInt8] {
+        let rect=VNImageRectForNormalizedRect(region,Int(image.extent.width),Int(image.extent.height)).intersection(image.extent)
+        guard rect.width>8,rect.height>8 else{return []}
+        let crop=image.cropped(to:rect).transformed(by:CGAffineTransform(translationX:-rect.minX,y:-rect.minY))
+            .transformed(by:CGAffineTransform(scaleX:8/rect.width,y:8/rect.height))
+        var rgba=[UInt8](repeating:0,count:256)
+        rgba.withUnsafeMutableBytes{context.render(crop,toBitmap:$0.baseAddress!,rowBytes:32,bounds:CGRect(x:0,y:0,width:8,height:8),format:.RGBA8,colorSpace:CGColorSpaceCreateDeviceRGB())}
+        return stride(from:0,to:256,by:4).map{UInt8((Int(rgba[$0])+Int(rgba[$0+1])+Int(rgba[$0+2]))/3)}
+    }
     private var votes:[UUID:RealLifePlateVote]=[:]
     private var carClassifier:CarVisualClassifier?
     private var carClassifierError=false
@@ -159,6 +171,15 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                             return RealLifeDetection(label:obs.label,box:box,confidence:obs.confidence)
                         }
                         result.detections=tracks.update(detections,time:time)
+                        var signatures=[UUID:[UInt8]]()
+                        for row in result.detections.prefix(8) where row.label != "person" {
+                            if let obs=observations.first(where:{$0.label==row.label && Self.displayBox($0.boundingBox,orientation:orientation,transform:transform)==row.box}) {
+                                signatures[row.id]=signature68(image,region:obs.boundingBox)
+                            }
+                        }
+                        result.detections=memory68.recall(result.detections,signatures:signatures,at:time)
+                        tracks.commit(result.detections)
+
                         if mode.identifiesObjects && enrich {
                             func observation(for row:RealLifeDetection)->Observation? {
                                 observations.first{$0.label==row.label && Self.displayBox($0.boundingBox,orientation:orientation,transform:transform)==row.box}
@@ -170,7 +191,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                                 let rect=CGRect(x:r.minX*image.extent.width,y:r.minY*image.extent.height,width:r.width*image.extent.width,height:r.height*image.extent.height).intersection(image.extent)
                                 guard rect.width>=32,rect.height>=32,let crop=context.createCGImage(image,from:rect) else { continue }
                                 result.detections[index].color=Self.bodyColor(crop,vehicle:false)
-                                if row.label=="cell phone",time-lastDeviceRead>=1.2,!isSuspended() {
+                                if row.label=="cell phone",row.device==nil,time-lastDeviceRead>=1.2,!isSuspended() {
                                     lastDeviceRead=time
                                     let ocr=VNRecognizeTextRequest();ocr.recognitionLevel = .accurate;ocr.usesLanguageCorrection=false
                                     if (try? VNImageRequestHandler(cgImage:crop).perform([ocr])) != nil {
@@ -194,12 +215,12 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                                     for line in ocr.results ?? [] { if let text=line.topCandidates(1).first { vote.observe(text.string,confidence:text.confidence,time:time) } }
                                     votes[vehicle.id]=vote
                                 }
-                                result.detections[index].plate=votes[vehicle.id]?.confirmed
+                                result.detections[index].plate=votes[vehicle.id]?.confirmed ?? vehicle.plate
                                 result.detections[index].color=Self.bodyColor(crop)
                                 result.detections[index].type=["bus":"ônibus","truck":"caminhão","motorcycle":"moto"][vehicle.label]
                                 // A second model names the car by appearance. At most one
                                 // crop per 0.9 s; the live AR camera is never paused for it.
-                                if !isSuspended(),vehicle.label=="car",rect.width>=96,rect.height>=64 {
+                                if !isSuspended(),vehicle.label=="car",vehicle.carMatch==nil,rect.width>=96,rect.height>=64 {
                                     if carClassifier==nil && !carClassifierError {
                                         do { carClassifier=try CarVisualClassifier() } catch { carClassifierError=true }
                                     }
@@ -252,7 +273,7 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                                 } else { scenePlantVote=PlantVisualVote() }
                             }
                             for i in plants {
-                                result.detections[i].plant=plantVotes[result.detections[i].id]?.match
+                                result.detections[i].plant=plantVotes[result.detections[i].id]?.match ?? result.detections[i].plant
                             }
                             if plants.isEmpty,(vegetationInScene || plantRequested),time-scenePlantVote.sampledAt<1.5,let m=scenePlantVote.match {
                                 result.sceneTags.insert(RealLifeSceneTag(name:m.qualifiedName,confidence:m.score,biological:true,plant:m),at:0)
@@ -272,6 +293,9 @@ final class RealLifeFrameProcessor:@unchecked Sendable {
                             return RealLifeText(text:text.string,box:box,confidence:text.confidence)
                         }
                     }
+                    memory68.commit(result.detections,at:time)
+                    let names=Set(memory68.entries.values.filter{$0.hits>=2}.map{$0.row.visualName}).sorted().prefix(12)
+                    result.memorySummary68=names.isEmpty ? "Ainda não confirmei objetos nesta sessão." : "Já vi nesta sessão: "+names.joined(separator:", ")+". Isso não confirma que continuam na câmera agora."
                     if result.message.isEmpty { result.message=modelError ?? (mode == .translate ? (result.text.isEmpty ? "Não consegui ler. Aproxime o texto e melhore a luz." : "Texto lido no iPhone.") : "Reconhecimento local · \(result.detections.count) objetos") }
                 } catch { result.message="Não consegui analisar este quadro. A câmera continua ativa; melhore a luz e tente novamente." }
                 result.milliseconds=(ProcessInfo.processInfo.systemUptime-start)*1000
@@ -473,6 +497,15 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         status = value == .libras ? "Letras e gestos locais · mostre uma mão inteira por um instante." : value == .strings ? "Pinça no espaço livre, estique e solte para criar. Puxe uma corda existente para tocar." : value == .sketch ? "Indicador estendido desenha. Abra a mão para interromper o traço." : value == .camera ? "Captura protegida na mesma câmera. Imagens exportadas têm fundo borrado." : "Modo \(value.title) · a câmera continua aberta."
     }
     func togglePause() { setPaused(!paused) }
+    private var budget68=PerceptionBudget68()
+    private var handPriorityUntil68 = -Double.infinity
+    private(set) var memorySummary68="Ainda não confirmei objetos nesta sessão."
+    func prioritizeHand68(_ present:Bool) {
+        if present {handPriorityUntil68=ProcessInfo.processInfo.systemUptime+0.55}
+    }
+    func clearDetectionMemory68() {
+        generation=UUID();processor.clearMemory68();memorySummary68="Memória de objetos desta sessão apagada.";detections=[];lastFrameTime = -.infinity
+    }
     func setSpatialCapturePriority(_ value:Bool) {
         guard spatialCapturePriority != value else { return }
         spatialCapturePriority=value;processor.setSuspended(value)
@@ -507,14 +540,19 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         }
         displayAspect=view.bounds.width/max(1,view.bounds.height)
         orientation=face == .landscapeLeft ? .down : face == .landscapeRight ? .up : face == .portraitUpsideDown ? .left : .right
-        guard !paused,!spatialCapturePriority,frame.timestamp-lastFrameTime>=max(ProcessInfo.processInfo.thermalState == .serious ? 0.8 : 0,identificationPending || yearRequested ? 0.35:(airStringGestureActive ? 1.0:translationActive67 ? 0.8:mode.frameInterval)) else { return }
+        let handPriority68=ProcessInfo.processInfo.systemUptime<handPriorityUntil68 || mode.capturesHands || airStringGestureActive
+        let interval68=max(translationActive67 ? 0.8:0,budget68.interval(hands:handPriority68,requested:identificationPending || yearRequested,thermal:ProcessInfo.processInfo.thermalState.rawValue))
+        if ProcessInfo.processInfo.systemUptime-lastDetectionArrival>2,!detections.isEmpty {detections=[]}
+        guard !paused,!spatialCapturePriority,frame.timestamp-lastFrameTime>=interval68 else { return }
         lastFrameTime=frame.timestamp
         let own=generation,selected=mode
         let transform=frame.displayTransform(for:face,viewportSize:view.bounds.size)
         let sampledCamera=frame.camera.transform
-        processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:.vision,readText:translationActive67 || fieldUtilities.needsOCR || workbench.needsOCR,enrich:(!selected.capturesHands && !airStringGestureActive) || identificationPending || yearRequested,plantRequested:identificationPending && identificationKind=="planta",plateTarget:yearRequested ? yearTarget:nil) { [weak self] result in
+        processor.submit(frame.capturedImage,orientation:orientation,transform:transform,time:frame.timestamp,mode:.vision,readText:translationActive67 || fieldUtilities.needsOCR || workbench.needsOCR,enrich:!handPriority68 && ProcessInfo.processInfo.thermalState.rawValue<2,plantRequested:identificationPending && identificationKind=="planta",plateTarget:yearRequested ? yearTarget:nil) { [weak self] result in
             Task { @MainActor in
                 guard let self,!self.stopped,self.generation==own,self.mode==selected,!self.paused,!self.spatialCapturePriority else { return }
+                self.budget68.observe(milliseconds:result.milliseconds)
+                self.memorySummary68=result.memorySummary68
                 self.receiveProduct(result.productCode)
                 self.fieldUtilities.receive(text:result.text)
                 self.translation67.receive(result.text)
@@ -602,6 +640,11 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         player.silence();airBoard.clear();airBoard.notePalette=map.notes;airBoard.mode = .automatic;airStringsVisible=false;musicMap=map;musicNotes=map.notes;music=RealLifeMusicGesture(map:map);status="Mapa de notas atualizado."
     }
     func handleAction(_ command:String)->String? {
+        if let action=LocalWorkspace68.parse(command) {
+            if action == .memory {return memorySummary68}
+            if action == .forgetObjects {clearDetectionMemory68();return memorySummary68}
+        }
+
         if AdvancedLife67.recognizes(command) {return handleAdvanced67(command)}
         if let action=ARTranslationCommand67.parse(command) {
             objectWillChange.send()

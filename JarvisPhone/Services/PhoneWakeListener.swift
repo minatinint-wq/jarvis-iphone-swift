@@ -58,6 +58,8 @@ private final class WakeAudioInput: @unchecked Sendable {
     private var rotation: Task<Void, Never>?
     private var muteDeadline: Task<Void, Never>?
     private var pendingMute = false
+    private var microphonePolicy68 = MicrophonePolicy68()
+    private var ambientReset68: Task<Void,Never>?
     var onMute: (() -> Void)?
     var isOutputEcho: ((String) -> Bool)?
     var isSpatialCallEnabled:(()->Bool)?
@@ -166,6 +168,7 @@ private final class WakeAudioInput: @unchecked Sendable {
     }
 
     func stop(releaseSession: Bool = true) {
+        ambientReset68?.cancel();ambientReset68=nil;microphonePolicy68.voice()
         AmbientCapture61.shared.setMicrophone(false)
         if engine != nil { AmbientSound61.shared.onCaptureModeChanged = nil }
         idleTimer?.cancel()
@@ -203,7 +206,7 @@ private final class WakeAudioInput: @unchecked Sendable {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = true
-        request.contextualStrings = ["Oi Jarvis", "Ei Jarvis", "Jarvis muta", "Jarvis", "Spotify", "lanterna", "luz do quarto"] + SpatialCreatureVoice.profiles.map{$0.name}
+        request.contextualStrings = ["Oi Jarvis", "Ei Jarvis", "Jarvis muta", "Jarvis", "Spotify", "lanterna", "luz do quarto", "salvar referência do quarto", "recuperar referência do quarto", "memória de objetos", "filtro de voz"] + SpatialCreatureVoice.profiles.map{$0.name}
         input.replace(request)
         recognition = recognizer.recognitionTask(with: request) { @Sendable [weak self] result, error in
             let text = result?.bestTranscription.formattedString
@@ -273,10 +276,23 @@ private final class WakeAudioInput: @unchecked Sendable {
         endConversation() // Also discards the previous recognition request and its timers.
     }
 
+    func setNoiseProfile68(ambient:Bool) {
+        ambientReset68?.cancel();ambientReset68=nil
+        if ambient {
+            microphonePolicy68.ambient(at:now)
+            ambientReset68=Task { [weak self] in
+                try? await Task.sleep(for:.seconds(12))
+                guard !Task.isCancelled,let self else{return}
+                self.microphonePolicy68.voice();self.updateMicrophoneProcessing()
+            }
+        } else {microphonePolicy68.voice()}
+        updateMicrophoneProcessing()
+    }
+
     private func updateMicrophoneProcessing() {
         // Preserve environmental calls while listening. Restore echo cancellation
         // during Jarvis playback so that the local interruption command still works.
-        engine?.inputNode.isVoiceProcessingBypassed = AmbientSound61.shared.enabled && !paused
+        engine?.inputNode.isVoiceProcessingBypassed = microphonePolicy68.bypass(at:now,speaking:paused)
     }
 
     private func restart(afterFailure: Bool) {
