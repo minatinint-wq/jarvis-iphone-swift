@@ -60,6 +60,13 @@ class VideoTests(unittest.TestCase):
             v.capture_progress(JOB)
         progress=json.loads((v.directory(JOB)/'progress.json').read_text('utf-8'))
         self.assertEqual(api.calls,2);self.assertEqual(progress['step'],4)
+    def test_remote_complete_is_not_local_download_complete(self):
+        with patch.object(v,'launch'):v.submit(OWNER,'A realistic small robot walking',JOB)
+        v.atomic(v.directory(JOB)/'progress.json',{'stage':'complete','at':v.time.time()})
+        public=v.public(v.read(JOB))
+        self.assertEqual(public['stage'],'downloading')
+        with self.assertRaisesRegex(ValueError,'VIDEO_NOT_READY'):
+            v.handle({'action':'chunk','owner':OWNER,'job_id':JOB,'offset':0})
     def test_real_chunk_roundtrip_and_owner_isolation(self):
         import base64,hashlib
         data=b'\x00\x00\x00\x18ftyp'+bytes(range(256))*1600

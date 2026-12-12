@@ -54,6 +54,10 @@ def public(state):
     if state["stage"] not in TERMINAL and state["stage"] != "downloading" and progress.exists():
         try:
             e = json.loads(progress.read_text("utf-8"))
+            if e["stage"] == "complete":
+                # Rendering is done, but the local MP4 has not passed download
+                # and checksum validation yet. Never flash back to "queued".
+                state.update(stage="downloading",eta_seconds=None,eta_measured=False)
             if e["stage"] not in {"complete", "failed"}:
                 state.update(stage=e["stage"], updated_at=e["at"])
                 for key in ("step", "gpu"):
