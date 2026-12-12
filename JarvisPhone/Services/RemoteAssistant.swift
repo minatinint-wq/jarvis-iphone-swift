@@ -828,6 +828,10 @@ import ActivityKit
     func runSpatialCommand(_ text: String) async {
         quietUntilCalled=false
         let value=PhoneIntentPhrases.normalized(localCommands68.canonical(text,at:ProcessInfo.processInfo.systemUptime) ?? text)
+        if SpatialWorkspace72.parse(value) != nil {realLifeAction=value;return}
+        if let command=WallARCommand.parse(value,inStudio:true),case .headset=command {
+            wallARRequest=WallARRequest(command:command);return
+        }
         if VideoIntent69.matches(value) {await say(text,fromSpatialPanel:true);return}
         if LocalWorkspace68.parse(value) != nil { await say(value,fromSpatialPanel:true);return }
         if let mode=RealLifeMode.command(value) {
@@ -847,6 +851,10 @@ import ActivityKit
         var value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if PhoneVoiceControl.isMute(value) { muteUntilCalled(); return }
         guard !quietUntilCalled else { message = "Em silêncio. Diga “Oi, Jarvis”."; return }
+        if active,SpatialWorkspace72.parse(value) != nil {
+            if studioMode=="wallAR" || openRealLife(mode:.vision) {realLifeAction=value}
+            return
+        }
         guard active, !value.isEmpty, value.count <= 2000, !busy, !recording, localRequest == nil else { return }
         if let canonical=localCommands68.canonical(value,at:ProcessInfo.processInfo.systemUptime) { value=canonical }
         if VideoIntent69.matches(value) {

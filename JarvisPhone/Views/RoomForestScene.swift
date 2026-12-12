@@ -157,8 +157,10 @@ import SwiftUI
         for p in planes.sorted(by:{$0.extent.x*$0.extent.z > $1.extent.x*$1.extent.z}) where p.alignment == .vertical && (p.classification == .wall || p.classification == .none) {
             let c=p.transform*SIMD4(p.center,1),n=SIMD3(p.transform.columns.1.x,0,p.transform.columns.1.z)
             guard simd_length(n)>0.8,p.extent.x*p.extent.z>0.4 else { continue }
-            walls.append(.init(center:SIMD3(c.x,c.y,c.z),normal:simd_normalize(n),low:0,high:0,bottom:c.y-p.extent.z/2,top:c.y+p.extent.z/2))
+            let normal=simd_normalize(n),tangent=simd_normalize(simd_cross(SIMD3<Float>(0,1,0),normal)),u=simd_dot(SIMD3(c.x,c.y,c.z),tangent)
+            walls.append(.init(center:SIMD3(c.x,c.y,c.z),normal:normal,low:u-p.extent.x/2,high:u+p.extent.x/2,bottom:c.y-p.extent.z/2,top:c.y+p.extent.z/2))
         }
+        walls=RoomForestRegistration.structuralWalls(walls+RoomForestRegistration.measuredWalls72(points))
         return .init(floor:floor,walls:walls,points:points)
     }
     static func cut(base:SCNGeometry,assignments:Data,opening:RoomDoorwayOpening)->(SCNGeometry,Data) {

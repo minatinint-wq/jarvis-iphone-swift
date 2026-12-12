@@ -129,7 +129,7 @@ enum WallARCommand: Equatable {
         if inStudio,["calibrar floresta","alinhar floresta","alinhar quarto","alinhar captura","alinhar scan","configurar captura do quarto","reconhecer meu quarto","reconhecer o quarto","alinhar quarto automaticamente"].contains(s) { return .registerForest }
         if ["abrir portal","abre o portal","abrir portal na parede","abre um portal na parede","cria um portal","criar portal","portal na parede","portal de parede"].contains(s) { return .portal }
         if inStudio,["fechar portal","fecha o portal","remover portal","apagar portal"].contains(s) { return .closePortal }
-        if ["modo vr box","vr box","ativar vr box","abrir vr box","modo oculos","ativar modo oculos"].contains(s) { return .headset(true) }
+        if ["modo vr box","vr box","ativar vr box","abrir vr box","modo oculos","ativar modo oculos","modo vr","abrir modo vr","ativar modo vr","abrir modo oculos","ativar oculos","colocar os oculos"].contains(s) { return .headset(true) }
         if inStudio,["sair do vr box","sair vr","desativar vr box","modo celular","sair do modo oculos"].contains(s) { return .headset(false) }
         if inStudio,["recuperar posicao","recupera a posicao","recupere a posicao","recuperar sem apagar","retomar vr","retoma o vr","recuperar visor","recuperar mapa"].contains(s) { return .recover }
         if inStudio,["teclado","abrir teclado","abre o teclado","mostrar teclado","mostrar teclado virtual","digitar no computador","modo digitar"].contains(s) { return .keyboard(true) }

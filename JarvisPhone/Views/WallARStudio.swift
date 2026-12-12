@@ -72,6 +72,7 @@ enum WallMeasureMode { case none, outline, opening }
     private var desktopResumeScale:Float=0.7
     private(set) var videoRunning=false
     var onHeadsetFrame:((ARFrame)->Void)?
+    var onHeadsetCamera72:((ARFrame)->Void)?
     private var interactionReady=false
     private var poseStability=SpatialPoseStability()
     private var activeVideoFormat: ARConfiguration.VideoFormat?
@@ -228,7 +229,9 @@ enum WallMeasureMode { case none, outline, opening }
                 guard !Task.isCancelled,self.roomRegistrationID==registrationID else { return }
                 let frame=self.view.session.currentFrame
                 let meshCount=self.roomMeshes.count,verticalPlanes=self.planes.values.filter{$0.alignment == .vertical}.count
-                let capture=RoomForestScene.live(meshes:Array(self.roomMeshes.values),planes:Array(self.planes.values))
+                let meshes=Array(self.roomMeshes.values),planes=Array(self.planes.values)
+                let capture=await Task.detached(priority:.utility) {RoomForestScene.live(meshes:meshes,planes:planes)}.value
+                guard !Task.isCancelled,self.roomRegistrationID==registrationID else{return}
                 self.roomRegistering=false;self.roomAlignmentInProgress=true;self.scanning=false;self.run()
                 if let frame,case .limited(.relocalizing)=frame.camera.trackingState,
                    self.projectionContinuity.shouldReleaseUnlocalizedSavedMap(hasSavedMap:self.initialMap != nil,suspended:self.savedMapSuspended) {
@@ -896,7 +899,8 @@ enum WallMeasureMode { case none, outline, opening }
         kit.conjuration71={ [weak self] enabled in
             guard let self else{return}
             self.powers70.setJutsu71(enabled);self.hands.jutsuEnabled71=enabled
-            if enabled {self.cancelColorTransfer(refresh:false);self.cancelCreation();self.realLife.setMode(.vision)}
+            self.realLife.setExclusiveJutsu72(enabled);self.desktop.suspendForMode72(enabled)
+            if enabled {self.cancelRoomRecovery();self.liveWall.cancel();self.roomWall.cancelMatching();self.roomSetupPresented=false;self.cancelColorTransfer(refresh:false);self.cancelCreation();self.realLife.setMode(.vision);self.panel.close(recordChange:false)}
         }
         kit.jutsuGuide71={ [weak self] power in self?.powers70.guideJutsu71(power) }
         powers70.onJutsuHUD71={ [weak self] state in self?.realLife.mega70.ritualHUD71(state) }
@@ -1313,6 +1317,9 @@ enum WallMeasureMode { case none, outline, opening }
         }
     }
     func apply(_ command: WallARCommand) {
+        if realLife.mega70.conjuring71 {
+            switch command {case .headset,.lens:break;default:realLife.mega70.stop()}
+        }
         if case .reference68(let text)=command {handleReference68(text);return}
 
         if command == .handTools {
@@ -1532,8 +1539,12 @@ enum WallMeasureMode { case none, outline, opening }
         receive(frame)
     }
     func session(_ session: ARSession, didUpdate frame: ARFrame) { receive(frame) }
-    private func receive(_ frame: ARFrame) {
-        guard foreground, !stopped,!fatal,frameInput.accept(frame.timestamp) else { return }
+    private func receive(_ input: ARFrame) {
+        guard foreground,!stopped,!fatal else{return}
+        let current=view.session.currentFrame
+        let frame=current.flatMap{$0.timestamp>input.timestamp ? $0:nil} ?? input
+        guard frameInput.accept(frame.timestamp) else{return}
+        if headset {onHeadsetCamera72?(frame)}
         updateRecognitionPriority()
         hands.update(frame,view:view,enabled:!webWindowVisible && !fatal && !roomWall.matching && !roomSetupPresented)
         // A street scene can never match the saved bedroom. Its live 2D pixels remain valid.
@@ -1578,21 +1589,21 @@ enum WallMeasureMode { case none, outline, opening }
         // Extend the visual map once after walking into another area and stopping.
         // This does not restart surface reconstruction or update meshes per frame.
         spatial.persistenceTick(frame,allowExpansion:interactionReady)
-        spatial.setVisible(projected && !comparing)
+        spatial.setVisible(projected && !comparing && !realLife.exclusiveJutsu72)
         updateCreation(frame,stable:interactionReady && projected)
         if good && normal && !comparing {
             if scanning { spatial.validateSupports(frame) }
             else { spatial.reuseLocalizedSupports() }
         }
-        if good && !comparing { spatial.stepSimulation(frame.timestamp);roomWall.frameCyberpunk(frame) }
+        if good && !comparing && !realLife.exclusiveJutsu72 { spatial.stepSimulation(frame.timestamp);roomWall.frameCyberpunk(frame) }
         panel.setTracking(panel.wristMenu ? interactionReady : readiness.panelReady)
         desktop.setTracking(readiness.desktopReady)
-        roomWall.setTracking(good,preserveProjection:projected && !comparing)
+        roomWall.setTracking(good && !realLife.exclusiveJutsu72,preserveProjection:projected && !comparing && !realLife.exclusiveJutsu72)
         liveWall.setTracking(good)
-        portal.frame(frame,stable:interactionReady)
-        forestGame.frame(time:frame.timestamp,stable:interactionReady && roomWall.forestActive && !panel.visible && !spatial.placing)
-        if gameRequested,roomWall.aligned,!forestGame.enabled { forestGame.start(room:roomWall);run() }
-        if interactionReady,forestWanted,roomWall.aligned,!roomWall.forestActive { setRoomForest(true,announce:false) }
+        portal.frame(frame,stable:interactionReady && !realLife.exclusiveJutsu72)
+        forestGame.frame(time:frame.timestamp,stable:interactionReady && !realLife.exclusiveJutsu72 && roomWall.forestActive && !panel.visible && !spatial.placing)
+        if !realLife.exclusiveJutsu72,gameRequested,roomWall.aligned,!forestGame.enabled { forestGame.start(room:roomWall);run() }
+        if !realLife.exclusiveJutsu72,interactionReady,forestWanted,roomWall.aligned,!roomWall.forestActive { setRoomForest(true,announce:false) }
         // Vision's 2D skeleton does not need a mapped room or an active module.
         // Spatial actions remain gated in onSample above, separately from drawing.
         if headset { onHeadsetFrame?(frame) }
@@ -1856,25 +1867,32 @@ struct WallCameraView: UIViewRepresentable {
             }
             if let webModule {
                 SpatialWebWindow(module:webModule) { self.webModule=nil;controller.panel.open(.dashboard,tracking:controller.tracking) }.id(webModule.rawValue)
-            } else if !controller.headset && !immersive {
+            } else if !controller.headset {
             VStack(spacing:10) {
                 HStack(spacing:12) {
+                    if !immersive {
                     Button { model.studioMode=nil } label: { Image(systemName:"xmark").frame(width:36,height:36) }.accessibilityLabel("Fechar Cenário 3D")
                     VStack(alignment:.leading,spacing:2) {
                         Text("Vida Real").font(.subheadline.weight(.semibold))
                         Text(controller.tracking ? "Mapa localizado" : controller.spatial.recovering ? "Recuperando mapa" : "Mapeando")
                             .font(.caption2).foregroundStyle(controller.tracking ? .cyan : .secondary)
                     }
+                    }
                     Spacer(minLength:0)
+                    HStack(spacing:6) {
                     Button { controller.panel.open(.dashboard,tracking:controller.tracking) } label: {
                         Image(systemName:"square.grid.2x2").frame(width:36,height:36)
                     }.accessibilityLabel("Abrir menu projetado")
-                }.padding(10).background(.black.opacity(0.72),in:RoundedRectangle(cornerRadius:16))
-                if model.realLifeMode == .vision && (controller.localizationTimedOut || controller.recoveryBusy) {
+                    Button { controller.setHeadset(true) } label: {
+                        Image(systemName:"visionpro").frame(width:36,height:36)
+                    }.accessibilityLabel("Ativar VR Box").accessibilityIdentifier("jarvis.vrbox.activate")
+                    }.padding(immersive ? 4:0).background(.black.opacity(immersive ? 0.65:0),in:Capsule())
+                }.padding(10).background(.black.opacity(immersive ? 0:0.72),in:RoundedRectangle(cornerRadius:16))
+                if !immersive,model.realLifeMode == .vision && (controller.localizationTimedOut || controller.recoveryBusy) {
                     SpatialRecoveryControls(controller:controller)
                 }
                 Spacer()
-                SpatialDesktopControls(desktop:controller.desktop)
+                if !immersive {SpatialDesktopControls(desktop:controller.desktop)}
 
             }.padding(12)
             }
@@ -2004,6 +2022,7 @@ struct WallCameraView: UIViewRepresentable {
                 controller.panel.hand(nil);_=controller.desktop.hand(nil);controller.spatial.hand(nil)
                 if mode != .vision { controller.cancelColorTransfer();controller.cancelCreation() }
                 controller.realLife.setMode(mode)
+                if mode != .vision,!controller.realLife.mega70.conjuring71 {model.wallARFeedback("Modo "+mode.title+" ativado.")}
                 controller.hands.setSkeletonVisible(mode != .camera && (!immersive || mode != .vision))
                 if mode.capturesHands { controller.panel.close(recordChange:false) }
                 else { controller.resumeRoomRecoveryIfNeeded() }
@@ -2044,10 +2063,11 @@ struct WallCameraView: UIViewRepresentable {
         guard controller.started, let request = model.wallARRequest else { return }
         model.wallARRequest = nil
         switch request.command {
-        case .createHere,.colorTransfer,.solarVisor,.handTools: webModule=nil;menuSheet=nil
+        case .createHere,.colorTransfer,.solarVisor,.handTools,.headset: webModule=nil;menuSheet=nil
         default:break
         }
         if case .panel(let target) = request.command {
+            if controller.realLife.mega70.conjuring71 {controller.realLife.mega70.stop()}
             if target == .youtube || target == .browser { controller.panel.open(target,tracking:controller.tracking);return }
             webModule=nil
         }

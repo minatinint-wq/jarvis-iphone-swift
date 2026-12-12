@@ -160,7 +160,7 @@ struct ScannedRoomManifest:Decodable {
     }
     func registerAutomatically(_ live:RoomForestRegistration.Capture) async -> Bool {
         guard let source=sourceCapture() else { return false }
-        let fit=await Task.detached(priority:.userInitiated) { RoomForestRegistration.fit(source:source,live:live) }.value
+        let fit=await Task.detached(priority:.utility) { RoomForestRegistration.fit(source:source,live:live) }.value
         guard !Task.isCancelled else { return false }
         guard let fit else { status="Não confirmei um encaixe único. Diga calibrar floresta e mostre o piso, duas paredes formando um canto e um móvel.";return false }
         clear();let anchor=ARAnchor(name:"JarvisScannedRoom",transform:fit.pose);install(anchor);view.session.add(anchor:anchor)

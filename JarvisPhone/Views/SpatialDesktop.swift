@@ -1,6 +1,7 @@
 import ARKit
 import SceneKit
 import SwiftUI
+import ImageIO
 
 struct SpatialDesktopRecord: Codable {
     var anchor: UUID
@@ -21,7 +22,10 @@ struct SpatialDesktopRecord: Codable {
     private var anchor: ARAnchor?
     private var sequence=0
     private var pending: UUID?
+    private var pendingAction:String?
+    private let local72=SpatialDesktopLAN72()
     private var sentAt=0.0
+    private var retryAfter72=0.0
     private var queuedInput: [[String:Any]]=[]
     private var focusToken:String?
     private var autoFocusHandled:String?
@@ -56,9 +60,30 @@ struct SpatialDesktopRecord: Codable {
     private var offset=SIMD3<Float>.zero
     private var dragDepth:Float=0
     private var tracking=false
+    private var requestedTracking72=false,suspendedForMode72=false
+    func suspendForMode72(_ enabled:Bool) {
+        guard suspendedForMode72 != enabled else{return}
+        suspendedForMode72=enabled;setTracking(requestedTracking72)
+    }
     var progress: Double { max(gesture.progress,max(keyGesture.progress,headerGesture.progress)) }
 
-    init(view: ARSCNView) { self.view=view }
+    init(view: ARSCNView) {
+        self.view=view
+        local72.canActivate={ [weak self] in self.map{$0.queuedInput.isEmpty && ($0.pending==nil || $0.pendingAction=="frame")} ?? false }
+        local72.onFrame={ [weak self] frame in
+            guard let self,self.visible,self.tracking else{return}
+            self.applyImage72(frame.image,width:frame.width,height:frame.height,sequence:frame.sequence)
+            self.updateFocus72(frame.focus);self.status="PC ao vivo · rede local · dois dedos rolam"
+        }
+        local72.onReply={ [weak self] data in
+            guard let self,self.visible,self.tracking else{return}
+            if data["ok"] as? Bool != true {self.status=data["message"] as? String ?? "Não confirmei o comando."}
+            self.updateFocus72(data)
+        }
+        local72.onDisconnect={ [weak self] in
+            guard let self else{return};self.sequence=0;self.status="Retomando a transmissão do PC…"
+        }
+    }
     #if DEBUG
     func preview() {
         build(anchor:ARAnchor(name:"JarvisDesktop",transform:matrix_identity_float4x4),scale:0.7)
@@ -130,7 +155,9 @@ struct SpatialDesktopRecord: Codable {
         let scale=root.simdScale;root.simdTransform=anchor.transform;root.simdScale=scale;self.anchor=anchor
     }
 
-    func setTracking(_ value: Bool) {
+    func setTracking(_ requested: Bool) {
+        requestedTracking72=requested
+        let value=requested && !suspendedForMode72
         root?.isHidden = !value || !visible
         guard value != tracking || (value && loop == nil && visible) else { return };tracking=value
         if value && visible {
@@ -138,13 +165,13 @@ struct SpatialDesktopRecord: Codable {
                 while !Task.isCancelled {
                     guard let self,self.visible,self.tracking else { return }
                     let now=ProcessInfo.processInfo.systemUptime
-                    if self.pending != nil,now-self.sentAt>7 { self.pending=nil;self.queuedInput=[];self.sequence=0;self.status="A ponte não atualizou a tela. Tentando reconectar…" }
-                    if self.pending == nil { self.request(["action":"frame"]) }
-                    try? await Task.sleep(for:.milliseconds(200))
+                    if !self.local72.active,self.pending != nil,now-self.sentAt>3 { self.pending=nil;self.pendingAction=nil;self.queuedInput=[];self.sequence=0;self.retryAfter72=now+0.5;self.status="A ponte não atualizou a tela. Tentando reconectar…" }
+                    if !self.local72.active,self.pending == nil,now>=self.retryAfter72 { self.request(["action":"frame"]) }
+                    try? await Task.sleep(for:.milliseconds(33))
                 }
             }
         } else {
-            loop?.cancel();loop=nil;gesture.reset();palmScale=SpatialPalmScale();pending=nil;queuedInput=[];scroll=SpatialDesktopScroll();keyGesture.reset();headerGesture.reset()
+            loop?.cancel();loop=nil;local72.stop();gesture.reset();palmScale=SpatialPalmScale();pending=nil;pendingAction=nil;sequence=0;queuedInput=[];scroll=SpatialDesktopScroll();keyGesture.reset();headerGesture.reset()
             if dragging { finishDrag() }
             send?(["action":"stop","requestId":UUID().uuidString])
         }
@@ -152,34 +179,56 @@ struct SpatialDesktopRecord: Codable {
 
     private func request(_ job: [String:Any]) {
         guard visible,tracking else { return }
-        let id=UUID();pending=id;sentAt=ProcessInfo.processInfo.systemUptime
-        var packet=job;packet["requestId"]=id.uuidString;packet["sequence"]=sequence;send?(packet)
+        let id=UUID();pending=id;pendingAction=job["action"] as? String;sentAt=ProcessInfo.processInfo.systemUptime
+        var packet=job;packet["requestId"]=id.uuidString;packet["sequence"]=sequence;packet["protocol72"]=true;send?(packet)
     }
 
     func receive(_ bytes: Data) {
         guard let data=try? JSONSerialization.jsonObject(with:bytes) as? [String:Any],
               let requestID=data["requestId"] as? String,requestID==pending?.uuidString else { return }
-        pending=nil
-        guard data["ok"] as? Bool == true else { queuedInput=[];sequence=0;focusToken=nil;status=data["message"] as? String ?? "Desktop indisponível.";return }
-        if let encoded=data["image"] as? String,encoded.count<350000,let bytes=Data(base64Encoded:encoded),let image=UIImage(data:bytes),
+        if !local72.active,data["ok"] as? Bool == true,let encoded=data["image"] as? String,encoded.count<350000,let jpeg=Data(base64Encoded:encoded) {
+            Task { [weak self] in
+                let image=await Task.detached(priority:.userInitiated) { ()->UIImage? in
+                    guard let source=CGImageSourceCreateWithData(jpeg as CFData,nil),let cg=CGImageSourceCreateImageAtIndex(source,0,[kCGImageSourceShouldCacheImmediately:true] as CFDictionary),cg.width<=1920,cg.height<=1200 else{return nil}
+                    return UIImage(cgImage:cg)
+                }.value
+                guard let self,self.visible,self.tracking,self.pending?.uuidString==requestID else{return}
+                self.finishReceive72(data,image:image)
+            }
+        } else {finishReceive72(data,image:nil)}
+    }
+    private func finishReceive72(_ data:[String:Any],image:UIImage?) {
+        pending=nil;pendingAction=nil
+        guard !local72.active else{return}
+        guard data["ok"] as? Bool == true else { queuedInput=[];sequence=0;focusToken=nil;retryAfter72=ProcessInfo.processInfo.systemUptime+0.5;status=data["message"] as? String ?? "Desktop indisponível.";return }
+        retryAfter72=0
+        if let image,
            let width=data["width"] as? Int,let height=data["height"] as? Int,width>0,height>0 {
-            let newHeight=0.64*CGFloat(height)/CGFloat(width),changed=abs((screen?.height ?? 0)-newHeight)>0.005
-            screen?.height=newHeight;screen?.firstMaterial?.diffuse.contents=image
-            if changed { renderControls() }
-            sequence=data["sequence"] as? Int ?? 0;status="PC ao vivo · dois dedos rolam · três dedos abrem o teclado"
+            applyImage72(image,width:width,height:height,sequence:data["sequence"] as? Int ?? 0)
+            status="PC ao vivo · dois dedos rolam · três dedos abrem o teclado"
         }
+        updateFocus72(data)
+        if let offer=data["transport72"] as? [String:Any] {local72.offer(offer)}
+        if !queuedInput.isEmpty { request(queuedInput.removeFirst()) }
+    }
+    private func applyImage72(_ image:UIImage,width:Int,height:Int,sequence:Int) {
+        let newHeight=0.64*CGFloat(height)/CGFloat(width),changed=abs((screen?.height ?? 0)-newHeight)>0.005
+        screen?.height=newHeight;screen?.firstMaterial?.diffuse.contents=image;self.sequence=sequence
+        if changed {renderControls()}
+    }
+    private func updateFocus72(_ data:[String:Any]) {
         if let token=focusToken,token != autoFocusHandled,data["focusToken"] as? String == token,data["focusKnown"] as? Bool == true {
             autoFocusHandled=token
             if data["focusEditable"] as? Bool == true,!keyboardVisible { keyboardVisible=true;automaticKeyboard=true;renderControls() }
             else if data["focusEditable"] as? Bool == false,automaticKeyboard { keyboardVisible=false;automaticKeyboard=false;renderControls() }
         }
-        if !queuedInput.isEmpty { request(queuedInput.removeFirst()) }
     }
 
     func input(_ job: [String:Any]) {
         guard sequence>0,visible,tracking else { return }
         var packet=job
         if packet["action"] as? String == "click" { let token=UUID().uuidString;focusToken=token;packet["focusToken"]=token }
+        if local72.active {packet["sequence"]=sequence;packet["requestId"]=UUID().uuidString;local72.input(packet);return}
         if pending != nil {
             if packet["action"] as? String == "scroll",let amount=packet["delta"] as? Int,
                let last=queuedInput.last,last["action"] as? String == "scroll",let previous=last["delta"] as? Int,abs(previous+amount)<=5 {

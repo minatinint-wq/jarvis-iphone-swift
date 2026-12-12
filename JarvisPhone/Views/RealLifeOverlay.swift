@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
     var headset:Bool
     var clean:Bool
     @Environment(\.scenePhase) private var scenePhase
-    private var ambientActive: Bool { scenePhase == .active && !engine.paused }
+    private var ambientActive: Bool { scenePhase == .active && !engine.paused && !engine.exclusiveJutsu72 }
     @State private var showModes=false
     @State private var showReply=false
     private var hudReply:String { assistant.realLifeReply.isEmpty ? engine.identification:assistant.realLifeReply }
@@ -29,7 +29,7 @@ import UniformTypeIdentifiers
                     }
                 }.allowsHitTesting(false)
             } else { content }
-            if !headset && !clean {
+            if !headset && !clean && !engine.exclusiveJutsu72 {
                 VStack {
                     Spacer()
                     if showModes { controls }
@@ -98,7 +98,13 @@ import UniformTypeIdentifiers
             if let url=engine.exportedFile { RealLifeShare(items:[url]) }
         }
     }
-    private var content:some View {
+    @ViewBuilder private var content:some View {
+        if engine.exclusiveJutsu72 {
+            MegaHUD70(kit:engine.mega70).padding(.trailing,12).padding(.bottom,28)
+                .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottomTrailing).allowsHitTesting(false)
+        } else {normalContent72}
+    }
+    private var normalContent72:some View {
         GeometryReader { bounds in
             ZStack(alignment:.topLeading) {
                 RealLifeScannerHUD(detections:engine.recognitionNotice != nil ? []:engine.detections,headset:headset,showDetails:!showReply || hudReply.isEmpty)

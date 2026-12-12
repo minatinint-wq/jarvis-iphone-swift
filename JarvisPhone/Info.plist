@@ -79,7 +79,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Conectar aos seus aparelhos WLED/Home Assistant e trocar tokens UWB com outro Jarvis quando você ativa o localizador.</string>
+	<string>Transmitir a tela do seu PC pela rede local, conectar WLED/Home Assistant e trocar tokens UWB quando você ativa esses recursos.</string>
 	<key>NSNearbyInteractionUsageDescription</key>
 	<string>Medir distância e direção até outro aparelho participante quando você ativa o localizador do Mega Kit.</string>
 	<key>NSBonjourServices</key>

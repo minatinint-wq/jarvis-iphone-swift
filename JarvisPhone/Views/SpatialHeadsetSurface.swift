@@ -242,6 +242,7 @@ final class SpatialEyeCompositor {
     private var busy=false
     private var generation=0
     private var lastPresented = -Double.infinity
+    private var budget72=HeadsetBudget72()
     var compositor:SpatialEyeCompositor? { worker?.compositor }
     var eyeFrames:[CGRect] { SpatialEyeLayout.frames(size:bounds.size) }
     init(controller:WallARController) {
@@ -253,6 +254,7 @@ final class SpatialEyeCompositor {
         leftOverlay.isUserInteractionEnabled=false;rightOverlay.isUserInteractionEnabled=false
         leftOverlay.clipsToBounds=true;rightOverlay.clipsToBounds=true
         controller.onHeadsetFrame={ [weak self] frame in self?.render(frame) }
+        controller.onHeadsetCamera72={ [weak self] frame in self?.camera72(frame) }
     }
     required init?(coder:NSCoder) { fatalError("init(coder:) has not been implemented") }
     func configure(headset:Bool) {
@@ -263,6 +265,8 @@ final class SpatialEyeCompositor {
                 guard let device=MTLCreateSystemDefaultDevice() else { throw CocoaError(.coderInvalidValue) }
                 let compositor=try SpatialEyeCompositor(device:device)
                 let eyes=[SpatialHeadsetEye(device:device),SpatialHeadsetEye(device:device)]
+                budget72=HeadsetBudget72()
+                for eye in eyes {eye.renderScale72(budget72.scale)}
                 eyes[0].outerCorners=[.topLeft,.bottomLeft];eyes[1].outerCorners=[.topRight,.bottomRight]
                 self.eyes=eyes
                 originalCamera=primary.pointOfView;originalBackground=primary.scene.background.contents;originalDelegate=primary.delegate
@@ -309,7 +313,6 @@ final class SpatialEyeCompositor {
         let orientation=window?.windowScene?.interfaceOrientation ?? .landscapeRight
         // Same physical, clipped video layers as Holo Comandos. Camera delivery
         // does not wait for SceneKit, drawable acquisition or world localization.
-        displayCamera(frame.capturedImage,orientation:orientation,time:frame.timestamp)
         let transform=simd_inverse(frame.camera.viewMatrix(for:orientation))
         let projection=frame.camera.projectionMatrix(for:orientation,viewportSize:primary.bounds.size,zNear:0.01,zFar:20)
         inputCamera.simdTransform=transform;inputCamera.camera?.projectionTransform=SCNMatrix4(projection);primary.pointOfView=inputCamera
@@ -319,9 +322,20 @@ final class SpatialEyeCompositor {
         let stamp=generation,size=bounds.size,pointSize=primary.bounds.size,eyes=eyeFrames
         let packet=SpatialHeadsetPacket(frame:frame,orientation:orientation,pointSize:pointSize,outputSize:size,eyes:eyes,transform:transform,projection:projection)
         renderQueue.async { [weak self] in
-            worker.render(packet)
-            Task { @MainActor [weak self] in if let self,self.generation==stamp { self.busy=false } }
+            worker.render(packet) { [weak self] milliseconds in
+                Task { @MainActor [weak self] in
+                    guard let self,self.generation==stamp else{return}
+                    self.busy=false
+                    if self.budget72.observe(milliseconds:milliseconds,thermal:ProcessInfo.processInfo.thermalState.rawValue) {
+                        for eye in self.eyes {eye.renderScale72(self.budget72.scale)}
+                    }
+                }
+            }
         }
+    }
+    private func camera72(_ frame:ARFrame) {
+        guard headset,controller?.videoRunning==true else{return}
+        displayCamera(frame.capturedImage,orientation:window?.windowScene?.interfaceOrientation ?? .landscapeRight,time:frame.timestamp)
     }
     @discardableResult func displayCamera(_ pixels:CVPixelBuffer,orientation:UIInterfaceOrientation,time:Double)->Bool {
         guard headset,eyes.count==2 else { return false }
@@ -361,6 +375,10 @@ final class SpatialEyeCompositor {
         addSubview(world)
     }
     required init?(coder:NSCoder) { fatalError("init(coder:) has not been implemented") }
+    func renderScale72(_ scale:Double) {
+        world.contentScaleFactor=UIScreen.main.scale*CGFloat(min(0.90,max(0.65,scale)))
+        setNeedsLayout()
+    }
     override func layoutSubviews() {
         super.layoutSubviews();world.frame=bounds
         let shape=CAShapeLayer()
@@ -404,8 +422,11 @@ private final class SpatialHeadsetWorker:@unchecked Sendable {
     let layers:[CAMetalLayer]
     let scene:SCNScene
     init(compositor:SpatialEyeCompositor,layers:[CAMetalLayer],scene:SCNScene) { self.compositor=compositor;self.layers=layers;self.scene=scene }
-    func render(_ packet:SpatialHeadsetPacket) {
+    func render(_ packet:SpatialHeadsetPacket,completed:@escaping @Sendable (Double)->Void) {
+        let began=ProcessInfo.processInfo.systemUptime
         autoreleasepool {
+            var submitted=false
+            defer{if !submitted {completed((ProcessInfo.processInfo.systemUptime-began)*1000)}}
             // Drawable waits and shader preparation must never block ARKit,
             // hand input, voice or the main run loop. Only one packet is queued.
             let drawables=layers.compactMap{$0.nextDrawable()}
@@ -420,7 +441,12 @@ private final class SpatialHeadsetWorker:@unchecked Sendable {
                 blit.copy(from:visible,sourceSlice:0,sourceLevel:0,sourceOrigin:MTLOrigin(x:0,y:0,z:0),sourceSize:size,to:drawable.texture,destinationSlice:0,destinationLevel:0,destinationOrigin:MTLOrigin(x:0,y:0,z:0))
             }
             blit.endEncoding()
-            for drawable in drawables { command.present(drawable) };command.commit()
+            command.addCompletedHandler { buffer in
+                let gpu=buffer.gpuEndTime-buffer.gpuStartTime
+                completed((gpu>0 ? gpu:ProcessInfo.processInfo.systemUptime-began)*1000)
+            }
+            for drawable in drawables { command.present(drawable) }
+            submitted=true;command.commit()
         }
     }
 }

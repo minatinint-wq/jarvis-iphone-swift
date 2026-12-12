@@ -490,6 +490,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     }
     var hasPrivateDetections:Bool { !detections.isEmpty || !text.isEmpty }
     func setMode(_ value:RealLifeMode) {
+        if value != .vision,mega70.conjuring71 {mega70.stop()}
         guard mode != value else { return }
         cancelYearRequest()
         identificationTimeout?.cancel();identificationPending=false;identification="";identificationReply=nil;lastDetectionArrival = -.infinity
@@ -504,6 +505,16 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         status = value == .libras ? "Letras e gestos locais · mostre uma mão inteira por um instante." : value == .strings ? "Pinça no espaço livre, estique e solte para criar. Puxe uma corda existente para tocar." : value == .sketch ? "Indicador estendido desenha. Abra a mão para interromper o traço." : value == .camera ? "Captura protegida na mesma câmera. Imagens exportadas têm fundo borrado." : "Modo \(value.title) · a câmera continua aberta."
     }
     func togglePause() { setPaused(!paused) }
+    private(set) var exclusiveJutsu72=false
+    func setExclusiveJutsu72(_ enabled:Bool) {
+        guard exclusiveJutsu72 != enabled else{return}
+        objectWillChange.send();exclusiveJutsu72=enabled;generation=UUID();lastFrameTime = -.infinity
+        identificationTimeout?.cancel();identificationPending=false;identificationReply=nil;detections=[];text=[];sign=nil;carAnnouncements=[]
+        if enabled {
+            player.silence();airBoard.resetGesture();airStringsVisible=false;drawing.hand(nil,drawing:false);signs.reset()
+            visualMemory.suspend();fieldUtilities.stop();workbench.suspend();translation67.suspend();suspendAdvanced67()
+        }
+    }
     private var budget68=PerceptionBudget68()
     private var handPriorityUntil68 = -Double.infinity
     private(set) var memorySummary68="Ainda não confirmei objetos nesta sessão."
@@ -533,6 +544,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
     }
     func frame(_ frame:ARFrame,view:ARSCNView) {
         guard !stopped else { return }
+        if exclusiveJutsu72 {pixels=frame.capturedImage;return}
         spatialView67=view;bindAdvanced67()
         if !paused {sound67.update(frame:frame,view:view);materialPlacement67.frame(frame,view:view)}
         pixels=frame.capturedImage
@@ -654,6 +666,9 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         player.silence();airBoard.clear();airBoard.notePalette=map.notes;airBoard.mode = .automatic;airStringsVisible=false;musicMap=map;musicNotes=map.notes;music=RealLifeMusicGesture(map:map);status="Mapa de notas atualizado."
     }
     func handleAction(_ command:String)->String? {
+        if SpatialWorkspace72.parse(command) == .normal {
+            _=mega70.handle("modo normal");setMode(.vision);paused=false;status="Modo normal · interfaces e módulos disponíveis.";return nil
+        }
         if mega70.handle(command) {return nil}
         if let action=LocalWorkspace68.parse(command) {
             if action == .memory {return memorySummary68}

@@ -73,6 +73,11 @@ struct MegaChoice70:Identifiable {
         conjuring71=false;conjuration71?(false);power?(nil);currentPower=nil
     }
     @discardableResult func handle(_ text:String)->Bool {
+        if let workspace=SpatialWorkspace72.parse(text) {
+            if workspace == .jutsu {beginConjurations71()}
+            else {stop();group=nil;title="Modo normal";present("Modo normal. Interfaces e módulos disponíveis.",announce:true)}
+            return true
+        }
         guard let command=MegaCommand70.parse(text) else{return false}
         switch command {
         case .conjurations:beginConjurations71()
@@ -105,20 +110,25 @@ struct MegaChoice70:Identifiable {
         power?(value);present(value.title+". "+value.instructions,announce:true);onChange?()
     }
     func beginConjurations71() {
+        let announce = !conjuring71
+        audio.stop();peers.stop();head.stop();player?.pause();player=nil;radioObservation=nil;bodyEnabled=false;bookArmed=false
         jutsuHUD71=JutsuHUD71()
         task?.cancel();generation=UUID();busy=false;choices=[];confirming=false;currentPower=nil;currentIntegration=nil;conjuring71=true
         title="Modo Jutsu";source="Selos locais · duas mãos";power?(nil);conjuration71?(true);closeMenu?()
-        present("Faça três selos com as duas mãos e abra as duas palmas para conjurar. Para sair, mantenha os dois punhos afastados por 1,4 segundo.")
+        present("Modo Jutsu. Reconhecimento de duas mãos. Faça três selos e abra as duas palmas.",announce:announce)
     }
     func ritualState71(_ power:Power70?,message:String,enabled:Bool) {
+        let changedMode=conjuring71 != enabled
+        if changedMode {conjuration71?(enabled)}
         if !enabled {jutsuHUD71=JutsuHUD71()}
-        currentPower=power;conjuring71=enabled;title=power.map{JutsuRecipe71.recipe($0).title} ?? "Modo Jutsu";source="Selos locais · duas mãos";present(message)
+        currentPower=power;conjuring71=enabled;title=power.map{JutsuRecipe71.recipe($0).title} ?? "Modo Jutsu";source="Selos locais · duas mãos";present(message,announce:changedMode && !enabled)
     }
     func ritualHUD71(_ state:JutsuHUD71) {
         guard conjuring71,state != jutsuHUD71 else{return}
         jutsuHUD71=state
     }
     func open(_ item:Integration70,argument:String="") {
+        if conjuring71 {conjuring71=false;conjuration71?(false);power?(nil);currentPower=nil;jutsuHUD71=JutsuHUD71()}
         task?.cancel();generation=UUID();let stamp=generation
         title=item.title;source=item.source;currentIntegration=item;choices=[];confirming=false;busy=true;bookArmed=false
         present("Preparando…");onMenu?()
