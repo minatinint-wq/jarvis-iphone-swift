@@ -385,7 +385,15 @@ enum WallMeasureMode { case none, outline, opening }
                 else if self.panel.visible { self.panel.reposition() }
             }
         }
-        hands.onLandmarks = { [weak self] hands,time in self?.realLife.prioritizeHand68(!hands.isEmpty);self?.realLife.landmarks(hands,time:time) }
+        hands.onLandmarks = { [weak self] observed,time in
+            guard let self else{return}
+            if self.realLife.mode.capturesHands && self.hands.jutsuEnabled71 {
+                self.powers70.setJutsu71(false);self.hands.jutsuEnabled71=false
+                self.realLife.mega70.ritualState71(nil,message:"Modo Jutsu desligado. Gestos do módulo atual liberados.",enabled:false)
+                return
+            }
+            self.realLife.prioritizeHand68(!observed.isEmpty);self.realLife.landmarks(observed,time:time)
+        }
         hands.onJutsuHands71 = { [weak self] observed,time in
             guard let self,self.powers70?.jutsuEnabled71==true else{return}
             var blocked=self.realLife.mode.capturesHands || self.realLife.paused || !self.foreground || self.fatal || self.webWindowVisible || self.roomSetupPresented || self.panel.isDragging || self.desktop.isDragging || self.realLife.mega70.configuration
