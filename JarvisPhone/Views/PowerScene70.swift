@@ -23,6 +23,11 @@ import UIKit
     private var score70=0
     private var knocked70=Set<ObjectIdentifier>()
     private(set) var selected:Power70?
+    private(set) var jutsuEnabled71=false
+    private var jutsu71=JutsuState71()
+    private var chakra71:SCNNode?
+    private var jutsuOrigin71:SIMD3<Float>?
+    var onJutsu71:((Power70?,String,Bool)->Void)?
     var feedback:((String)->Void)?
     var hitGame70:((CGPoint)->Void)?
     init(view:ARSCNView) {self.view=view;root.name="MegaKit70";view.scene.rootNode.addChildNode(root)}
@@ -30,15 +35,21 @@ import UIKit
     func palmPreview70(_ power:Power70)->SCNNode {let n=SCNNode();decorate(n,power:power);return n}
     #endif
     func select(_ power:Power70?) {
+        jutsuEnabled71=false;jutsu71.reset();chakra71?.removeFromParentNode();chakra71=nil;jutsuOrigin71=nil
         suspend();selected=power
         if let power {feedback?(power.title+". "+power.instructions)}
     }
     func suspend() {
+        if jutsuEnabled71 {
+            let engaged=selected != nil || !jutsu71.prefix.isEmpty || jutsu71.prepared != nil || chakra71 != nil
+            jutsu71.reset();selected=nil;chakra71?.removeFromParentNode();chakra71=nil;jutsuOrigin71=nil
+            if engaged {onJutsu71?(nil,"Sequência interrompida. Mostre as duas mãos para recomeçar.",true)}
+        }
         gesture.reset();dual70=false;chargeOrigin70=nil;lastSample=nil;palm?.removeFromParentNode();palm=nil
         if let held {held.physicsBody?.type = .dynamic};held=nil
     }
     func clear() {
-        suspend();selected=nil
+        suspend();selected=nil;jutsuEnabled71=false
         for anchor in anchors {view?.session.remove(anchor:anchor)}
         anchors=[];root.childNodes.forEach{$0.removeFromParentNode()};effects=[];models70=[];pins70=[];movable70.removeAllObjects()
     }
@@ -115,6 +126,10 @@ import UIKit
         return result
     }
     @discardableResult func hand(_ sample:SpatialHandSample?,blocked:Bool,stable:Bool)->Bool {
+        if jutsuEnabled71 {
+            if blocked || !stable {suspend();return false}
+            guard sample != nil,jutsu71.active != nil else{palm?.isHidden=true;return true}
+        }
         guard let power=selected else {return false}
         guard !blocked,stable,let sample,var p=position(sample) else {suspend();return false}
         if (power == .energy || power == .bow),let pair=sample.dualPinch,pair.count==2 {
@@ -122,6 +137,7 @@ import UIKit
             if let (eye,d)=ray(middle) {p=eye+d*min(0.9,max(0.25,simd_distance(eye,p)))}
         }
         lastSample=sample
+        if jutsuEnabled71,let center=jutsuOrigin71 {p=center}
         if power == .telekinesis {return telekinesis(sample)}
         if [.shield,.fire,.swarm,.whip,.bow,.energy].contains(power) {
             if palm==nil {let n=SCNNode();root.addChildNode(n);palm=n;decorate(n,power:power)}
@@ -134,6 +150,7 @@ import UIKit
             let scale=span.map{Float(min(2,max(0.5,$0/180)))} ?? (gesture.charging ? 1.25:0.75)
             palm?.simdScale=SIMD3(repeating:scale)
         }
+        if jutsuEnabled71 {return true}
         var ratio=sample.ratio
         if power == .energy || power == .bow {
             let pair=sample.observedPinchRatios70
@@ -185,11 +202,59 @@ import UIKit
         }
     }
     func castVoice() {
+        if jutsuEnabled71 {feedback?("No modo Jutsu, complete os selos e mostre as duas palmas para conjurar.");return}
         guard let power=selected,let view else {feedback?("Selecione um poder no Mega Kit.");return}
         guard case .normal?=view.session.currentFrame?.camera.trackingState else {feedback?("Aguarde a câmera estabilizar para lançar.");return}
         let point=lastSample?.point ?? CGPoint(x:view.bounds.midX,y:view.bounds.midY)
         guard let (eye,d)=ray(point) else {return}
         cast(point:point,origin:lastSample.flatMap(position) ?? eye+d*0.4,power:power)
+    }
+    func setJutsu71(_ enabled:Bool) {
+        jutsuEnabled71=false;suspend();selected=nil;jutsu71=JutsuState71();chakra71?.removeFromParentNode();chakra71=nil;jutsuOrigin71=nil
+        jutsuEnabled71=enabled
+    }
+    func guideJutsu71(_ power:Power70) {jutsu71.reset();jutsu71.expected=power}
+    func pairedJutsu71(_ hands:[[CGPoint?]],time:Double,blocked:Bool) {
+        guard jutsuEnabled71,let view else{return}
+        let stable:Bool
+        if case .normal?=view.session.currentFrame?.camera.trackingState {stable=true} else{stable=false}
+        let raw=hands.map{$0.map{$0.map{HandPoint71(Double($0.x),Double($0.y))}}}
+        let observation=JutsuPose71.observe(raw)
+        let engaged=selected != nil || !jutsu71.prefix.isEmpty || jutsu71.prepared != nil || chakra71 != nil
+        let event=jutsu71.update(observation,time:time,blocked:blocked || !stable)
+        if observation.paired,!blocked,stable {
+            let centers=hands.flatMap{joints->[CGPoint] in [0,5,9,13,17].compactMap{joints.indices.contains($0) ? joints[$0]:nil}}
+            if !centers.isEmpty {
+                let point=CGPoint(x:centers.map(\.x).reduce(0,+)/CGFloat(centers.count),y:centers.map(\.y).reduce(0,+)/CGFloat(centers.count))
+                if let (eye,direction)=ray(point) {jutsuOrigin71=eye+direction*0.55}
+            }
+        } else {jutsuOrigin71=nil}
+        if let center=jutsuOrigin71,let camera=view.session.currentFrame?.camera.transform {chakra71?.simdPosition=center;chakra71?.simdOrientation=simd_quatf(camera)}
+        switch event {
+        case .none:break
+        case .progress(let seals):
+            let completed=seals.map(\.title).joined(separator:" → ")
+            let matching=JutsuRecipe71.all.filter{Array($0.seals.prefix(seals.count))==seals}
+            let next=Array(Set(matching.compactMap{$0.seals.count>seals.count ? $0.seals[seals.count].title:nil})).sorted().joined(separator:" / ")
+            onJutsu71?(selected,"\(seals.count)/3 · "+completed+". Próximo: "+next,true)
+        case .prepared(let power):
+            selected=power;gesture.reset();palm?.removeFromParentNode();palm=nil;chakra71?.removeFromParentNode()
+            let seal=JutsuScene71.seal(power);chakra71=seal;root.addChildNode(seal)
+            if let center=jutsuOrigin71,let camera=view.session.currentFrame?.camera.transform {seal.simdPosition=center;seal.simdOrientation=simd_quatf(camera)}
+            onJutsu71?(power,"Selos completos. Mostre as duas palmas por um instante para conjurar.",true)
+        case .cast(let power):
+            guard let center=jutsuOrigin71 else{suspend();return}
+            chakra71?.runAction(.sequence([.scale(to:1.18,duration:0.18),.fadeOut(duration:0.45),.removeFromParentNode()]))
+            if ![Power70.shield,.telekinesis].contains(power) {cast(point:CGPoint(x:view.bounds.midX,y:view.bounds.midY),origin:center,power:power)}
+            else {UISound69.shared.play(.command)}
+            onJutsu71?(power,JutsuRecipe71.recipe(power).title+" conjurado. Faça outra sequência para trocar de jutsu.",true)
+        case .reset:
+            selected=nil;gesture.reset();palm?.removeFromParentNode();palm=nil;chakra71?.removeFromParentNode();chakra71=nil
+            if engaged {onJutsu71?(nil,"Sequência reiniciada. Mantenha os selos com as duas mãos visíveis.",true)}
+        case .exit:
+            setJutsu71(false);onJutsu71?(nil,"Modo Jutsu desligado. Gestos normais liberados.",false)
+        case .mismatch:onJutsu71?(selected,"Esse selo não inicia a sequência escolhida. Consulte o catálogo de jutsus.",true)
+        }
     }
     private func cast(point:CGPoint,origin:SIMD3<Float>,power:Power70) {
         guard let view,let (_,direction)=ray(point) else {return}

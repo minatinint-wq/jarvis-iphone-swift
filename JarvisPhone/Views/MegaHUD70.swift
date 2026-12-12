@@ -14,8 +14,9 @@ import SwiftUI
         VStack(alignment:.leading,spacing:5) {
             if let power=kit.currentPower {
                 Label(power.title,systemImage:"sparkles").font(.system(size:11,weight:.semibold))
-                Text("Pinça carrega · solte para lançar · “mão livre” desarma").font(.system(size:9)).foregroundStyle(.white.opacity(0.75)).lineLimit(2)
+                Text(kit.conjuring71 ? "Duas mãos · sequência de selos · duas palmas conjuram":"Pinça carrega · solte para lançar · “mão livre” desarma").font(.system(size:9)).foregroundStyle(.white.opacity(0.75)).lineLimit(2)
             }
+            if kit.conjuring71 && kit.currentPower==nil {Label("Modo Jutsu · mostre as duas mãos",systemImage:"hands.sparkles").font(.system(size:10)).lineLimit(2)}
             if kit.busy || now.timeIntervalSince(kit.changed)<12 {
                 HStack(spacing:6) {
                     if kit.busy {ProgressView().controlSize(.mini).tint(.cyan)}
@@ -27,7 +28,7 @@ import SwiftUI
         }
         .foregroundStyle(.white).padding(9).frame(maxWidth:260,alignment:.leading)
         .background(.black.opacity(0.65),in:RoundedRectangle(cornerRadius:12))
-        .opacity(kit.currentPower != nil || kit.busy || now.timeIntervalSince(kit.changed)<12 ? 1:0)
+        .opacity(kit.conjuring71 || kit.currentPower != nil || kit.busy || now.timeIntervalSince(kit.changed)<12 ? 1:0)
         .allowsHitTesting(false)
     }
 }

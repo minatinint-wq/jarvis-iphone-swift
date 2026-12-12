@@ -1,0 +1,26 @@
+name: Jutsu 71 portable core
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile the production Swift recognizer and gesture state machine
+        run: |
+          swiftc --version
+          python3 scripts/probe-jutsu71.py --emit "$RUNNER_TEMP/jutsu71"
+          swiftc -O "$RUNNER_TEMP/jutsu71/main.swift" -o "$RUNNER_TEMP/jutsu71/probe"
+      - name: Verify seals, recipes, occlusion, UI priority and smoothing
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/jutsu71/probe" | tee jutsu71-core.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jutsu71-core-evidence
+          path: jutsu71-core.json
+          if-no-files-found: warn

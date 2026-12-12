@@ -20,6 +20,9 @@ struct MegaChoice70:Identifiable {
     var choices:[MegaChoice70]=[]
     var currentIntegration:Integration70?
     var currentPower:Power70?
+    var conjuring71=false
+    var conjuration71:((Bool)->Void)?
+    var jutsuGuide71:((Power70)->Void)?
     var group:String?
     var confirming=false
     var confirmationDeadline=Date.distantPast
@@ -58,27 +61,30 @@ struct MegaChoice70:Identifiable {
     func stop() {
         generation=UUID();task?.cancel();task=nil;busy=false
         audio.stop();peers.stop();head.stop();player?.pause();player=nil;radioObservation=nil;bodyEnabled=false
-        currentPower=nil;power?(nil);choices=[];currentIntegration=nil;bookArmed=false;confirming=false
+        conjuring71=false;conjuration71?(false);currentPower=nil;power?(nil);choices=[];currentIntegration=nil;bookArmed=false;confirming=false
         present("Mão livre. Os gestos do computador continuam disponíveis.")
     }
     func suspend() {
         generation=UUID();task?.cancel();task=nil;busy=false
         audio.stop();peers.stop();head.stop();player?.pause();player=nil;radioObservation=nil;bodyEnabled=false;bookArmed=false
-        power?(nil);currentPower=nil
+        conjuring71=false;conjuration71?(false);power?(nil);currentPower=nil
     }
     @discardableResult func handle(_ text:String)->Bool {
         guard let command=MegaCommand70.parse(text) else{return false}
         switch command {
+        case .conjurations:beginConjurations71()
+        case .jutsuGuide(let power):beginConjurations71();jutsuGuide71?(power);present(JutsuRecipe71.recipe(power).title+" · "+JutsuRecipe71.recipe(power).sequence+". Depois mostre as duas palmas.")
+        case .sealGuide(let seal):present(seal.title+": "+seal.instructions)
         case .choose(let id):choices.first{$0.id.lowercased()==id.lowercased()}?.run()
         case .confirm:
             if confirming && Date()<confirmationDeadline {confirming=false;choices.first?.run()}
             else if confirming {confirming=false;choices=[];present("Confirmação vencida. Escolha a ação novamente.")}
         case .cancel:if confirming {confirming=false;choices=[];present("Ação cancelada.")}
         case .stopRadio:player?.pause();player=nil;radioObservation=nil;present("Rádio pausada.")
-        case .group(let value):group=value;choices=[];confirming=false;onMenu?();onChange?()
+        case .group(let value):task?.cancel();generation=UUID();busy=false;group=value;choices=[];confirming=false;onMenu?();onChange?()
         case .catalog:
-            group=nil;confirming=false;choices=[];currentIntegration=nil;title="Mega Kit";present("14 poderes + 21 integrações. Indicador parado por dois segundos escolhe; pinça arrasta.");onMenu?()
-        case .configuration:confirming=false;choices=[];head.stop();audio.stop();power?(nil);currentPower=nil;configuration=true
+            task?.cancel();generation=UUID();busy=false;group=nil;confirming=false;choices=[];currentIntegration=nil;title="Mega Kit";present("14 poderes + 21 integrações. Indicador parado por dois segundos escolhe; pinça arrasta.");onMenu?()
+        case .configuration:task?.cancel();generation=UUID();busy=false;confirming=false;choices=[];head.stop();audio.stop();conjuring71=false;conjuration71?(false);power?(nil);currentPower=nil;configuration=true
         case .stop:stop()
         case .clear:stop();clearScene?();present("Efeitos e objetos do Mega Kit removidos.")
         case .cast:cast?()
@@ -90,8 +96,17 @@ struct MegaChoice70:Identifiable {
         return true
     }
     func select(_ value:Power70) {
+        conjuring71=false;conjuration71?(false)
         task?.cancel();generation=UUID();busy=false;currentPower=value;title=value.title;source="Efeito local";currentIntegration=nil;choices=[];bookArmed=false
         power?(value);present(value.title+". "+value.instructions,announce:true);onChange?()
+    }
+    func beginConjurations71() {
+        task?.cancel();generation=UUID();busy=false;choices=[];confirming=false;currentPower=nil;currentIntegration=nil;conjuring71=true
+        title="Modo Jutsu";source="Selos locais · duas mãos";power?(nil);conjuration71?(true);closeMenu?()
+        present("Faça três selos com as duas mãos e abra as duas palmas para conjurar. Para sair, mantenha os dois punhos afastados por 1,4 segundo.")
+    }
+    func ritualState71(_ power:Power70?,message:String,enabled:Bool) {
+        currentPower=power;conjuring71=enabled;title=power.map{JutsuRecipe71.recipe($0).title} ?? "Modo Jutsu";source="Selos locais · duas mãos";present(message)
     }
     func open(_ item:Integration70,argument:String="") {
         task?.cancel();generation=UUID();let stamp=generation

@@ -113,7 +113,7 @@ struct MegaEntry70: Identifiable {
 }
 
 enum MegaCommand70: Equatable {
-    case catalog, configuration, stop, clear, item(Int,String), power(Power70), cast, group(String), choose(String), confirm, cancel, stopRadio
+    case catalog, configuration, stop, clear, item(Int,String), power(Power70), cast, group(String), choose(String), confirm, cancel, stopRadio, conjurations, jutsuGuide(Power70), sealGuide(JutsuSeal71)
     static var entries: [MegaEntry70] {
         Power70.allCases.enumerated().map { .init(number:$0.offset+1,power:$0.element,integration:nil) }
         + Integration70.allCases.enumerated().map { .init(number:$0.offset+15,power:nil,integration:$0.element) }
@@ -121,6 +121,11 @@ enum MegaCommand70: Equatable {
     static func parse(_ text:String)->Self? {
         let s=PhoneVoiceControl.wakeBody(text) ?? PhoneVoiceControl.words(text)
         guard !s.isEmpty,s.count<600,!s.hasPrefix("nao "),!s.hasPrefix("nunca ") else {return nil}
+        if ["abrir conjuracoes","ativar conjuracoes","conjuracoes","modo jutsu","abrir modo jutsu","ativar modo jutsu"].contains(s) {return .conjurations}
+        if ["catalogo de jutsus","jutsus"].contains(s) {return .group("jutsus")}
+        if s=="selos do jutsu" {return .group("seals")}
+        if s.hasPrefix("jutsu guia "),let power=Power70(rawValue:String(s.dropFirst(11))) {return .jutsuGuide(power)}
+        if s.hasPrefix("jutsu selo "),let seal=JutsuSeal71(rawValue:String(s.dropFirst(11))) {return .sealGuide(seal)}
         if ["mega kit","megakit","abrir mega kit","abrir megakit","abrir poderes","catalogo de poderes","catalogo do megakit"].contains(s) {return .catalog}
         if ["configurar megakit","configurar mega kit","configuracao do megakit"].contains(s) {return .configuration}
         if ["megakit poderes","megakit integracoes"].contains(s) {return .group(s.hasSuffix("poderes") ? "powers":"apis")}

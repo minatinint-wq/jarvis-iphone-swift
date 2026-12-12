@@ -201,6 +201,9 @@ enum SpatialHandMath {
     /// Assigned only in hybrid mode; never guess a side from screen position.
     var preferredHand:VNChirality?
     var onLandmarks:(([[CGPoint?]],Double)->Void)?
+    var jutsuEnabled71=false
+    var onJutsuHands71:(([[CGPoint?]],Double)->Void)?
+    private var skeleton71=HandSkeleton71()
     var onQuality:((String)->Void)?
     private var quality=""
     init(view:ARSCNView) {
@@ -228,7 +231,7 @@ enum SpatialHandMath {
         mirrorRing?.strokeEnd = CGFloat(value)
         CATransaction.commit()
     }
-    func reset() { showProgress(0);generation+=1;lastFrame = -.infinity;cursor.isHidden=true;bones.path=nil;smoothed=nil;smoothedWorld=nil;smoothedPalm=nil;lastRawTip=nil;onSample?(nil);syncMirror() }
+    func reset() { showProgress(0);generation+=1;lastFrame = -.infinity;cursor.isHidden=true;bones.path=nil;smoothed=nil;smoothedWorld=nil;smoothedPalm=nil;lastRawTip=nil;skeleton71.reset();onJutsuHands71?([],ProcessInfo.processInfo.systemUptime);onSample?(nil);syncMirror() }
     private func report(_ text:String) { let now=ProcessInfo.processInfo.systemUptime;if text != quality,now-lastReport>0.3 { lastReport=now;quality=text;onQuality?(text) } }
     func update(_ frame:ARFrame,view:ARSCNView,enabled:Bool) {
         overlay.isHidden = !enabled
@@ -243,12 +246,13 @@ enum SpatialHandMath {
             }
             return
         }
-        let interval=ProcessInfo.processInfo.thermalState == .serious ? 0.16 : 0.10
+        let strained=ProcessInfo.processInfo.thermalState.rawValue>=2
+        let interval=strained ? 0.16:latencyMS<65 ? (jutsuEnabled71 ? 1.0/15:0.08):0.10
         guard now-lastFrame>=interval else { return }
         busy=true;busySince=now;cancellationRequested=false;lastFrame=now
         handRequest=VNDetectHumanHandPoseRequest();handRequest.maximumHandCount=2
         let ticket=generation,stamp=ProcessInfo.processInfo.systemUptime,size=view.bounds.size
-        let request=handRequest,previousTip=lastRawTip,preferredHand=self.preferredHand
+        let request=handRequest,previousTip=lastRawTip,preferredHand=jutsuEnabled71 ? nil:self.preferredHand,jutsu71=jutsuEnabled71
         let orientation=view.window?.windowScene?.interfaceOrientation ?? .portrait
         let transform=frame.displayTransform(for:orientation,viewportSize:size)
         let imageOrientation:CGImagePropertyOrientation=orientation == .landscapeLeft ? .down : orientation == .landscapeRight ? .up : orientation == .portraitUpsideDown ? .left : .right
@@ -262,6 +266,7 @@ enum SpatialHandMath {
             var dualPinch:[CGPoint]?
             var ratios70:[Double]=[]
             var landmarks:[[CGPoint?]]=[]
+            var pairedDisplay71:[[CGPoint?]]=[]
             do {
                 let image=HandPoseInput.prepare(CIImage(cvPixelBuffer:pixels),luminance:luminance)
                 try VNImageRequestHandler(ciImage:image,orientation:imageOrientation).perform([request])
@@ -277,6 +282,13 @@ enum SpatialHandMath {
                     guard let point=joints[key],point.confidence>=HandPoseInput.jointConfidence else { return nil }
                     return CGPoint(x:point.location.x*orientedSize.width,y:(1-point.location.y)*orientedSize.height)
                 } }
+                if jutsu71 {
+                    pairedDisplay71=candidates.map { joints in keys.map { key -> CGPoint? in
+                        guard let p=joints[key],p.confidence>=HandPoseInput.jointConfidence else{return nil}
+                        let raw=SpatialHandMath.rawPoint(p.location,orientation:imageOrientation),q=raw.applying(transform)
+                        return CGPoint(x:q.x*size.width,y:q.y*size.height)
+                    }}
+                }
                 ratios70=candidates.compactMap { joints -> Double? in
                     guard let a=joints[.thumbTip],let b=joints[.indexTip],min(a.confidence,b.confidence)>=HandPoseInput.pinchConfidence else{return nil}
                     let raw=keys.map { key -> CGPoint? in
@@ -324,7 +336,7 @@ enum SpatialHandMath {
                     }
                 }
             } catch { detectorError=true }
-            let result=positions,amount=partialPointer ? nil : ratio,tip=rawTip,palm=rawPalm,failed=detectorError,both=partialPointer ? nil : dualPinch,landmarkResult=landmarks,partial=partialPointer,observedRatios70=ratios70
+            let result=positions,amount=partialPointer ? nil : ratio,tip=rawTip,palm=rawPalm,failed=detectorError,both=partialPointer ? nil : dualPinch,landmarkResult=landmarks,partial=partialPointer,observedRatios70=ratios70,pairResult71=pairedDisplay71
             // Perform the cropped colour read on the Vision queue, with the exact
             // camera buffer used for these joints. Never hold up the AR render loop.
             let colorProbe: CGPoint? = {
@@ -343,6 +355,7 @@ enum SpatialHandMath {
                 guard self.generation==ticket else { return }
                 let now=ProcessInfo.processInfo.systemUptime
                 self.onLandmarks?(now-stamp<0.45 ? landmarkResult : [],stamp)
+                if self.jutsuEnabled71 {self.onJutsuHands71?(now-stamp<0.45 ? pairResult71:[],stamp)}
                 self.latencyMS=(now-stamp)*1000;self.hasHand=false;self.hasDepth=false
                 guard now-stamp<0.9 else { self.cursor.isHidden=true;if now-self.lastSeen>0.45 { self.bones.path=nil };self.onSample?(nil);self.report("Detector atrasado. Retomando a mão…");return }
                 guard result.count==21,result.compactMap({$0}).count>=5 || partial else {
@@ -351,8 +364,20 @@ enum SpatialHandMath {
                     self.onSample?(nil);return
                 }
                 let path=UIBezierPath()
-                for chain in [[0,1,2,3,4],[0,5,6,7,8],[0,9,10,11,12],[0,13,14,15,16],[0,17,18,19,20],[5,9,13,17]] {
-                    for pair in zip(chain,chain.dropFirst()) { if let a=result[pair.0],let b=result[pair.1] { path.move(to:a);path.addLine(to:b) } }
+                let observed71=self.jutsuEnabled71 ? pairResult71:[result]
+                let smooth71=self.skeleton71.update(observed71.map{$0.map{$0.map{HandPoint71(Double($0.x),Double($0.y))}}},time:stamp)
+                for hand71 in smooth71 {
+                    for chain in [[0,1,2,3,4],[0,5,6,7,8],[0,9,10,11,12],[0,13,14,15,16],[0,17,18,19,20],[5,9,13,17]] {
+                        for pair in zip(chain,chain.dropFirst()) {
+                            if let a=hand71[pair.0],let b=hand71[pair.1] {
+                                path.move(to:CGPoint(x:a.x,y:a.y));path.addLine(to:CGPoint(x:b.x,y:b.y))
+                                // Interpolated visual markers, never supplied to recognition.
+                                let middle=CGPoint(x:(a.x+b.x)/2,y:(a.y+b.y)/2)
+                                path.append(UIBezierPath(ovalIn:CGRect(x:middle.x-0.6,y:middle.y-0.6,width:1.2,height:1.2)))
+                            }
+                        }
+                    }
+                    for p in hand71.compactMap({$0}) {path.append(UIBezierPath(ovalIn:CGRect(x:p.x-1.6,y:p.y-1.6,width:3.2,height:3.2)))}
                 }
                 CATransaction.begin();CATransaction.setDisableActions(true)
                 self.bones.path=path.cgPath;self.bones.opacity=now-stamp<0.45 ? 1 : 0.45
