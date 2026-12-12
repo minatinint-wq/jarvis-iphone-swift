@@ -118,7 +118,7 @@ struct JutsuState71 {
     private(set) var active:Power70?
     private var candidate:JutsuSeal71?,candidateSince=0.0,samples=0
     private var consumed:JutsuSeal71?
-    private var last:Double?,lastSealTime=0.0,missingSince:Double?,palmSince:Double?,exitSince:Double?
+    private var last:Double?,lastSealTime=0.0,missingSince:Double?,palmSince:Double?,exitSince:Double?,releaseSince:Double?
     private var cooldownUntil=0.0
     var expected:Power70?
     mutating func reset() {let guide=expected;self=Self();expected=guide}
@@ -127,7 +127,7 @@ struct JutsuState71 {
         if let previous=last,time<=previous || time-previous>0.45 {reset();last=time;return .reset}
         last=time
         guard observation.paired else {
-            candidate=nil;samples=0;palmSince=nil
+            candidate=nil;samples=0;palmSince=nil;releaseSince=nil
             if prepared != nil {reset();last=time;return .reset}
             if missingSince==nil {missingSince=time}
             if time-(missingSince ?? time)>0.45 && !prefix.isEmpty {reset();last=time;return .reset}
@@ -145,14 +145,21 @@ struct JutsuState71 {
             if observation.bothPalms {
                 if palmSince==nil {palmSince=time}
                 if time-(palmSince ?? time)>=0.4 {
-                    prepared=nil;active=power;prefix=[];palmSince=nil;candidate=nil;samples=0;consumed=observation.seal;cooldownUntil=time+1
+                    prepared=nil;active=power;prefix=[];palmSince=nil;candidate=nil;samples=0;consumed=observation.seal;cooldownUntil=time+1;expected=nil
                     return .cast(power)
                 }
             } else {palmSince=nil}
             return .none
         }
         if !prefix.isEmpty,time-lastSealTime>4 {prefix=[];consumed=nil;candidate=nil;samples=0;return .reset}
-        guard time>=cooldownUntil,let seal=observation.seal else{candidate=nil;samples=0;return .none}
+        guard time>=cooldownUntil else{return .none}
+        guard let seal=observation.seal else {
+            candidate=nil;samples=0
+            if releaseSince==nil {releaseSince=time}
+            if time-(releaseSince ?? time)>=0.15 {consumed=nil}
+            return .none
+        }
+        releaseSince=nil
         if candidate != seal {candidate=seal;candidateSince=time;samples=1;return .none}
         samples+=1
         guard samples>=3,time-candidateSince>=0.22,consumed != seal else{return .none}

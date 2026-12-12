@@ -83,6 +83,15 @@ final class Jutsu71Tests:XCTestCase {
         for seal in [JutsuSeal71.horse,.snake,.tiger] {time+=0.1;_=state.update(JutsuFixture71.observation(seal),time:time,blocked:false)}
         XCTAssertNil(state.prepared)
     }
+    func testNeutralObservedHandsRearmBirdAfterCastAndTrainingGuideCompletes() {
+        var state=JutsuState71(),time=1.0;state.expected = .fire
+        _=JutsuFixture71.prepare(JutsuRecipe71.recipe(.fire),state:&state,time:&time)
+        for _ in 0..<6 {time+=0.1;_=state.update(JutsuFixture71.observation(.bird),time:time,blocked:false)}
+        XCTAssertNil(state.expected)
+        for _ in 0..<15 {time+=0.1;_=state.update(.init(paired:true),time:time,blocked:false)}
+        for _ in 0..<4 {time+=0.1;_=state.update(JutsuFixture71.observation(.bird),time:time,blocked:false)}
+        XCTAssertEqual(state.prefix,[.bird])
+    }
     func testWrongOrderDoesNotPrepareFireAndChosenGuideRestrictsTheSequence() {
         var state=JutsuState71(),time=1.0;state.expected = .fire
         _=JutsuFixture71.prepare(JutsuRecipe71.recipe(.repulsor),state:&state,time:&time)
