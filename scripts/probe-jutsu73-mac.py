@@ -18,6 +18,7 @@ for seal in JutsuSeal73.allCases {
     }
     let result=try processor.predict(image)
     print(seal.rawValue,result.map{$0.seal.rawValue+" "+String($0.score)} ?? "NONE")
+    precondition(result?.seal==seal,"Production Swift must recognize each upstream reference before packaging")
 }
 '''
 (root/'main.swift').write_text(code)

@@ -123,6 +123,27 @@ final class VisualJutsu73Tests:XCTestCase {
         }
         // These are upstream reference images (possible training overlap), not an independent accuracy claim.
     }
+    func testInputPreservesTopAndBottomInsteadOfMirroringTheHandPose() throws {
+        let pixels:[UInt8]=[255,0,0,255,255,0,0,255,0,0,255,255,0,0,255,255]
+        let provider=try XCTUnwrap(CGDataProvider(data:Data(pixels) as CFData))
+        let image=try XCTUnwrap(CGImage(width:2,height:2,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:8,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGBitmapInfo(rawValue:CGImageAlphaInfo.premultipliedLast.rawValue),provider:provider,decode:nil,shouldInterpolate:false,intent:.defaultIntent))
+        let input=try JutsuImageProcessor73.input(image)
+        XCTAssertEqual(input[[0,2,0,0]].floatValue,255)
+        XCTAssertEqual(input[[0,0,0,0]].floatValue,0)
+        XCTAssertEqual(input[[0,2,415,0]].floatValue,0)
+        XCTAssertEqual(input[[0,0,415,0]].floatValue,255)
+    }
+    func testSharedCameraPixelBufferPathRecognizesTheSameTigerPose() throws {
+        let path=try XCTUnwrap(Bundle.main.url(forResource:"Jutsu73Reference-tiger",withExtension:"jpg"))
+        let image=try XCTUnwrap(UIImage(contentsOfFile:path.path)?.cgImage)
+        var value:CVPixelBuffer?
+        XCTAssertEqual(CVPixelBufferCreate(nil,image.width,image.height,kCVPixelFormatType_32BGRA,[kCVPixelBufferIOSurfacePropertiesKey:[:]] as CFDictionary,&value),kCVReturnSuccess)
+        let pixels=try XCTUnwrap(value);CVPixelBufferLockBaseAddress(pixels,[])
+        let info=CGBitmapInfo.byteOrder32Little.rawValue|CGImageAlphaInfo.premultipliedFirst.rawValue
+        let bitmap=try XCTUnwrap(CGContext(data:CVPixelBufferGetBaseAddress(pixels),width:image.width,height:image.height,bitsPerComponent:8,bytesPerRow:CVPixelBufferGetBytesPerRow(pixels),space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:info))
+        bitmap.draw(image,in:CGRect(x:0,y:0,width:image.width,height:image.height));CVPixelBufferUnlockBaseAddress(pixels,[])
+        XCTAssertEqual(try JutsuImageProcessor73().predict(pixels,orientation:.up)?.seal,.tiger)
+    }
     func testCompiledCoreMLDoesNotDetectASealInAPlainGrayImage() throws {
         let pixels=[UInt8](repeating:114,count:64*64*4)
         let provider=try XCTUnwrap(CGDataProvider(data:Data(pixels) as CFData))

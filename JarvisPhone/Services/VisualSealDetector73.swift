@@ -48,7 +48,8 @@ final class JutsuImageProcessor73:@unchecked Sendable {
                                        space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else{throw JutsuModelError73.pixels}
             bitmap.setFillColor(red:114/255,green:114/255,blue:114/255,alpha:1);bitmap.fill(CGRect(x:0,y:0,width:size,height:size))
             bitmap.interpolationQuality = .low
-            bitmap.translateBy(x:0,y:CGFloat(size));bitmap.scaleBy(x:1,y:-1)
+            // CGImage -> raw CGBitmap rows already agree. A UIKit-style Y flip
+            // mirrors the pose inside the letterbox and destroys model parity.
             bitmap.draw(image,in:CGRect(x:0,y:0,width:w,height:h))
         }
         let array=try MLMultiArray(shape:[1,3,416,416],dataType:.float32)
