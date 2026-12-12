@@ -13,9 +13,9 @@ for seal in JutsuSeal73.allCases {
     let source=CGImageSourceCreateWithURL(url as CFURL,nil)!
     let image=CGImageSourceCreateImageAtIndex(source,0,nil)!
     let input=try JutsuImageProcessor73.input(image)
-    if seal == .rat {
+    if seal == .rat || seal == .monkey || seal == .dog || seal == .boar {
         let data=Data(bytes:input.dataPointer,count:input.count*4)
-        try data.write(to:URL(fileURLWithPath:CommandLine.arguments[2]).appendingPathComponent("swift-rat-input.f32"))
+        try data.write(to:URL(fileURLWithPath:CommandLine.arguments[2]).appendingPathComponent("swift-"+seal.rawValue+"-input.f32"))
     }
     let result=try processor.predict(image)
     print(seal.rawValue,result.map{$0.seal.rawValue+" "+String($0.score)} ?? "NONE")
