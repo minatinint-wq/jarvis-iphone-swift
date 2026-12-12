@@ -129,7 +129,7 @@ import SwiftUI
         }
         return .init(floor:manifest.floorY,walls:walls,points:samples)
     }
-    static func live(meshes:[ARMeshAnchor],planes:[ARPlaneAnchor])->RoomForestRegistration.Capture? {
+    nonisolated static func live(meshes:[ARMeshAnchor],planes:[ARPlaneAnchor])->RoomForestRegistration.Capture? {
         var points:[RoomForestRegistration.Point]=[],floors:[Float]=[]
         for anchor in meshes {
             let g=anchor.geometry;guard let classes=g.classification,g.faces.indexCountPerPrimitive==3 else { continue }
