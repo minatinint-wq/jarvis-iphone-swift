@@ -101,7 +101,9 @@ def quota(api):
 def launch(job_id):
     BASE.mkdir(parents=True, exist_ok=True)
     with (directory(job_id) / "worker.log").open("a", encoding="utf-8") as log:
-        subprocess.Popen([sys.executable, "-u", __file__, "--run", ident(job_id)],
+        # Kaggle writes its notebook log using the interpreter's default text
+        # encoding. Windows cp1252 cannot represent the model progress glyphs.
+        subprocess.Popen([sys.executable, "-X", "utf8", "-u", __file__, "--run", ident(job_id)],
             stdin=subprocess.DEVNULL, stdout=log, stderr=log,
             creationflags=(getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)))
 
