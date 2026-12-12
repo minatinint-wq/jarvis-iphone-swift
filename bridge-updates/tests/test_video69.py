@@ -42,5 +42,36 @@ class VideoTests(unittest.TestCase):
     def test_sdk_log_envelopes_are_filtered(self):
         logs=json.dumps([{'data':'JARVIS_VIDEO69='+json.dumps({'stage':'rendering','step':3})+'\n'},{'data':'untrusted arbitrary logs'}])
         self.assertEqual(v.events(logs),[{'stage':'rendering','step':3}])
+    def test_sse_reconnect_keeps_monotonic_progress(self):
+        with patch.object(v,'launch'):v.submit(OWNER,'A realistic small robot walking',JOB)
+        state=v.read(JOB);v.save(state,ref='owner/private-notebook')
+        class API:
+            calls=0
+            def kernels_logs_stream(self,ref):
+                self.calls+=1
+                if self.calls==1:
+                    yield {'data':'JARVIS_VIDEO69='+json.dumps({'stage':'rendering','at':30,'step':3})}
+                    raise OSError('Premature SSE close')
+                yield {'data':'JARVIS_VIDEO69='+json.dumps({'stage':'rendering','at':20,'step':2})}
+                yield {'data':'JARVIS_VIDEO69='+json.dumps({'stage':'rendering','at':40,'step':4})}
+                v.save(state,stage='complete')
+        api=API()
+        with patch.object(v,'sdk',return_value=(api,'owner')),patch.object(v.time,'sleep'):
+            v.capture_progress(JOB)
+        progress=json.loads((v.directory(JOB)/'progress.json').read_text('utf-8'))
+        self.assertEqual(api.calls,2);self.assertEqual(progress['step'],4)
+    def test_real_chunk_roundtrip_and_owner_isolation(self):
+        import base64,hashlib
+        data=b'\x00\x00\x00\x18ftyp'+bytes(range(256))*1600
+        state={'id':JOB,'owner':OWNER,'stage':'complete','bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()}
+        v.save(state);out=v.directory(JOB)/'output';out.mkdir();(out/'result.mp4').write_bytes(data)
+        received=b''
+        for offset in range(0,len(data),192000):
+            packet=v.handle({'action':'chunk','owner':OWNER,'job_id':JOB,'offset':offset})
+            self.assertLessEqual(len(packet['part']),256000)
+            received+=base64.b64decode(packet['part'])
+        self.assertEqual(hashlib.sha256(received).hexdigest(),state['sha256'])
+        with self.assertRaisesRegex(ValueError,'NOT_FOUND'):
+            v.handle({'action':'chunk','owner':OTHER,'job_id':JOB,'offset':0})
 
 if __name__=='__main__':unittest.main()

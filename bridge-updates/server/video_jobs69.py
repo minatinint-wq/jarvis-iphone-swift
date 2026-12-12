@@ -58,8 +58,10 @@ def public(state):
                 state.update(stage=e["stage"], updated_at=e["at"])
                 for key in ("step", "gpu"):
                     if key in e: state[key] = e[key]
-                if e.get("remaining_seconds") is not None:
+                if e.get("remaining_seconds") is not None and time.time()-e["at"]<300:
                     state.update(eta_seconds=e["remaining_seconds"], eta_at=e["at"], eta_measured=True)
+                elif time.time()-e["at"]>=300:
+                    state.update(eta_seconds=None,eta_measured=False)
         except (ValueError, KeyError, OSError): pass
     result = {key: state[key] for key in ("id", "stage", "created_at", "updated_at", "width", "height", "fps", "frames", "steps", "step", "eta_seconds", "eta_measured", "error", "bytes", "sha256", "model", "gpu") if key in state}
     result["label"] = LABELS.get(state["stage"], "Preparando")
@@ -195,18 +197,27 @@ def capture_progress(job_id):
         api, _ = sdk()
         state = read(job_id)
         if not state.get("ref"): return
-        for item in api.kernels_logs_stream(state["ref"]):
-            if read(job_id)["stage"] in TERMINAL: return
-            # SSE messages are records, not raw stdout byte chunks. Some Kaggle
-            # records deliberately omit their newline; parse each record itself.
-            for value in events(str(item.get("data", ""))):
-                progress=directory(job_id)/"progress.json"
-                if progress.exists():
-                    try:
-                        old=json.loads(progress.read_text("utf-8"))
-                        if old.get("gpu") and "gpu" not in value:value["gpu"]=old["gpu"]
-                    except (ValueError,OSError):pass
-                atomic(directory(job_id) / "progress.json", value)
+        while time.time()-state["created_at"]<14*3600:
+            if read(job_id)["stage"] in TERMINAL:return
+            try:
+                for item in api.kernels_logs_stream(state["ref"]):
+                    if read(job_id)["stage"] in TERMINAL: return
+                    # SSE messages are records; some omit the trailing newline.
+                    for value in events(str(item.get("data", ""))):
+                        progress=directory(job_id)/"progress.json"
+                        if progress.exists():
+                            try:
+                                old=json.loads(progress.read_text("utf-8"))
+                                # Reconnecting replays log history; never rewind.
+                                if old.get("at",0)>=value.get("at",0):continue
+                                if old.get("gpu") and "gpu" not in value:value["gpu"]=old["gpu"]
+                            except (ValueError,OSError):pass
+                        atomic(directory(job_id) / "progress.json", value)
+            except Exception:
+                # Kaggle may end its SSE connection before the GPU job ends.
+                # Reconnect only to the log stream, never submit the video again.
+                pass
+            time.sleep(15)
 
 
 def worker(job_id):
