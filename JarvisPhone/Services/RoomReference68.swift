@@ -112,12 +112,24 @@ import UIKit
         for i in 0..<4 {for j in 0..<4 {values.append(transform[i][j])}}
         saving=true;let own=epoch,pixels=frame.capturedImage
         defer {saving=false}
-        let stored=await Task.detached(priority:.utility) {
-            Self.buildRecord(pixels:pixels,region:region,width:width,values:values,world:world)
+        let pending=Self.file.appendingPathExtension(UUID().uuidString+".pending")
+        defer {try? FileManager.default.removeItem(at:pending)}
+        let stored=await Task.detached(priority:.utility) { () -> Record? in
+            guard let row=Self.buildRecord(pixels:pixels,region:region,width:width,values:values,world:world) else{return nil}
+            do {
+                try FileManager.default.createDirectory(at:pending.deletingLastPathComponent(),withIntermediateDirectories:true)
+                try JSONEncoder().encode(row).write(to:pending,options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
+                return row
+            } catch {return nil}
         }.value
-        guard epoch==own,let stored,let cg=UIImage(data:stored.image)?.cgImage else {
+        guard epoch==own,!Task.isCancelled,let stored,let cg=UIImage(data:stored.image)?.cgImage else {
             onStatus?("Não salvei a referência. Escolha um desenho, pôster ou textura com mais contraste na parede.");return nil
         }
+        do {
+            if FileManager.default.fileExists(atPath:Self.file.path) {
+                _=try FileManager.default.replaceItemAt(Self.file,withItemAt:pending)
+            } else {try FileManager.default.moveItem(at:pending,to:Self.file)}
+        } catch {onStatus?("Não consegui salvar a referência privada. A anterior foi preservada.");return nil}
         record=stored
         let reference=ARReferenceImage(cg,orientation:.up,physicalWidth:CGFloat(stored.width));reference.name=Self.name;image=reference
         onStatus?("Referência privada salva no iPhone. Ao voltar, mostre esse mesmo detalhe fixo para recuperar o quarto.")
@@ -144,11 +156,6 @@ import UIKit
     for value in gray {let d=value-mean;variance += d*d}
     variance /= 64.0
     guard variance>500 else{return nil}
-    let row=Record(world:world,width:width,pose:values,image:data)
-    do {
-        try FileManager.default.createDirectory(at:Self.file.deletingLastPathComponent(),withIntermediateDirectories:true)
-        try JSONEncoder().encode(row).write(to:Self.file,options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
-        return row
-    } catch {return nil}
+    return Record(world:world,width:width,pose:values,image:data)
     }
 }
