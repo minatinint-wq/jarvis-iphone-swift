@@ -100,7 +100,9 @@ import UIKit
             try FileManager.default.moveItem(at:source,to:destination)
             var index=downloads;index[current.id]=current.sha
             UserDefaults.standard.set(index,forKey:"jarvis.video69.downloads")
-            transfer=nil;localURL=destination;notice="Vídeo salvo no Jarvis.";UISound69.shared.play(.success)
+            transfer=nil
+            if latest?.id==current.id {localURL=destination}
+            notice="Vídeo salvo no Jarvis.";UISound69.shared.play(.success)
             saveToPhotos(current.id,url:destination)
             if let job=jobs.values.first(where:{$0.finished && downloads[$0.id] != $0.sha256}) {begin(job)}
         }catch {try? file?.close();file=nil;transfer=nil;waiting=false;notice="A transferência parou. Retomo ao reconectar."}
