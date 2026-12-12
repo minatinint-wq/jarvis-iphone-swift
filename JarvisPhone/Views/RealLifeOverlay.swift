@@ -104,6 +104,8 @@ import UniformTypeIdentifiers
                 RealLifeScannerHUD(detections:engine.recognitionNotice != nil ? []:engine.detections,headset:headset,showDetails:!showReply || hudReply.isEmpty)
                 SkyHUD(tracker:engine.sky)
                 WalkingRouteHUD(route:engine.sky.route)
+                MegaHUD70(kit:engine.mega70).padding(.trailing,12).padding(.bottom,28)
+                    .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottomTrailing)
                 if !engine.paused && !showReply {
                     FieldEvidenceHUD61(sound: AmbientSound61.shared, product: engine.productLabel)
                         .padding(.leading, 10).padding(.bottom, headset || clean ? 25 : 80)

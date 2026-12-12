@@ -446,6 +446,7 @@ import ActivityKit
         }
         wake.isSpatialCommand = { [weak self] phrase in
             VideoIntent69.matches(phrase) ||
+            MegaCommand70.parse(phrase) != nil ||
             (self?.pendingColor63 != nil && ["sim","ok","pode","pode seguir","confirmar","confirmo","pode aplicar","aplica na luz","nao","cancela","cancelar"].contains(PhoneVoiceControl.words(phrase))) ||
             RealLifeMode.command(phrase) != nil || WallARCommand.parse(phrase,inStudio:true) != nil ||
             PhoneLocalKit.studio(for:phrase) != nil ||
@@ -854,6 +855,10 @@ import ActivityKit
             do {try await send(["type":"text","text":value],socket)} catch {lost(socket)}
             return
         }
+        if MegaCommand70.parse(value) != nil {
+            if studioMode == "wallAR" || openIdentificationWorkspace() {realLifeAction=value}
+            return
+        }
         if let action=LocalWorkspace68.parse(value) {
             if action == .voice || action == .ambient {
                 wake.setNoiseProfile68(ambient:action == .ambient)
@@ -991,6 +996,7 @@ import ActivityKit
     /// No image/plate/sign is serialized here or sent through the bridge.
     static func extraLifeAction63(_ text:String)->String? {
         let s=PhoneVoiceControl.wakeBody(text) ?? PhoneVoiceControl.words(text)
+        if MegaCommand70.parse(s) != nil {return s}
         if case .language(let code)?=ARTranslationCommand67.parse(s),let language=["pt":"portugues","en":"ingles","es":"espanhol","fr":"frances","de":"alemao","it":"italiano","ja":"japones"][code] {return "traduzir para "+language}
         if LocalWorkspace68.parse(s) != nil { return s }
         if AdvancedLife67.recognizes(s) || ARTranslationCommand67.parse(s) != nil || WorkbenchAction.parse(s) != nil || FieldUtilityCommand.parse(s) != nil || VisualMemoryCommand.parse(s) != nil {return s}

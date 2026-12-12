@@ -110,6 +110,9 @@ enum WallMeasureMode { case none, outline, opening }
     var roomWall:ScannedRoomWall!
     var liveWall:LiveWallEffect!
     var portal:SpatialWallPortal!
+    private var powers70:PowerScene70!
+    private var megaMenuSignature70=""
+    private var bodyNode70:SCNNode?
     private var savedMapSuspended=false
     private var portalRequested=false
     @Published var roomSetupPresented=false
@@ -265,6 +268,7 @@ enum WallMeasureMode { case none, outline, opening }
         roomWall=ScannedRoomWall(view:view)
         forestGame=RoomForestGame(view:view);forestGame.onFeedback = { [weak self] in self?.feedback($0) }
         portal=SpatialWallPortal(view:view)
+        bindMega70()
         portal.onChange = { [weak self] in self?.spatial.markDirty() }
         portal.onFeedback = { [weak self] in self?.feedback($0) }
         portal.roomPose = { [weak self] in self?.roomWall.pose }
@@ -385,6 +389,16 @@ enum WallMeasureMode { case none, outline, opening }
         hands.onSample = { [weak self] sample in
             guard let self else { return }
             self.realLife.prioritizeHand68(sample != nil)
+            if self.powers70?.selected != nil,!self.realLife.mode.capturesHands {
+                let point=sample?.point ?? CGPoint(x:-1,y:-1)
+                let blocked=self.webWindowVisible || self.roomSetupPresented || self.panel.isDragging || self.desktop.isDragging || self.panel.contains(point) || self.desktop.contains(point)
+                let normal:Bool
+                if case .normal?=self.view.session.currentFrame?.camera.trackingState {normal=true} else {normal=false}
+                if self.powers70.hand(sample,blocked:blocked,stable:normal && self.foreground && !self.fatal) {
+                    self.fistMenu=SpatialFistMenuGesture();self.palmRecall=SpatialPalmRecall();self.dualScale=SpatialDualPinchScale()
+                    self.realLife.ambientHand(nil,size:self.view.bounds.size,blocked:true);self.hands.showProgress(0);return
+                }
+            }
             if self.handleColorHand(sample) { return }
             if self.interactionReady,!self.realLife.paused,self.realLife.mode == .vision,!self.panel.visible,!self.desktop.isDragging,!self.recoveryBusy,self.realLife.materialPlacement67.hand(sample) {return}
             if self.realLife.interactiveHand(sample, size:self.view.bounds.size) { return }
@@ -848,7 +862,63 @@ enum WallMeasureMode { case none, outline, opening }
     }
     #endif
 
+    private func bindMega70() {
+        powers70=PowerScene70(view:view)
+        let kit=realLife.mega70
+        powers70.feedback={ [weak self] text in self?.realLife.mega70.present(text) }
+        kit.speak={ [weak self] text in self?.realLife.identificationReply=text }
+        kit.power={ [weak self] power in
+            guard let self else{return}
+            if power != nil {self.realLife.setMode(.vision);self.panel.close(recordChange:false)}
+            self.powers70.select(power)
+        }
+        kit.cast={ [weak self] in self?.powers70.castVoice() }
+        kit.clearScene={ [weak self] in self?.powers70.clear();self?.bodyNode70?.removeFromParentNode();self?.bodyNode70=nil }
+        kit.localGame={ [weak self] in self?.powers70.game() }
+        kit.onMenu={ [weak self,weak kit] in
+            guard let self,let kit else{return};let normal:Bool
+            if case .normal?=self.view.session.currentFrame?.camera.trackingState {normal=true} else{normal=false}
+            self.panel.open(.megakit,tracking:normal);self.panel.showResult(kit.status)
+        }
+        kit.onChange={ [weak self,weak kit] in
+            guard let self,let kit else{return}
+            let signature=(kit.group ?? "")+kit.choices.map(\.id).joined()
+            if signature != self.megaMenuSignature70 {self.megaMenuSignature70=signature;self.panel.refreshMega70()}
+            if self.panel.module == .megakit {self.panel.showResult(kit.status)}
+        }
+        kit.geometry={ [weak self,weak kit] node,movable in
+            guard let self,let kit,let frame=self.view.session.currentFrame else{return}
+            var pose=matrix_identity_float4x4
+            let center=CGPoint(x:self.view.bounds.midX,y:self.view.bounds.height*0.62)
+            if node.name=="Panorama70" {pose=frame.camera.transform}
+            else if let q=self.view.raycastQuery(from:center,allowing:.existingPlaneGeometry,alignment:.horizontal),let hit=self.view.session.raycast(q).first {pose=hit.worldTransform}
+            else if let upright=SpatialPanelGeometry.upright(camera:frame.camera.transform,distance:0.85) {pose=upright}
+            self.powers70.showGeometry(node,at:pose,movable:movable)
+            if movable {kit.currentPower = .telekinesis;self.powers70.select(.telekinesis)}
+            self.panel.close(recordChange:false)
+        }
+        kit.bodyPose={ [weak self] points in
+            guard let self,let frame=self.view.session.currentFrame,let pose=SpatialPanelGeometry.upright(camera:frame.camera.transform,distance:1.2) else{return}
+            self.bodyNode70?.removeFromParentNode()
+            let node=MegaGeometry70.body(points);self.bodyNode70=node
+            self.powers70.showGeometry(node,at:pose,seconds:2.2,movable:false)
+        }
+        panel.megaActions70={ [weak kit] in
+            guard let kit else{return []}
+            var rows:[(String,String,SpatialPanelAction)]=[]
+            if !kit.choices.isEmpty {rows=kit.choices.map{($0.title,"arrow.up.right",.command("megakit escolher "+$0.id))}}
+            else if let group=kit.group {
+                rows=MegaCommand70.entries.filter{group=="powers" ? $0.power != nil:$0.integration != nil}.map{entry in
+                    ("\(entry.power != nil ? entry.number:entry.number-14). "+entry.title,entry.symbol,.command("megakit item \(entry.number)"))
+                }
+            } else {
+                rows=[("Poderes · 14","sparkles",.command("megakit poderes")),("Integrações · 21","globe",.command("megakit integracoes")),("Configuração","gearshape",.command("configurar megakit"))]
+            }
+            return rows+[("Catálogo","square.grid.2x2",.command("abrir megakit")),("Mão livre","hand.raised",.command("parar poderes")),("Limpar efeitos do kit","eraser",.command("limpar mega kit"))]
+        }
+    }
     func setForeground(_ active: Bool) {
+        if !active {realLife.mega70.suspend();powers70?.suspend()}
         if active && started { remote.start() } else if !active { remote.stop() }
         if !active { realLife.sky.suspend();realLife.suspendAdvanced67() } else {realLife.field67.resume()}
         foreground = active
@@ -873,6 +943,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
 
     func stop() {
+        realLife.mega70.suspend();powers70?.clear()
         referenceEpoch68=UUID();referenceTask68?.cancel();referenceTask68=nil;reference68.stop()
         cancelColorTransfer(refresh:false);creationTimeout?.cancel();creationMessageTimer?.cancel();pendingCreation=nil
         remote.stop()
@@ -1430,6 +1501,9 @@ enum WallMeasureMode { case none, outline, opening }
         hands.update(frame,view:view,enabled:!webWindowVisible && !fatal && !roomWall.matching && !roomSetupPresented)
         // A street scene can never match the saved bedroom. Its live 2D pixels remain valid.
         realLife.frame(frame,view:view)
+        let megaStable:Bool
+        if case .normal=frame.camera.trackingState {megaStable=true} else{megaStable=false}
+        powers70?.frame(time:frame.timestamp,stable:megaStable)
         spatial.aimScout(at: realLife.visualMemory.target, frame: frame) {
             realLife.visualMemory.measuredSearchPoint(frame: frame, view: view)
         }
@@ -1570,6 +1644,7 @@ enum WallMeasureMode { case none, outline, opening }
             desktop.update(anchor)
             liveWall.update(anchor)
             portal.update(anchor)
+            powers70?.update(anchor)
             if let saved=spatial.restoredPortal,saved.anchor==anchor.identifier {
                 if portal.restore(saved,anchor:anchor) { spatial.restoredPortal=nil }
             }
@@ -1841,6 +1916,7 @@ struct WallCameraView: UIViewRepresentable {
             .sheet(isPresented:$controller.roomSetupPresented) {
                 ScannedRoomSetup(room:controller.roomWall) { controller.beginRoomMatching() }
             }
+            .background {MegaConfigHost70(kit:controller.realLife.mega70)}
             .overlay(alignment:.bottom) {
                 VStack {
                     if !controller.headset {

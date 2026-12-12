@@ -45,6 +45,7 @@ private final class WakeAudioInput: @unchecked Sendable {
         }
         lock.unlock()
         AmbientCapture61.shared.append(buffer)
+        MegaAudioCapture70.shared.append(buffer)
     }
 }
 
@@ -143,6 +144,7 @@ private final class WakeAudioInput: @unchecked Sendable {
         guard running, paused != value else { return }
         paused = value
         AmbientCapture61.shared.setOutputPaused(value)
+        MegaAudioCapture70.shared.setPaused(value)
         updateMicrophoneProcessing()
         clearRecognition()
         idleTimer?.cancel()
@@ -170,6 +172,7 @@ private final class WakeAudioInput: @unchecked Sendable {
     func stop(releaseSession: Bool = true) {
         ambientReset68?.cancel();ambientReset68=nil;microphonePolicy68.voice()
         AmbientCapture61.shared.setMicrophone(false)
+        MegaAudioCapture70.shared.stop()
         if engine != nil { AmbientSound61.shared.onCaptureModeChanged = nil }
         idleTimer?.cancel()
         continuousRequested=false

@@ -1,12 +1,13 @@
 import Foundation
 
 enum SpatialModule: String, CaseIterable {
-    case dashboard, spotify, youtube, browser, commands, phone, home, camera, creation, scenes, instruments, libras, translation, personal, network, system, notebook, apps, walls
+    case dashboard, spotify, youtube, browser, commands, phone, home, camera, creation, scenes, instruments, libras, translation, personal, network, system, notebook, apps, walls, megakit
     /// Keep the old route readable in saved maps, but show a single workspace.
     var canonical: Self { self == .walls ? .scenes : self }
     static var navigationCases: [Self] { allCases.filter { $0 != .walls } }
     var title: String {
         switch self {
+        case .megakit:return "Mega Kit · poderes e mundo"
         case .network: return "Rede e conexões"
         case .system: return "Sistema e foco"
         case .notebook: return "Notas e lembretes"
@@ -30,6 +31,7 @@ enum SpatialModule: String, CaseIterable {
     }
     var symbol: String {
         switch self {
+        case .megakit:return "sparkles"
         case .network: return "wifi"
         case .system: return "switch.2"
         case .notebook: return "note.text"
@@ -59,6 +61,7 @@ enum SpatialModule: String, CaseIterable {
         subject=subject.replacingOccurrences(of:#"^(?:modulo|painel|interface|controles?)(?: de| do| da)? "#,with:"",options:.regularExpression)
         subject=subject.replacingOccurrences(of:#" (?:em ar|em realidade aumentada|em realidade virtual|do jarvis|espacial)$"#,with:"",options:.regularExpression)
         let aliases: [SpatialModule:[String]] = [
+            .megakit:["mega kit","megakit","poderes","kit de poderes"],
             .network:["rede","conexoes","rede e conexoes","wi fi","wifi","bluetooth"],.system:["sistema","foco","sistema e foco"],
             .notebook:["notas","lembretes","notas e lembretes"],.apps:["apps","aplicativos","carteira e apps"],.walls:["medidas","pintura","medir e pintar"],
             .dashboard:["painel","central","menu","interface","modulos","funcoes","painel principal"],

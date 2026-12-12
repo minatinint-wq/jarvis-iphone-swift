@@ -1,0 +1,69 @@
+import SwiftUI
+
+@MainActor struct MegaConfigHost70:View {
+    @Bindable var kit:MegaKitService70
+    var body:some View {Color.clear.frame(width:0,height:0).sheet(isPresented:$kit.configuration){MegaSettings70()}}
+}
+
+@MainActor struct MegaHUD70:View {
+    @Bindable var kit:MegaKitService70
+    var body:some View {
+        VStack(alignment:.leading,spacing:5) {
+            if let power=kit.currentPower {
+                Label(power.title,systemImage:"sparkles").font(.system(size:11,weight:.semibold))
+                Text("Pinça carrega · solte para lançar · “mão livre” desarma").font(.system(size:9)).foregroundStyle(.white.opacity(0.75)).lineLimit(2)
+            }
+            if kit.busy || Date().timeIntervalSince(kit.changed)<12 {
+                HStack(spacing:6) {
+                    if kit.busy {ProgressView().controlSize(.mini).tint(.cyan)}
+                    Text(kit.title).font(.system(size:11,weight:.semibold))
+                }
+                Text(kit.status).font(.system(size:10)).lineLimit(6)
+                Text(kit.source).font(.system(size:8,design:.monospaced)).foregroundStyle(.cyan.opacity(0.8)).lineLimit(2)
+            }
+        }
+        .foregroundStyle(.white).padding(9).frame(maxWidth:260,alignment:.leading)
+        .background(.black.opacity(0.65),in:RoundedRectangle(cornerRadius:12))
+        .opacity(kit.currentPower != nil || kit.busy || Date().timeIntervalSince(kit.changed)<12 ? 1:0)
+        .allowsHitTesting(false)
+    }
+}
+
+@MainActor struct MegaSettings70:View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var nasa="",ocm="",wled="",home="",token="",message=""
+    var body:some View {
+        NavigationStack {
+            Form {
+                Section("APIs opcionais") {
+                    SecureField("Chave gratuita NASA",text:$nasa)
+                    SecureField("Chave gratuita Open Charge Map",text:$ocm)
+                    Text("NASA funciona para testes com DEMO_KEY; a cota é menor. As outras ferramentas públicas não usam essas chaves.").font(.caption)
+                }
+                Section("Sua rede local") {
+                    TextField("WLED: http://192.168.15.20",text:$wled).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    TextField("Home Assistant: http://homeassistant.local:8123",text:$home).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    SecureField("Token pessoal Home Assistant",text:$token)
+                    Text("Os tokens ficam no Chaves deste iPhone. O kit não ativa sincronização de iluminação com o PC. Cada ação física pede confirmação.").font(.caption)
+                }
+                Section("Hardware e permissões") {
+                    Text("Música: catálogo Apple requer ShazamKit habilitado na assinatura. Sons cadastrados usam o catálogo local. UWB requer outro aparelho participante; gestos da cabeça requerem fone compatível.").font(.caption)
+                    Text("Acesso às APIs consulta apenas o necessário: texto pesquisado e localização aproximada quando o recurso depende da região. Áudio musical usa assinatura Shazam; não envia o scan da casa.").font(.caption)
+                }
+                if !message.isEmpty {Text(message).foregroundStyle(.orange)}
+                Button("Salvar configuração") {save()}
+            }
+            .navigationTitle("Configuração do Mega Kit")
+            .toolbar {ToolbarItem(placement:.cancellationAction){Button("Fechar"){dismiss()}}}
+            .onAppear {nasa=MegaSecrets70.read("nasa");ocm=MegaSecrets70.read("ocm");wled=MegaSecrets70.read("wled");home=MegaSecrets70.read("home");token=MegaSecrets70.read("homeToken")}
+        }
+    }
+    private func save() {
+        for raw in [wled,home] where !raw.isEmpty {
+            guard MegaNetwork70.localBase(raw) != nil else{message="Use um endereço HTTP/HTTPS válido da sua rede local, sem senha na URL.";return}
+        }
+        guard [nasa,ocm,token].allSatisfy({$0.count<=2048 && !$0.contains("\n") && !$0.contains("\r")}) else{message="Confira os campos das credenciais.";return}
+        do {for (key,value) in [("nasa",nasa),("ocm",ocm),("wled",wled),("home",home),("homeToken",token)] {try MegaSecrets70.save(value.trimmingCharacters(in:.whitespacesAndNewlines),key)};dismiss()}
+        catch {message=error.localizedDescription}
+    }
+}

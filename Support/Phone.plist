@@ -38,7 +38,7 @@
 	<key>NSContactsUsageDescription</key>
 	<string>O Jarvis encontra o telefone do contato que você pedir para ligar ou enviar SMS.</string>
 	<key>CFBundleVersion</key>
-	<string>69</string>
+	<string>70</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSApplicationQueriesSchemes</key>
@@ -89,6 +89,20 @@
 				<string>AppIcon60x60</string>
 			</array>
 		</dict>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Conectar aos seus aparelhos WLED/Home Assistant e trocar tokens UWB com outro Jarvis quando você ativa o localizador.</string>
+	<key>NSNearbyInteractionUsageDescription</key>
+	<string>Medir distância e direção até outro aparelho participante quando você ativa o localizador do Mega Kit.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_jarvis-kit70._tcp</string>
+		<string>_jarvis-kit70._udp</string>
+	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
 	</dict>
 </dict>
 </plist>

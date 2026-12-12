@@ -1,0 +1,114 @@
+{
+  "portal": {
+    "title": "Kiara 1 Dawn",
+    "source": "https://polyhaven.com/a/kiara_1_dawn",
+    "license": "CC0-1.0",
+    "processing": "1K HDR to 768px perspective crop"
+  },
+  "power_audio": {
+    "source": "Original deterministic JARVIS synthesis",
+    "license": "project original",
+    "files": [
+      "repulsor",
+      "lightning",
+      "energy",
+      "shield",
+      "telekinesis",
+      "whip",
+      "ice",
+      "shockwave",
+      "fire",
+      "rift",
+      "swarm",
+      "bow",
+      "build",
+      "transform"
+    ]
+  },
+  "museum": {
+    "source": "https://www.si.edu/spotlight/openaccesshighlights",
+    "license": "CC0 for the curated Triceratops/Mammuthus/Apollo/Discovery specimens"
+  },
+  "kenney": {
+    "source": "https://kenney.nl/assets/minigolf-kit",
+    "license": "CC0-1.0",
+    "status": "Optional source pack; current target simulation uses original local primitives"
+  },
+  "bundled": [
+    {
+      "file": "Mega70_portal.jpg",
+      "bytes": 436038,
+      "sha256": "9cdda5e1d95c7bca7e812049b2bcad8f81b1ac267720f1f41850f7e3a3fdfe00"
+    },
+    {
+      "file": "power70-bow.wav",
+      "bytes": 24364,
+      "sha256": "3ec9ac5398534bdeb11e232f44846bfe1d79e20041401e3d29f7f496669fa58c"
+    },
+    {
+      "file": "power70-build.wav",
+      "bytes": 24364,
+      "sha256": "6950e1b68228c71c1aec3d86f3b15613adcdec1b12a0b7e6bc515b2d4d31df26"
+    },
+    {
+      "file": "power70-energy.wav",
+      "bytes": 39724,
+      "sha256": "d6538ca54a199457514fabeec58aa87ae6c1e3d3e45e0a121156bf38d0f85354"
+    },
+    {
+      "file": "power70-fire.wav",
+      "bytes": 24364,
+      "sha256": "db1554e6aac48ab45ca9e14dff2e4ca8e708f5a41a3ed59f07f642692d51b462"
+    },
+    {
+      "file": "power70-ice.wav",
+      "bytes": 24364,
+      "sha256": "d12d69d01e20df881522c320fbbbbded2d7838e8c6a76540496cfea9bbc34b04"
+    },
+    {
+      "file": "power70-lightning.wav",
+      "bytes": 24364,
+      "sha256": "7bf23def902d30060dbf3ab2f841a5182718e16e9294567181f6445a0cb08445"
+    },
+    {
+      "file": "power70-repulsor.wav",
+      "bytes": 24364,
+      "sha256": "117fad9b72eaa4257e6b6f8551eeb60cf7b1cb82620245867279ea7d2a9b3e8f"
+    },
+    {
+      "file": "power70-rift.wav",
+      "bytes": 39724,
+      "sha256": "dd37aadb1a7f57313963eac1b50c529af5cea62472cb450a22e77dab41144e24"
+    },
+    {
+      "file": "power70-shield.wav",
+      "bytes": 39724,
+      "sha256": "d8232d4e9907a94721a04459f7e33a9b165bf0db3e0f80797705944380f852b3"
+    },
+    {
+      "file": "power70-shockwave.wav",
+      "bytes": 24364,
+      "sha256": "b5c86bbb91c6b19200b0bdbbdd948dd5823958490b22e7e3500506caaed49bbf"
+    },
+    {
+      "file": "power70-swarm.wav",
+      "bytes": 24364,
+      "sha256": "6582a34a6774d7418aa22630ca566ae52747d3e00d77d27cc91c620de9e3393d"
+    },
+    {
+      "file": "power70-telekinesis.wav",
+      "bytes": 24364,
+      "sha256": "0bbeb0f8916a9ff2752aac3451462cc98536fb7e464c12f0482e8657285d6eca"
+    },
+    {
+      "file": "power70-transform.wav",
+      "bytes": 24364,
+      "sha256": "7ec9a916fa5ca1bf8f1aeab8b8dcd71f62e648e60c61eb85811552bd4d7d42ca"
+    },
+    {
+      "file": "power70-whip.wav",
+      "bytes": 24364,
+      "sha256": "d37fff2be7ecb87c30b466c96c7fd533691422c0d0e5f7b30759c64ba840f66e"
+    }
+  ]
+}

@@ -339,6 +339,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
 
 @MainActor final class RealLifeEngine:ObservableObject {
     let translation67=ARTranslation67()
+    let mega70=MegaKitService70()
     let field67=FieldContext67()
     let sound67=SpatialSound67()
     let materials67=SurfaceMaterials67()
@@ -362,7 +363,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         }
         return false
     }
-    func suspendExtras() {visualMemory.suspend();fieldUtilities.stop();workbench.suspend();translation67.suspend();suspendAdvanced67()}
+    func suspendExtras() {mega70.suspend();visualMemory.suspend();fieldUtilities.stop();workbench.suspend();translation67.suspend();suspendAdvanced67()}
     let sky=SkyObservation()
     private let productLookup = ProductLookup61()
     private let fieldGuide = NearbyFieldGuide61()
@@ -546,6 +547,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         displayAspect=view.bounds.width/max(1,view.bounds.height)
         orientation=face == .landscapeLeft ? .down : face == .landscapeRight ? .up : face == .portraitUpsideDown ? .left : .right
         let handPriority68=ProcessInfo.processInfo.systemUptime<handPriorityUntil68 || mode.capturesHands || airStringGestureActive
+        mega70.frame(frame,allowed:!paused && !handPriority68 && ProcessInfo.processInfo.thermalState.rawValue<2,orientation:orientation)
         let interval68=max(translationActive67 ? 0.8:0,budget68.interval(hands:handPriority68,requested:identificationPending || yearRequested,thermal:ProcessInfo.processInfo.thermalState.rawValue))
         if ProcessInfo.processInfo.systemUptime-lastDetectionArrival>2,!detections.isEmpty {detections=[]}
         guard !paused,!spatialCapturePriority,frame.timestamp-lastFrameTime>=interval68 else { return }
@@ -651,6 +653,7 @@ private final class RealLifeSignProcessor:@unchecked Sendable {
         player.silence();airBoard.clear();airBoard.notePalette=map.notes;airBoard.mode = .automatic;airStringsVisible=false;musicMap=map;musicNotes=map.notes;music=RealLifeMusicGesture(map:map);status="Mapa de notas atualizado."
     }
     func handleAction(_ command:String)->String? {
+        if mega70.handle(command) {return nil}
         if let action=LocalWorkspace68.parse(command) {
             if action == .memory {return memorySummary68}
             if action == .forgetObjects {clearDetectionMemory68();return memorySummary68}

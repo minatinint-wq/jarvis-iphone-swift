@@ -81,6 +81,8 @@ enum SpatialPanelGeometry {
     private var radialIndex=0
     private var spatialCategory:String?
     var sceneActions:(()->[(String,String,SpatialPanelAction)])?
+    var megaActions70:(()->[(String,String,SpatialPanelAction)])?
+    func refreshMega70() {if visible && module == .megakit {render()}}
     var showingEffectsCatalog:Bool { visible && module.canonical == .scenes }
     func openEffectsRadial(tracking:Bool) {
         open(.scenes,tracking:tracking)
@@ -506,6 +508,7 @@ enum SpatialPanelGeometry {
     }
     private func items(for destination: SpatialModule) -> [(String,String,SpatialPanelAction)] {
         switch destination {
+        case .megakit:return megaActions70?() ?? []
         case .dashboard:
             return SpatialModule.navigationCases.filter{$0 != .dashboard}.map { ($0.title,$0.symbol,.module($0)) }
         case .browser,.youtube:return []
