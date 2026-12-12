@@ -7,6 +7,7 @@ core=(repo/'JarvisPhone/Core/VisualJutsu73.swift').read_text()
 processor=(repo/'JarvisPhone/Services/VisualSealDetector73.swift').read_text().split('enum JutsuModelError73',1)[1].split('struct JutsuDetectorResult73',1)[0]
 code='import Foundation\nimport CoreML\nimport CoreImage\nimport CoreGraphics\nimport ImageIO\n'+power+'\n'+core+'\nenum JutsuModelError73'+processor+r'''
 let resources=URL(fileURLWithPath:CommandLine.arguments[1]),processor=JutsuImageProcessor73()
+var failures=[String]()
 for seal in JutsuSeal73.allCases {
     let url=resources.appendingPathComponent("Jutsu73Reference-"+seal.rawValue+".jpg")
     let source=CGImageSourceCreateWithURL(url as CFURL,nil)!
@@ -18,7 +19,7 @@ for seal in JutsuSeal73.allCases {
     }
     let result=try processor.predict(image)
     print(seal.rawValue,result.map{$0.seal.rawValue+" "+String($0.score)} ?? "NONE")
-    precondition(result?.seal==seal,"Production Swift must recognize each upstream reference before packaging")
+    if result?.seal != seal {failures.append(seal.rawValue)}
     if seal == .tiger {
         var value:CVPixelBuffer?
         precondition(CVPixelBufferCreate(nil,image.width,image.height,kCVPixelFormatType_32BGRA,[kCVPixelBufferIOSurfacePropertiesKey:[:]] as CFDictionary,&value)==kCVReturnSuccess)
@@ -28,11 +29,14 @@ for seal in JutsuSeal73.allCases {
         bitmap.draw(image,in:CGRect(x:0,y:0,width:image.width,height:image.height));CVPixelBufferUnlockBaseAddress(pixels,[])
         let camera=try processor.predict(pixels,orientation:.up)
         print("camera-buffer",camera?.seal.rawValue ?? "NONE")
-        precondition(camera?.seal == .tiger,"Same camera buffer path must match the still-photo input")
+        if camera?.seal != .tiger {failures.append("camera-buffer")}
     }
 }
+if !failures.isEmpty {print("FAILED",failures);exit(1)}
 '''
 (root/'main.swift').write_text(code)
 subprocess.run(['swiftc',str(root/'main.swift'),'-o',str(root/'probe')],check=True)
-result=subprocess.run([str(root/'probe'),str(repo/'JarvisPhone/Resources'),str(root)],check=True,capture_output=True,text=True)
+result=subprocess.run([str(root/'probe'),str(repo/'JarvisPhone/Resources'),str(root)],capture_output=True,text=True)
 (root/'swift-probe.txt').write_text(result.stdout+result.stderr);print(result.stdout)
+print(result.stderr)
+result.check_returncode()

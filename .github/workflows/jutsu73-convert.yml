@@ -22,6 +22,7 @@ jobs:
       - name: Verify production Swift preprocessing and predictions on macOS
         run: python scripts/probe-jutsu73-mac.py
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: jutsu73-coreml
           path: |
