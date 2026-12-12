@@ -210,9 +210,12 @@ struct HandSkeleton71 {
     private var last=Double.nan
     mutating func reset(){filters=[JointSmoother71(),JointSmoother71()];centers=[nil,nil];last = .nan}
     private func center(_ points:[HandPoint71?])->HandPoint71? {
-        let observed=[0,5,9,13,17].compactMap{points.indices.contains($0) ? points[$0]:nil}
-        guard observed.count>=3 else{return nil}
-        return .init(observed.map(\.x).reduce(0,+)/Double(observed.count),observed.map(\.y).reduce(0,+)/Double(observed.count))
+        var x=0.0,y=0.0,count=0
+        for index in [0,5,9,13,17] {
+            if points.indices.contains(index),let point=points[index] {x+=point.x;y+=point.y;count+=1}
+        }
+        guard count>=3 else{return nil}
+        return HandPoint71(x/Double(count),y/Double(count))
     }
     mutating func update(_ hands:[[HandPoint71?]],time:Double)->[[HandPoint71?]] {
         guard time.isFinite else{reset();return []}
