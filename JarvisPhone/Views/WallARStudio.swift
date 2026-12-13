@@ -172,6 +172,17 @@ enum WallMeasureMode { case none, outline, opening }
     private var explicitEnvironmentSelection:Bool?
     private var desiredCyberpunk:Bool?
     private var roomMeshes:[UUID:ARMeshAnchor]=[:]
+    private var roomMeshRevision74=0
+    private func seedRoomMeshes74(_ frame:ARFrame?) {
+        roomMeshes.removeAll();roomMeshRevision74 &+= 1
+        guard let frame else{return}
+        let camera=SIMD3(frame.camera.transform.columns.3.x,frame.camera.transform.columns.3.y,frame.camera.transform.columns.3.z)
+        let meshes=frame.anchors.compactMap{$0 as? ARMeshAnchor}.sorted {
+            let a=$0.transform.columns.3,b=$1.transform.columns.3
+            return simd_distance(SIMD3(a.x,a.y,a.z),camera)<simd_distance(SIMD3(b.x,b.y,b.z),camera)
+        }
+        roomMeshes=Dictionary(uniqueKeysWithValues:meshes.prefix(64).map{($0.identifier,$0)})
+    }
     private var registrationRestarted=false
     private func setRoomForest(_ value:Bool,announce:Bool=true) {
         explicitEnvironmentSelection=value
@@ -209,10 +220,10 @@ enum WallMeasureMode { case none, outline, opening }
         guard force || !roomRecovery.exhausted else {
             feedback("Leitura pausada. Diga recalibrar para tentar novamente; seu mapa foi preservado.");return
         }
-        scanTask?.cancel();liveWall.cancel();roomWall.cancelPaint();roomMeshes=[:];roomRegistrationID=UUID();roomAlignmentInProgress=false
+        scanTask?.cancel();liveWall.cancel();roomWall.cancelPaint();seedRoomMeshes74(view.session.currentFrame);roomRegistrationID=UUID();roomAlignmentInProgress=false
         let registrationID=roomRegistrationID
         roomRecovery.start()
-        feedback("Vou reconhecer o quarto em até três leituras de oito segundos. Mostre piso e cantos devagar.")
+        feedback("Vou aproveitar as referências da sessão e tentar o encaixe assim que houver dados. Mostre o piso, um canto e um móvel.")
         scanTask=Task { @MainActor [weak self] in
             guard let self else { return }
             defer {
@@ -221,35 +232,52 @@ enum WallMeasureMode { case none, outline, opening }
                     if !self.recoveryBusy { self.run() } else { self.updateRecognitionPriority() }
                 }
             }
+            var acquisition=RoomAcquisition74()
             while !Task.isCancelled,self.foreground,!self.stopped,self.roomRegistrationID==registrationID,
                   let attempt=self.roomRecovery.nextAttempt() {
-                if self.roomWall.aligned,self.projectionContinuity.localizedOnce,!force { if self.forestWanted { self.setRoomForest(true) };return }
-                self.roomRegistering=true;self.scanning=true;self.run()
-                self.status="Reconhecendo o quarto · leitura \(attempt) · 8 s."
-                do { try await Task.sleep(for:.seconds(8)) } catch { return }
+                if attempt>1 {self.seedRoomMeshes74(self.view.session.currentFrame)}
+                acquisition.nextWindow()
+                if !self.roomRegistering {self.roomRegistering=true;self.scanning=true;self.run()}
+                self.status="Reconhecendo o quarto · leitura \(attempt)/3 · piso e um canto com móvel."
+                let began=ProcessInfo.processInfo.systemUptime
+                while !Task.isCancelled,self.foreground,!self.stopped,self.roomRegistrationID==registrationID {
+                    if RoomAcquisition74.canReuse(aligned:self.roomWall.aligned,localized:self.projectionContinuity.localizedOnce,stable:self.interactionReady,forced:force) {
+                        self.roomRecovery.matched();if self.forestWanted {self.setRoomForest(true)};return
+                    }
+                    let elapsed=ProcessInfo.processInfo.systemUptime-began,frame=self.view.session.currentFrame
+                    let cameraNormal:Bool
+                    if case .normal?=frame?.camera.trackingState {cameraNormal=true} else{cameraNormal=false}
+                    if acquisition.shouldProbe(elapsed:elapsed,revision:self.roomMeshRevision74,stable:cameraNormal) {
+                        let meshes=Array(self.roomMeshes.values),planes=Array(self.planes.values)
+                        let capture=await Task.detached(priority:.utility) {RoomForestScene.live(meshes:meshes,planes:planes)}.value
+                        guard !Task.isCancelled,self.roomRegistrationID==registrationID else{return}
+                        if let capture,capture.points.count>=100,capture.walls.count>=2 {
+                            self.roomAlignmentInProgress=true;self.updateRecognitionPriority()
+                            self.status="Conferindo piso, cantos e móveis · tentativa \(attempt)/3."
+                            let matched=await self.roomWall.registerAutomatically(capture)
+                            guard !Task.isCancelled,self.roomRegistrationID==registrationID else{return}
+                            self.roomAlignmentInProgress=false
+                            if matched {
+                                self.roomRecovery.matched();self.spatial.approveLiveMapReplacement();self.spatial.markDirty();self.spatial.saveMap(force:true);return
+                            }
+                            self.status="Ainda há mais de um encaixe possível. Mostre o encontro de duas paredes e um móvel fixo."
+                        } else {
+                            self.status=capture == nil ? "Preciso ver um trecho do piso e a base das paredes." : "Preciso de duas paredes formando um canto e um móvel fixo."
+                        }
+                    }
+                    if elapsed>=8 {break}
+                    do {try await Task.sleep(for:.milliseconds(500))} catch{return}
+                }
                 guard !Task.isCancelled,self.roomRegistrationID==registrationID else { return }
-                let frame=self.view.session.currentFrame
-                let meshCount=self.roomMeshes.count,verticalPlanes=self.planes.values.filter{$0.alignment == .vertical}.count
-                let meshes=Array(self.roomMeshes.values),planes=Array(self.planes.values)
-                let capture=await Task.detached(priority:.utility) {RoomForestScene.live(meshes:meshes,planes:planes)}.value
-                guard !Task.isCancelled,self.roomRegistrationID==registrationID else{return}
-                self.roomRegistering=false;self.roomAlignmentInProgress=true;self.scanning=false;self.run()
-                if let frame,case .limited(.relocalizing)=frame.camera.trackingState,
+                if let frame=self.view.session.currentFrame,case .limited(.relocalizing)=frame.camera.trackingState,
                    self.projectionContinuity.shouldReleaseUnlocalizedSavedMap(hasSavedMap:self.initialMap != nil,suspended:self.savedMapSuspended) {
                     self.releaseUnlocalizedMap();return
                 }
-                if let frame,case .normal=frame.camera.trackingState,let capture {
-                    self.status="Comparando a geometria com o quarto salvo · tentativa \(attempt)."
-                    if await self.roomWall.registerAutomatically(capture) {
-                        self.roomRecovery.matched();self.spatial.approveLiveMapReplacement();self.spatial.markDirty();self.spatial.saveMap(force:true);return
-                    }
-                }
-                guard !Task.isCancelled,self.roomRegistrationID==registrationID else { return }
                 // Keep the accumulated anchors in this coordinate frame. A new
                 // observation window must not discard the last eight seconds.
                 self.roomAlignmentInProgress=false;self.updateRecognitionPriority()
                 if attempt<SpatialRoomRecoveryCycle.maximumAttempts {
-                    self.status="Conferindo o encaixe · \(meshCount) trechos LiDAR, \(verticalPlanes) planos verticais · próxima leitura \(attempt+1)/3."
+                    self.status="Ampliando as referências · \(self.roomMeshes.count) trechos de geometria · próxima leitura \(attempt+1)/3."
                     do { try await Task.sleep(for:.seconds(2)) } catch { return }
                 }
             }
@@ -1699,7 +1727,7 @@ enum WallMeasureMode { case none, outline, opening }
             }
             if let mesh=anchor as? ARMeshAnchor {
                 liveWall.remember(mesh)
-                if roomRegistering,roomMeshes[mesh.identifier] != nil || roomMeshes.count<64 { roomMeshes[mesh.identifier]=mesh }
+                if roomRegistering,roomMeshes[mesh.identifier] != nil || roomMeshes.count<64 { roomMeshes[mesh.identifier]=mesh;roomMeshRevision74 &+= 1 }
                 continue
             }
             panel.update(anchor)
@@ -1726,6 +1754,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
     func session(_ session: ARSession, didRemove anchors: [ARAnchor]) {
         for anchor in anchors {
+            if anchor is ARMeshAnchor,roomMeshes.removeValue(forKey:anchor.identifier) != nil {roomMeshRevision74 &+= 1}
             if !scanning && anchor is ARPlaneAnchor { continue }
             spatial.remove(anchor)
             planes.removeValue(forKey:anchor.identifier)

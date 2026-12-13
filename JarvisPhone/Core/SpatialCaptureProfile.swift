@@ -1,5 +1,25 @@
 import ARKit
 
+/// Only two geometry fits per observation window. Early data may finish a
+/// request, but identical geometry is never fitted repeatedly at camera rate.
+struct RoomAcquisition74 {
+    private var early=false,final=false,lastRevision:Int?
+    mutating func nextWindow() {early=false;final=false}
+    mutating func shouldProbe(elapsed:Double,revision:Int,stable:Bool)->Bool {
+        guard stable,elapsed.isFinite,elapsed>=0 else{return false}
+        if elapsed>=8 {
+            guard !final else{return false};final=true
+        } else {
+            guard elapsed>=2,!early else{return false};early=true
+        }
+        guard lastRevision != revision else{return false}
+        lastRevision=revision;return true
+    }
+    static func canReuse(aligned:Bool,localized:Bool,stable:Bool,forced:Bool)->Bool {
+        aligned && localized && stable && !forced
+    }
+}
+
 /// A failed capture is another observation window, never a new coordinate frame.
 struct SpatialRoomRecoveryCycle {
     static let maximumAttempts=3

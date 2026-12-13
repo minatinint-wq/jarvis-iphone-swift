@@ -81,6 +81,37 @@ final class Latency72Tests:XCTestCase {
         let invalid=(0..<100).map{_ in RoomForestRegistration.Point(p:SIMD3(.nan,0,0),n:SIMD3(1,0,0),kind:1)}
         XCTAssertTrue(RoomForestRegistration.measuredWalls72(invalid).isEmpty)
     }
+    func testRoomAcquisitionTriesUsefulDataEarlyAndDoesNotRefitIdenticalGeometry() {
+        var gate=RoomAcquisition74();gate.nextWindow()
+        XCTAssertFalse(gate.shouldProbe(elapsed:1.9,revision:10,stable:true))
+        XCTAssertTrue(gate.shouldProbe(elapsed:2,revision:10,stable:true))
+        XCTAssertFalse(gate.shouldProbe(elapsed:8,revision:10,stable:true))
+        gate.nextWindow()
+        XCTAssertFalse(gate.shouldProbe(elapsed:2,revision:10,stable:true))
+        XCTAssertTrue(gate.shouldProbe(elapsed:8,revision:11,stable:true))
+    }
+    func testRoomAcquisitionWaitsForNormalCameraWithoutConsumingTheEarlyOpportunity() {
+        var gate=RoomAcquisition74()
+        XCTAssertFalse(gate.shouldProbe(elapsed:.nan,revision:1,stable:true))
+        XCTAssertFalse(gate.shouldProbe(elapsed:-1,revision:1,stable:true))
+        XCTAssertFalse(gate.shouldProbe(elapsed:2,revision:1,stable:false))
+        XCTAssertTrue(gate.shouldProbe(elapsed:3,revision:1,stable:true))
+        XCTAssertFalse(gate.shouldProbe(elapsed:9,revision:2,stable:false))
+        XCTAssertTrue(gate.shouldProbe(elapsed:9.5,revision:2,stable:true))
+    }
+    func testRoomAcquisitionCannotTurnCameraFramesIntoAnUnboundedFitLoop() {
+        var gate=RoomAcquisition74();var fits=0
+        for i in 0..<10000 {if gate.shouldProbe(elapsed:Double(i)/1000,revision:i,stable:true) {fits+=1}}
+        XCTAssertEqual(fits,2)
+        gate.nextWindow()
+        XCTAssertTrue(gate.shouldProbe(elapsed:2,revision:10001,stable:true))
+        XCTAssertFalse(gate.shouldProbe(elapsed:2.5,revision:10002,stable:true))
+    }
+    func testRecoveredRoomCanBeReusedOnlyAfterActualLocalizationAndNeverForForcedCalibration() {
+        for aligned in [false,true] {for localized in [false,true] {for stable in [false,true] {for forced in [false,true] {
+            XCTAssertEqual(RoomAcquisition74.canReuse(aligned:aligned,localized:localized,stable:stable,forced:forced),aligned && localized && stable && !forced)
+        }}}}
+    }
     func testBoundedWallSelectionKeepsAPerpendicularCornerEvenAfterLargeParallelWalls() {
         let parallel=(0..<12).map{i in RoomForestRegistration.Wall(center:SIMD3(Float(i),1,0),normal:SIMD3(1,0,0),low:0,high:4,bottom:0,top:2)}
         let corner=RoomForestRegistration.Wall(center:SIMD3(0,1,1),normal:SIMD3(0,0,1),low:0,high:0.5,bottom:0,top:1)
