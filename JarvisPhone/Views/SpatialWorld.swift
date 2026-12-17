@@ -915,7 +915,10 @@ enum SpatialTheme: String, CaseIterable {
         }
         return true
     }
+    var onRoomPan: ((UIPanGestureRecognizer) -> Bool)?
+
     @objc private func pan(_ gesture: UIPanGestureRecognizer) {
+        if onRoomPan?(gesture) == true { return }
         guard active,!panelBlocking,visibility,!placing else { return }
         if gesture.state == .began { selected=hit(gesture.location(in:view));hasSelection=selected != nil;markSelection() }
         guard let id=selected, let node=objects[id], let result=placement(gesture.location(in:view),radius:radius(id)*node.simdScale.x,ignoring:id) else { return }

@@ -157,9 +157,12 @@ enum WallMeasureMode { case none, outline, opening }
     let realLife=RealLifeEngine()
     let remote=SpatialRemoteInput()
     var forestGame:RoomForestGame!
+    private lazy var roomVoxel = RoomVoxelScene(view: view)
+    @Published private(set) var voxelRequested = false
+    @Published private(set) var voxelStatus = ""
     private var gameRequested=false
     private var forestWanted=false
-    var environmentRequested:Bool { forestWanted || gameRequested || portalGunArmed || portalRequested }
+    var environmentRequested:Bool { voxelRequested || forestWanted || gameRequested || portalGunArmed || portalRequested }
     private var entryReadiness=SpatialEntryReadiness()
     private var entryScanFinished=false
     private var portalGunArmed=false
@@ -184,7 +187,61 @@ enum WallMeasureMode { case none, outline, opening }
         roomMeshes=Dictionary(uniqueKeysWithValues:meshes.prefix(64).map{($0.identifier,$0)})
     }
     private var registrationRestarted=false
+    func toggleRoomVoxel() {
+        if voxelRequested {
+            stopRoomVoxel()
+            return
+        }
+        guard started, foreground, !stopped, !fatal, !headset, !recoveryBusy else { return }
+        guard roomWall.sourceCapture() != nil, let digest = roomWall.manifest?.sourceSHA256,
+              roomVoxel.start(sourceSHA256: digest) else {
+            notice = "O layout local do Quarto Voxel não está disponível para este mapa."
+            return
+        }
+        panel.close(recordChange: false)
+        desktop.close(recordChange: false)
+        portal.clear(recordChange: false)
+        portalRequested = false
+        portalGunArmed = false
+        forestGame.stop()
+        gameRequested = false
+        if forestWanted || roomWall.forestActive || roomWall.kitchenActive {
+            setRoomForest(false, announce: false)
+        }
+        cancelCreation()
+        cancelColorTransfer(refresh: false)
+        liveWall.clear()
+        realLife.mega70.stop()
+        realLife.setMode(.vision)
+        spatial.placing = false
+        spatial.stopMoving()
+        roomVoxel.onStatus = { [weak self] in self?.voxelStatus = $0 }
+        voxelRequested = true
+        if roomWall.aligned {
+            voxelStatus = "Aponte para o piso. Toque em uma superfície livre para colocar o robô."
+            run()
+        } else {
+            voxelStatus = "Mostre o piso e um canto com móvel para alinhar os blocos."
+            if !roomRecovery.active { beginForestRegistration(force: roomRecovery.exhausted) }
+        }
+    }
+
+    func stopRoomVoxel(refresh: Bool = true) {
+        guard voxelRequested else { return }
+        voxelRequested = false
+        voxelStatus = ""
+        roomVoxel.stop()
+        occluders.values.forEach { $0.removeFromParentNode() }
+        occluders.removeAll()
+        meshUpdated.removeAll()
+        if refresh {
+            if roomRecovery.active { cancelRoomRecovery() }
+            else { run() }
+        }
+    }
+
     private func setRoomForest(_ value:Bool,announce:Bool=true) {
+        if value { stopRoomVoxel(refresh: false) }
         explicitEnvironmentSelection=value
         if !value { cancelRoomRecovery() }
         _=roomWall.setKitchen(false)
@@ -330,7 +387,10 @@ enum WallMeasureMode { case none, outline, opening }
             _=self.projectionContinuity.update(localized:true)
             self.scanTask?.cancel();self.scanTask=nil;self.scanning=false;self.run()
             self.portal.rebindRoom()
-            if self.forestWanted { self.setRoomForest(true);if self.roomWall.cyberpunkSelected,let door=self.roomWall.cyberDoorway { _=self.portal.placeDoorway(door) };if self.gameRequested { self.forestGame.start(room:self.roomWall);self.run() } }
+            if self.voxelRequested {
+                self.voxelStatus = "Quarto alinhado. Toque em uma superfície livre para colocar o robô."
+            }
+            else if self.forestWanted { self.setRoomForest(true);if self.roomWall.cyberpunkSelected,let door=self.roomWall.cyberDoorway { _=self.portal.placeDoorway(door) };if self.gameRequested { self.forestGame.start(room:self.roomWall);self.run() } }
             else if self.portalGunArmed { self.notice="Quarto reconhecido. Mire na porta, levante e abaixe o polegar para disparar.";self.run();self.feedback(self.notice) }
             else { self.notice="Captura da casa reconhecida. Escolha um objeto ou efeito." }
         }
@@ -574,6 +634,11 @@ enum WallMeasureMode { case none, outline, opening }
             guard let self else { return nil }
             return RoomDoorway.placement(point:point,view:self.view,room:self.roomWall,planes:Array(self.planes.values))
         }
+        spatial.onRoomPan = { [weak self] gesture in
+            guard let self, self.voxelRequested else { return false }
+            self.roomVoxel.pan(gesture)
+            return true
+        }
         spatial.attach()
         spatial.onWindowPinch={ [weak self] gesture in
             guard let self,self.interactionReady else { return false }
@@ -673,8 +738,9 @@ enum WallMeasureMode { case none, outline, opening }
 
         if pendingCreation != nil { config.planeDetection.formUnion([.horizontal,.vertical]) }
         if colorArmed { config.planeDetection.insert(.vertical) }
-        if (liveWall.capturing || roomRegistering || colorArmed),ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) { config.sceneReconstruction = .meshWithClassification }
-        if (portalGunArmed || portal.root != nil || forestGame.enabled),ARWorldTrackingConfiguration.supportsFrameSemantics(.smoothedSceneDepth) { config.frameSemantics.insert(.smoothedSceneDepth) }
+        if voxelRequested { config.planeDetection.insert(.horizontal) }
+        if (liveWall.capturing || roomRegistering || colorArmed || voxelRequested),ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) { config.sceneReconstruction = .meshWithClassification }
+        if (portalGunArmed || portal.root != nil || forestGame.enabled || voxelRequested),ARWorldTrackingConfiguration.supportsFrameSemantics(.smoothedSceneDepth) { config.frameSemantics.insert(.smoothedSceneDepth) }
         if !mapStarted || shouldReset { config.initialWorldMap=initialMap;mapStarted=true }
         // Prefer moderate camera resolution at 60 Hz rather than 4K capture + AI.
         if activeVideoFormat == nil {
@@ -688,6 +754,7 @@ enum WallMeasureMode { case none, outline, opening }
         if prefersUltraWide && ultra.isEmpty { notice="A câmera 0,5× não foi oferecida pelo ARKit nesta configuração. A sessão usa \(lensLabel)." }
         }
         if let activeVideoFormat { config.videoFormat=activeVideoFormat }
+        if shouldReset && voxelRequested { roomVoxel.resetPlacement() }
         view.session.run(config,options:shouldReset ? [.resetTracking,.removeExistingAnchors] : [])
         pendingMapReset=false
         videoRunning=true;view.isPlaying = true;view.rendersContinuously = true
@@ -810,7 +877,7 @@ enum WallMeasureMode { case none, outline, opening }
         }
         // A saved coordinate frame is never transplanted to a guessed camera pose.
         let resumePortal=portalRequested
-        let resumeForest=forestWanted || portalGunArmed
+        let resumeForest=forestWanted || portalGunArmed || voxelRequested
         cancelRoomRecovery();scanTask?.cancel();scanTask=nil;scanning=false;projectionContinuity.reset()
         panel.close(recordChange:false);desktop.close(recordChange:false);portal.clear(recordChange:false)
         roomWall.clear();liveWall.clear();spatial.suspendSavedMap()
@@ -866,6 +933,7 @@ enum WallMeasureMode { case none, outline, opening }
     }
 
     func setHeadset(_ value: Bool) {
+        if value { stopRoomVoxel() }
         realLife.sky.visor.resetHand()
         headset=value;hands.reset()
         view.isPlaying=videoRunning;view.rendersContinuously=view.isPlaying
@@ -1001,6 +1069,7 @@ enum WallMeasureMode { case none, outline, opening }
         if active && started { remote.start() } else if !active { remote.stop() }
         if !active { realLife.sky.suspend();realLife.suspendAdvanced67() } else {realLife.field67.resume()}
         foreground = active
+        if !active && voxelRequested { roomVoxel.suspend() }
         if active && started && !recoveryBusy {
             if realLife.mode == .vision,environmentRequested,!roomWall.aligned,!roomRecovery.exhausted { beginForestRegistration() }
             else if liveWall.capturing { if portalRequested { beginPortal() } else { calibrateCurrentRoom() } }
@@ -1035,6 +1104,7 @@ enum WallMeasureMode { case none, outline, opening }
         recoveryTimer?.cancel();recoveryTimer=nil
         spatial.saveMap(force:true)
         stopped = true
+        stopRoomVoxel(refresh: false)
         forestGame.stop();gameRequested=false
         hands.reset()
         videoRunning=false;view.session.pause(); view.isPlaying = false;view.rendersContinuously=false
@@ -1055,6 +1125,10 @@ enum WallMeasureMode { case none, outline, opening }
         tap(at:point)
     }
     func tap(at point:CGPoint) {
+        if voxelRequested {
+            roomVoxel.tap(point)
+            return
+        }
         guard interactionReady else { return }
         if panel.visible,panel.immersive,panel.contains(point) { _=panel.hit(point);return }
         if liveWall.tap(point) { return }
@@ -1413,7 +1487,7 @@ enum WallMeasureMode { case none, outline, opening }
         case .registerForest: registrationRestarted=false;beginForestRegistration(force:true)
         case .portal: beginPortal()
         case .closePortal: portalGunArmed=false;portalTrigger.reset();cancelLiveWallCapture();portal.clear();setRoomForest(false,announce:false);run();feedback("Portal fechado.")
-        case .calibrate: if forestWanted || portalGunArmed || gameRequested { registrationRestarted=false;beginForestRegistration(force:true) } else { calibrateCurrentRoom() }
+        case .calibrate: if voxelRequested || forestWanted || portalGunArmed || gameRequested { registrationRestarted=false;beginForestRegistration(force:true) } else { calibrateCurrentRoom() }
         case .effects: panel.openEffectsRadial(tracking:interactionReady)
         case .roomSetup:
             cancelLiveWallCapture();roomWall.cancelPaint()
@@ -1631,7 +1705,12 @@ enum WallMeasureMode { case none, outline, opening }
         // Extend the visual map once after walking into another area and stopping.
         // This does not restart surface reconstruction or update meshes per frame.
         spatial.persistenceTick(frame,allowExpansion:interactionReady)
-        spatial.setVisible(projected && !comparing && !realLife.exclusiveJutsu72)
+        spatial.setVisible(projected && !comparing && !realLife.exclusiveJutsu72 && !voxelRequested)
+        if voxelRequested {
+            roomVoxel.update(roomPose: roomWall.pose, frame: frame,
+                             available: good && normal && projected && !roomRegistering && !roomWall.matching &&
+                                        !headset && !comparing && !realLife.exclusiveJutsu72)
+        }
         updateCreation(frame,stable:interactionReady && projected)
         if good && normal && !comparing {
             if scanning { spatial.validateSupports(frame) }
@@ -1727,6 +1806,7 @@ enum WallMeasureMode { case none, outline, opening }
             }
             if let mesh=anchor as? ARMeshAnchor {
                 liveWall.remember(mesh)
+                if voxelRequested { updateOccluder(mesh) }
                 if roomRegistering,roomMeshes[mesh.identifier] != nil || roomMeshes.count<64 { roomMeshes[mesh.identifier]=mesh;roomMeshRevision74 &+= 1 }
                 continue
             }
@@ -1807,7 +1887,7 @@ enum WallMeasureMode { case none, outline, opening }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.pendingMeshes.remove(anchor.identifier)
-                guard !self.stopped, self.meshUpdated[anchor.identifier] != nil else { return }
+                guard !self.stopped, self.voxelRequested, self.meshUpdated[anchor.identifier] == now else { return }
                 guard let geometry else { self.occluders.removeValue(forKey:anchor.identifier)?.removeFromParentNode(); return }
                 let node = self.occluders[anchor.identifier] ?? SCNNode()
                 node.geometry = geometry; node.simdTransform = anchor.transform; node.renderingOrder = -100;node.categoryBitMask=2
@@ -1923,6 +2003,15 @@ struct WallCameraView: UIViewRepresentable {
                     }
                     Spacer(minLength:0)
                     HStack(spacing:6) {
+                    Button { controller.toggleRoomVoxel() } label: {
+                        if controller.voxelRequested {
+                            Label("Câmera limpa", systemImage: "camera").font(.caption.weight(.semibold))
+                                .padding(.horizontal, 8).frame(height: 36)
+                        } else {
+                            Image(systemName: "cube.fill").frame(width: 36, height: 36)
+                                .accessibilityLabel("Quarto Voxel")
+                        }
+                    }.accessibilityIdentifier("jarvis.room.voxel")
                     Button { controller.panel.open(.dashboard,tracking:controller.tracking) } label: {
                         Image(systemName:"square.grid.2x2").frame(width:36,height:36)
                     }.accessibilityLabel("Abrir menu projetado")
@@ -1934,8 +2023,13 @@ struct WallCameraView: UIViewRepresentable {
                 if !immersive,model.realLifeMode == .vision && (controller.localizationTimedOut || controller.recoveryBusy) {
                     SpatialRecoveryControls(controller:controller)
                 }
+                if controller.voxelRequested {
+                    Text(controller.voxelStatus.isEmpty ? controller.status : controller.voxelStatus)
+                        .font(.caption).padding(8)
+                        .background(.black.opacity(0.72), in: Capsule()).allowsHitTesting(false)
+                }
                 Spacer()
-                if !immersive {SpatialDesktopControls(desktop:controller.desktop)}
+                if !immersive && !controller.voxelRequested { SpatialDesktopControls(desktop:controller.desktop) }
 
             }.padding(12)
             }
@@ -2063,7 +2157,7 @@ struct WallCameraView: UIViewRepresentable {
                 }
                 controller.hands.reset();controller.spatial.stopMoving()
                 controller.panel.hand(nil);_=controller.desktop.hand(nil);controller.spatial.hand(nil)
-                if mode != .vision { controller.cancelColorTransfer();controller.cancelCreation() }
+                if mode != .vision { controller.stopRoomVoxel();controller.cancelColorTransfer();controller.cancelCreation() }
                 controller.realLife.setMode(mode)
                 if mode != .vision,!controller.realLife.mega70.conjuring71 {model.wallARFeedback("Modo "+mode.title+" ativado.")}
                 controller.hands.setSkeletonVisible(mode != .camera && (!immersive || mode != .vision))
