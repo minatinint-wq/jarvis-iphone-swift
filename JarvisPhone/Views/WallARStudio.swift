@@ -4,6 +4,7 @@ import SceneKit
 import AVFoundation
 import WebKit
 import CoreLocation
+import UniformTypeIdentifiers
 
 struct WallARRequest: Equatable {
     let id = UUID()
@@ -187,6 +188,23 @@ enum WallMeasureMode { case none, outline, opening }
         roomMeshes=Dictionary(uniqueKeysWithValues:meshes.prefix(64).map{($0.identifier,$0)})
     }
     private var registrationRestarted=false
+    var hasRoomVoxelSelection: Bool { roomVoxel.hasSelection }
+
+    func importRoomVoxelSelection(_ url: URL) {
+        guard roomWall.sourceCapture() != nil, let digest = roomWall.manifest?.sourceSHA256 else {
+            notice = "Abra o quarto neste iPhone para carregar a referência local."
+            return
+        }
+        do {
+            try roomVoxel.importSelection(url, sourceSHA256: digest)
+            if voxelRequested { stopRoomVoxel(refresh: false) }
+            if foreground { toggleRoomVoxel() }
+            notice = "Seleção do PC salva. Abra Quarto Voxel pelo ícone de cubo."
+        } catch {
+            notice = "Selecione o JSON exportado pelo editor deste quarto."
+        }
+    }
+
     func toggleRoomVoxel() {
         if voxelRequested {
             stopRoomVoxel()
@@ -195,7 +213,7 @@ enum WallMeasureMode { case none, outline, opening }
         guard started, foreground, !stopped, !fatal, !headset, !recoveryBusy else { return }
         guard roomWall.sourceCapture() != nil, let digest = roomWall.manifest?.sourceSHA256,
               roomVoxel.start(sourceSHA256: digest) else {
-            notice = "O layout local do Quarto Voxel não está disponível para este mapa."
+            notice = "Importe uma seleção do editor do PC para este mapa."
             return
         }
         panel.close(recordChange: false)
@@ -739,7 +757,7 @@ enum WallMeasureMode { case none, outline, opening }
         if pendingCreation != nil { config.planeDetection.formUnion([.horizontal,.vertical]) }
         if colorArmed { config.planeDetection.insert(.vertical) }
         if voxelRequested { config.planeDetection.insert(.horizontal) }
-        if (liveWall.capturing || roomRegistering || colorArmed || voxelRequested),ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) { config.sceneReconstruction = .meshWithClassification }
+        if (liveWall.capturing || roomRegistering || colorArmed),ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) { config.sceneReconstruction = .meshWithClassification }
         if (portalGunArmed || portal.root != nil || forestGame.enabled || voxelRequested),ARWorldTrackingConfiguration.supportsFrameSemantics(.smoothedSceneDepth) { config.frameSemantics.insert(.smoothedSceneDepth) }
         if !mapStarted || shouldReset { config.initialWorldMap=initialMap;mapStarted=true }
         // Prefer moderate camera resolution at 60 Hz rather than 4K capture + AI.
@@ -1806,7 +1824,6 @@ enum WallMeasureMode { case none, outline, opening }
             }
             if let mesh=anchor as? ARMeshAnchor {
                 liveWall.remember(mesh)
-                if voxelRequested { updateOccluder(mesh) }
                 if roomRegistering,roomMeshes[mesh.identifier] != nil || roomMeshes.count<64 { roomMeshes[mesh.identifier]=mesh;roomMeshRevision74 &+= 1 }
                 continue
             }
@@ -1887,7 +1904,7 @@ enum WallMeasureMode { case none, outline, opening }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.pendingMeshes.remove(anchor.identifier)
-                guard !self.stopped, self.voxelRequested, self.meshUpdated[anchor.identifier] == now else { return }
+                guard !self.stopped, self.meshUpdated[anchor.identifier] != nil else { return }
                 guard let geometry else { self.occluders.removeValue(forKey:anchor.identifier)?.removeFromParentNode(); return }
                 let node = self.occluders[anchor.identifier] ?? SCNNode()
                 node.geometry = geometry; node.simdTransform = anchor.transform; node.renderingOrder = -100;node.categoryBitMask=2
@@ -1979,6 +1996,7 @@ struct WallCameraView: UIViewRepresentable {
     @State private var webModule: SpatialModule?
     @State private var menuSheet: SpatialSheet?
     @State private var confirmAction: PhoneAction?
+    @State private var importVoxelSelection = false
     private var cameraLayers: some View {
         ZStack {
             WallCameraView(controller:controller,headset:controller.headset).frame(maxWidth:.infinity,maxHeight:.infinity)
@@ -2003,7 +2021,10 @@ struct WallCameraView: UIViewRepresentable {
                     }
                     Spacer(minLength:0)
                     HStack(spacing:6) {
-                    Button { controller.toggleRoomVoxel() } label: {
+                    Button {
+                        if controller.voxelRequested || controller.hasRoomVoxelSelection { controller.toggleRoomVoxel() }
+                        else { importVoxelSelection = true }
+                    } label: {
                         if controller.voxelRequested {
                             Label("Câmera limpa", systemImage: "camera").font(.caption.weight(.semibold))
                                 .padding(.horizontal, 8).frame(height: 36)
@@ -2024,9 +2045,11 @@ struct WallCameraView: UIViewRepresentable {
                     SpatialRecoveryControls(controller:controller)
                 }
                 if controller.voxelRequested {
-                    Text(controller.voxelStatus.isEmpty ? controller.status : controller.voxelStatus)
-                        .font(.caption).padding(8)
-                        .background(.black.opacity(0.72), in: Capsule()).allowsHitTesting(false)
+                    HStack(spacing: 8) {
+                        Text(controller.voxelStatus).font(.caption).allowsHitTesting(false)
+                        Button("Trocar seleção") { importVoxelSelection = true }
+                            .font(.caption.weight(.semibold))
+                    }.padding(8).background(.black.opacity(0.72), in: Capsule())
                 }
                 Spacer()
                 if !immersive && !controller.voxelRequested { SpatialDesktopControls(desktop:controller.desktop) }
@@ -2134,6 +2157,9 @@ struct WallCameraView: UIViewRepresentable {
     }
     var body: some View {
         presentedCamera
+            .fileImporter(isPresented: $importVoxelSelection, allowedContentTypes: [.json]) { result in
+                if case .success(let url) = result { controller.importRoomVoxelSelection(url) }
+            }
             .onChange(of:menuSheet) { _,_ in syncOverlay() }
             .onChange(of:confirmAction) { _,_ in syncOverlay() }
             .onChange(of:model.wallARRequest) { _,_ in consume() }

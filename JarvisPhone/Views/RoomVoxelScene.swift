@@ -11,6 +11,7 @@ import simd
     private let root = SCNNode()
     private let character = SCNNode()
     private var layout: RoomVoxelLayout?
+    private var selection: RoomVoxelSelection?
     private var capture: simd_float4x4?
     private var masks: [SCNNode] = []
     private var protectedRects: [CGRect] = []
@@ -30,16 +31,45 @@ import simd
         root.isHidden = true
     }
 
+    private static var selectionURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("RoomVoxelSelection.json")
+    }
+
+    var hasSelection: Bool { FileManager.default.fileExists(atPath: Self.selectionURL.path) }
+
+    func importSelection(_ url: URL, sourceSHA256: String) throws {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        guard let data = try file.read(upToCount: RoomVoxelSelection.maximumBytes + 1),
+              data.count <= RoomVoxelSelection.maximumBytes,
+              let selection = try? JSONDecoder().decode(RoomVoxelSelection.self, from: data),
+              selection.matches(sourceSHA256) else { throw CocoaError(.fileReadCorruptFile) }
+        try FileManager.default.createDirectory(at: Self.selectionURL.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
+        try data.write(to: Self.selectionURL, options: .atomic)
+    }
+
     func start(sourceSHA256: String) -> Bool {
         guard let url = Bundle.main.url(forResource: "RoomVoxelPrivateLayout", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let layout = try? JSONDecoder().decode(RoomVoxelLayout.self, from: data),
               layout.matches(sourceSHA256),
-              let transform = SpatialArchive.matrix(layout.captureTransform) else { return false }
+              let transform = SpatialArchive.matrix(layout.captureTransform),
+              let geometryData = try? Data(contentsOf: Self.selectionURL, options: .mappedIfSafe),
+              geometryData.count <= RoomVoxelSelection.maximumBytes,
+              let selection = try? JSONDecoder().decode(RoomVoxelSelection.self, from: geometryData),
+              selection.matches(sourceSHA256) else { return false }
         stop()
         self.layout = layout
         capture = transform
-        root.addChildNode(Self.buildTerrain(layout))
+        self.selection = selection
+        let geometry = RoomVoxelMesh.makeGeometry(positions: selection.vertices.map { SCNVector3($0) },
+                                                   colors: selection.colors.map { SIMD4($0, 1) },
+                                                   indices: selection.indices)
+        root.addChildNode(SCNNode(geometry: geometry))
         character.geometry = Self.buildCharacter()
         character.categoryBitMask = Self.characterMask
         character.isHidden = true
@@ -71,6 +101,7 @@ import simd
         masks.forEach { $0.removeFromParentNode() }
         masks.removeAll()
         layout = nil
+        selection = nil
         capture = nil
         hasCharacter = false
         lastSpawn = 0
@@ -186,7 +217,8 @@ import simd
     private func validated(_ world: SIMD3<Float>, layout: RoomVoxelLayout, inverse: simd_float4x4) -> Landing? {
         let value = inverse * SIMD4(world, 1)
         let local = SIMD3(value.x, value.y, value.z)
-        guard let surface = layout.support(at: local) else { return nil }
+        guard let surface = layout.support(at: local),
+              selection?.contains(local, on: surface, radius: RoomVoxelLayout.characterRadius) == true else { return nil }
         return (local, surface)
     }
 
@@ -280,59 +312,6 @@ import simd
         }
     }
 
-    private static func buildTerrain(_ layout: RoomVoxelLayout) -> SCNNode {
-        var mesh = RoomVoxelMesh()
-        let pitch: Float = 0.19
-        let low = layout.floor.min, high = layout.floor.max
-        let columns = Int((high.x - low.x) / pitch), rows = Int((high.z - low.z) / pitch)
-        for row in 0..<rows {
-            for column in 0..<columns {
-                let x = low.x + (Float(column) + 0.5) * pitch
-                let z = low.z + (Float(row) + 0.5) * pitch
-                let point = SIMD3(x, high.y, z)
-                guard layout.support(at: point, radius: pitch / 2 + 0.035) == .floor else { continue }
-                let ripple = sin(Float(row) * 0.62) * 1.4 + Float(columns) * 0.54
-                let river = abs(Float(column) - ripple) < 0.85
-                let shade = Float((column * 19 + row * 31) % 7) * 0.018
-                let color: SIMD3<Float> = river ? SIMD3(0.05, 0.42 + shade, 0.63 + shade)
-                    : SIMD3(0.16 + shade, 0.42 + shade, 0.27 + shade * 0.6)
-                mesh.addBox(center: point + SIMD3(0, 0.013, 0),
-                            size: SIMD3(pitch - 0.005, 0.024, pitch - 0.005), color: color)
-            }
-        }
-
-        for wall in layout.walls {
-            let thinX = wall.size.x < wall.size.z
-            let length = thinX ? wall.size.z : wall.size.x
-            if length < 0.20 { continue }
-            let tile: Float = 0.25
-            let count = Int(length / tile)
-            let levels = Int(wall.size.y / tile)
-            guard count <= 32, levels <= 12 else { continue }
-            for i in 0..<levels {
-                for j in 0..<count {
-                    let along = -length / 2 + (Float(j) + 0.5) * tile
-                    let altitude = -wall.size.y / 2 + (Float(i) + 0.5) * tile
-                    var center = wall.center + (thinX ? SIMD3(0, altitude, along) : SIMD3(along, altitude, 0))
-                    if thinX { center.x += (wall.center.x < layout.floor.center.x ? 1 : -1) * (wall.size.x / 2 + 0.017) }
-                    else { center.z += (wall.center.z < layout.floor.center.z ? 1 : -1) * (wall.size.z / 2 + 0.017) }
-                    guard !layout.obstacles.contains(where: {
-                        $0.overlaps(center, radius: tile / 2 + 0.025) &&
-                        center.y - tile / 2 < $0.max.y && center.y + tile / 2 > $0.min.y
-                    }) else { continue }
-                    let shade = Float((i * 13 + j * 29) % 9) * 0.015
-                    let color = SIMD3<Float>(0.13 + shade, 0.31 + shade, 0.30 + shade)
-                    mesh.addBox(center: center,
-                                size: thinX ? SIMD3(0.028, tile - 0.009, tile - 0.009) : SIMD3(tile - 0.009, tile - 0.009, 0.028),
-                                color: color)
-                }
-            }
-        }
-        let node = SCNNode(geometry: mesh.geometry())
-        node.name = "RoomVoxelTerrain"
-        return node
-    }
-
     private static func buildCharacter() -> SCNGeometry {
         var mesh = RoomVoxelMesh()
         let gold = SIMD3<Float>(0.96, 0.60, 0.14)
@@ -373,6 +352,10 @@ private struct RoomVoxelMesh {
     }
 
     func geometry() -> SCNGeometry {
+        Self.makeGeometry(positions: positions, colors: colors, indices: indices)
+    }
+
+    static func makeGeometry(positions: [SCNVector3], colors: [SIMD4<Float>], indices: [UInt32]) -> SCNGeometry {
         let colorData = colors.withUnsafeBytes { Data($0) }
         let colorSource = SCNGeometrySource(data: colorData, semantic: .color, vectorCount: colors.count,
                                            usesFloatComponents: true, componentsPerVector: 4,
@@ -386,4 +369,3 @@ private struct RoomVoxelMesh {
         return geometry
     }
 }
-

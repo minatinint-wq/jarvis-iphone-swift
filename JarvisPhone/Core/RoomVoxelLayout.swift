@@ -92,3 +92,43 @@ struct RoomVoxelLayout: Decodable {
     }
 }
 
+
+/// An exported selection contains only the selected faces and their support
+/// regions. Coordinates are in the authored room, in metres.
+struct RoomVoxelSelection: Decodable {
+    struct Area: Decodable {
+        let kind: RoomVoxelLayout.SurfaceKind
+        let box: RoomVoxelLayout.Box
+    }
+
+    static let maximumBytes = 4 * 1024 * 1024
+    let version: Int
+    let sourceSHA256: String
+    let vertices: [SIMD3<Float>]
+    let colors: [SIMD3<Float>]
+    let indices: [UInt32]
+    let areas: [Area]
+
+    func matches(_ digest: String) -> Bool {
+        guard version == 1, sourceSHA256 == digest,
+              (3...30000).contains(vertices.count), colors.count == vertices.count,
+              (3...45000).contains(indices.count), indices.count % 3 == 0,
+              areas.count <= 900, areas.allSatisfy({ $0.box.valid && $0.box.size.x <= 0.65 && $0.box.size.z <= 0.65 }),
+              indices.allSatisfy({ Int($0) < vertices.count }) else { return false }
+        return vertices.allSatisfy {
+            [abs($0.x), abs($0.y), abs($0.z)].allSatisfy { $0.isFinite && $0 <= 9 }
+        } && colors.allSatisfy {
+            [$0.x, $0.y, $0.z].allSatisfy { (0...1).contains($0) }
+        }
+    }
+
+    func contains(_ point: SIMD3<Float>, on surface: RoomVoxelLayout.SurfaceKind, radius: Float) -> Bool {
+        let supports = areas.filter { $0.kind == surface && abs(point.y - $0.box.max.y) <= 0.11 }
+        let offsets: [SIMD2<Float>] = [.zero, SIMD2(-radius,-radius), SIMD2(radius,-radius),
+                                      SIMD2(-radius,radius), SIMD2(radius,radius)]
+        return offsets.allSatisfy { offset in
+            let sample = point + SIMD3(offset.x, 0, offset.y)
+            return supports.contains { $0.box.containsFootprint(sample, radius: 0) }
+        }
+    }
+}
